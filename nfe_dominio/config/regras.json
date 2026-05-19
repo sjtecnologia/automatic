@@ -1,0 +1,102 @@
+{
+  "_instrucoes": [
+    "Este arquivo define as regras de acumuladores para importação de NF-e no Domínio.",
+    "PRIORIDADE (da mais específica para a mais geral):",
+    "  1. regras_especificas    → CNPJ + CFOP + NCM",
+    "  2. regras_por_fornecedor_cfop → CNPJ + CFOP",
+    "  3. regras_por_fornecedor_ncm  → CNPJ + NCM",
+    "  4. regras_por_fornecedor      → CNPJ (qualquer nota deste fornecedor)",
+    "  5. regras_por_cfop_ncm        → CFOP + NCM",
+    "  6. regras_por_cfop            → CFOP (regra geral por natureza de operação)",
+    "  7. acumulador_padrao          → fallback quando nenhuma regra se aplica",
+    "",
+    "DICA: Consulte o Domínio (Contabilidade > Acumuladores) para obter os códigos.",
+    "CNPJ deve ser informado somente com dígitos (14 caracteres).",
+    "CFOP pode ser string '1102' ou número 1102.",
+    "NCM pode ser '01012100' ou qualquer código sem pontos."
+  ],
+
+  "acumulador_padrao": 0,
+
+  "regras_por_cfop": [
+    {
+      "descricao": "Compra de mercadorias para comercialização (dentro do estado)",
+      "cfop": ["1102", "1113", "1118"],
+      "acumulador": 1
+    },
+    {
+      "descricao": "Compra de mercadorias para comercialização (fora do estado)",
+      "cfop": ["2102", "2113", "2118"],
+      "acumulador": 1
+    },
+    {
+      "descricao": "Compra de mercadorias para industrialização (dentro do estado)",
+      "cfop": ["1101", "1111"],
+      "acumulador": 2
+    },
+    {
+      "descricao": "Compra de mercadorias para industrialização (fora do estado)",
+      "cfop": ["2101", "2111"],
+      "acumulador": 2
+    },
+    {
+      "descricao": "Compra com substituição tributária (dentro do estado)",
+      "cfop": ["1403"],
+      "acumulador": 3
+    },
+    {
+      "descricao": "Compra com substituição tributária (fora do estado)",
+      "cfop": ["2403"],
+      "acumulador": 3
+    },
+    {
+      "descricao": "Compra de ativo imobilizado",
+      "cfop": ["1551", "2551", "1406", "2406"],
+      "acumulador": 4
+    },
+    {
+      "descricao": "Compra para uso e consumo",
+      "cfop": ["1556", "2556"],
+      "acumulador": 5
+    },
+    {
+      "descricao": "Devolução de venda de mercadorias",
+      "cfop": ["1201", "2201", "1202", "2202", "1411", "2411"],
+      "acumulador": 6
+    },
+    {
+      "descricao": "Retorno de mercadorias remetidas para industrialização",
+      "cfop": ["1901", "2901"],
+      "acumulador": 7
+    },
+    {
+      "descricao": "Transferência de mercadorias entre estabelecimentos",
+      "cfop": ["1152", "2152"],
+      "acumulador": 8
+    },
+    {
+      "descricao": "Serviços tomados (energia, fretes, etc.)",
+      "cfop": ["1352", "1353", "2352", "2353", "1932", "1933"],
+      "acumulador": 9
+    }
+  ],
+
+  "regras_por_cfop_ncm": [],
+
+  "regras_por_fornecedor": [],
+
+  "regras_por_fornecedor_cfop": [
+    {
+      "_exemplo": "Descomente e ajuste para fornecedores com regra específica",
+      "descricao": "EXEMPLO – Fornecedor XYZ com CFOP diferente do padrão",
+      "cnpj": "00000000000000",
+      "cfop": ["1102"],
+      "acumulador": 10,
+      "_ativo": false
+    }
+  ],
+
+  "regras_por_fornecedor_ncm": [],
+
+  "regras_especificas": []
+}

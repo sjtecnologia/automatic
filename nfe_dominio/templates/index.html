@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NF-e → Domínio</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <script src="/static/js/app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js" defer></script>
+  <style>
+    :root {
+      --sidebar-w: 230px;
+      --sidebar-bg: #0f172a;
+      --sidebar-active: #1d4ed8;
+      --content-bg: #f1f5f9;
+    }
+    body { background: var(--content-bg); font-family: 'Segoe UI', system-ui, sans-serif; }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-w);
+      min-height: 100vh;
+      background: var(--sidebar-bg);
+      position: fixed;
+      top: 0; left: 0;
+      display: flex;
+      flex-direction: column;
+      z-index: 100;
+    }
+    .sidebar-brand { padding: 1.25rem 1.5rem 1rem; border-bottom: 1px solid #1e293b; }
+    .sidebar-brand .name { color: #38bdf8; font-weight: 800; font-size: 1.05rem; letter-spacing: .3px; }
+    .sidebar-brand .sub  { color: #64748b; font-size: .7rem; margin-top: 2px; }
+    .sidebar-nav { padding: .75rem .75rem; flex: 1; }
+    .sidebar-nav a {
+      display: flex; align-items: center; gap: 10px;
+      color: #94a3b8; padding: .6rem 1rem;
+      border-radius: 8px; font-size: .875rem; font-weight: 500;
+      text-decoration: none; transition: all .15s;
+      cursor: pointer;
+    }
+    .sidebar-nav a:hover { color: #e2e8f0; background: #1e293b; }
+    .sidebar-nav a.active { color: #fff; background: var(--sidebar-active); }
+    .sidebar-nav a i { font-size: 1rem; width: 18px; text-align: center; }
+    .sidebar-footer { padding: 1rem 1.5rem; border-top: 1px solid #1e293b; color: #475569; font-size: .7rem; }
+
+    /* Content area */
+    .content { margin-left: var(--sidebar-w); padding: 2rem; }
+
+    /* Cards */
+    .card { border: none; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
+    .stat-card { border-left: 4px solid; }
+    .stat-card.c1 { border-color: #3b82f6; }
+    .stat-card.c2 { border-color: #22c55e; }
+    .stat-card.c3 { border-color: #a855f7; }
+    .stat-card.c4 { border-color: #f59e0b; }
+    .stat-card .label { font-size: .75rem; color: #64748b; font-weight: 500; text-transform: uppercase; letter-spacing: .5px; }
+    .stat-card .value { font-size: 2rem; font-weight: 800; color: #0f172a; line-height: 1.1; }
+
+    /* Page header */
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    .page-header h4 { font-weight: 700; color: #0f172a; margin: 0; }
+
+    /* Tables */
+    .table th { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: #64748b; border-bottom: 2px solid #e2e8f0; }
+    .table td { vertical-align: middle; font-size: .875rem; }
+    .table-hover tbody tr:hover { background: #f8fafc; }
+
+    /* Badges */
+    .b-cfop  { background: #dbeafe; color: #1d4ed8; border-radius: 20px; padding: 2px 8px; font-size: .72rem; font-weight: 600; display: inline-block; margin: 1px; }
+    .b-ncm   { background: #fef3c7; color: #92400e; border-radius: 20px; padding: 2px 8px; font-size: .72rem; font-weight: 600; display: inline-block; margin: 1px; }
+    .b-cnpj  { background: #f1f5f9; color: #334155; border-radius: 20px; padding: 2px 8px; font-size: .72rem; font-weight: 600; display: inline-block; margin: 1px; font-family: monospace; letter-spacing: .5px; }
+    .b-acum  { background: #0f172a; color: #fff; border-radius: 20px; padding: 3px 12px; font-size: .8rem; font-weight: 700; display: inline-block; }
+
+    /* Add form row */
+    .add-row { background: #f8fafc; border-top: 2px dashed #e2e8f0; }
+    .add-row td { padding: .75rem .75rem; }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2px dashed #cbd5e1; border-radius: 12px;
+      padding: 3rem; text-align: center; cursor: pointer;
+      transition: all .2s; color: #64748b;
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: #3b82f6; background: #eff6ff; color: #1d4ed8; }
+    .drop-zone i { font-size: 2.5rem; display: block; margin-bottom: .75rem; }
+
+    /* Alert save */
+    .save-alert { position: fixed; top: 1rem; right: 1rem; z-index: 9999; min-width: 280px; }
+
+    /* Section visibility */
+    [x-cloak] { display: none !important; }
+
+    /* Result card */
+    .result-stat { text-align: center; padding: 1rem; }
+    .result-stat .n { font-size: 1.75rem; font-weight: 800; }
+    .result-stat .l { font-size: .75rem; color: #64748b; text-transform: uppercase; letter-spacing: .5px; }
+
+    /* Tabs override */
+    .nav-tabs .nav-link { color: #64748b; font-size: .875rem; font-weight: 500; }
+    .nav-tabs .nav-link.active { color: #1d4ed8; font-weight: 600; }
+
+    /* Scrollable table wrapper */
+    .table-wrap { max-height: 380px; overflow-y: auto; }
+
+    /* Simulator */
+    .sim-result { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 1rem 1.25rem; }
+    .sim-result.warning { background: #fffbeb; border-color: #fde68a; }
+
+    /* Priority legend */
+    .priority-list li { font-size: .8rem; padding: 2px 0; color: #475569; }
+    .priority-list .num { display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; background: #1d4ed8; color: #fff; font-size: .65rem; font-weight: 700; margin-right: 6px; }
+  </style>
+</head>
+
+<body x-cloak x-data="app()" x-init="init()">
+
+<!-- ── SAVE TOAST ─────────────────────────────────────────────────────────── -->
+<div class="save-alert" x-show="saveMsg" x-transition>
+  <div :class="'alert shadow ' + (saveOk ? 'alert-success' : 'alert-danger') + ' d-flex align-items-center gap-2 mb-0'">
+    <i :class="'bi ' + (saveOk ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill')"></i>
+    <span x-text="saveMsg"></span>
+  </div>
+</div>
+
+<!-- ── LAYOUT ─────────────────────────────────────────────────────────────── -->
+<div class="d-flex">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="name"><i class="bi bi-file-earmark-text me-1"></i>NF-e → Domínio</div>
+      <div class="sub">Importador Leiaute 2.0</div>
+    </div>
+    <nav class="sidebar-nav">
+      <a :class="{active: page==='dashboard'}" @click="setPage('dashboard')">
+        <i class="bi bi-grid-1x2"></i> Dashboard
+      </a>
+      <a :class="{active: page==='regras'}" @click="setPage('regras')">
+        <i class="bi bi-sliders2"></i> Regras
+      </a>
+      <a :class="{active: page==='processar'}" @click="setPage('processar')">
+        <i class="bi bi-arrow-right-circle"></i> Gerar TXT
+      </a>
+      <a :class="{active: page==='simulador'}" @click="setPage('simulador')">
+        <i class="bi bi-search"></i> Simulador
+      </a>
+      <a :class="{active: page==='ia'}" @click="setPage('ia')">
+        <i class="bi bi-stars"></i> Agente IA
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <div>Leiaute Domínio (Excel) 2.0</div>
+      <div style="color:#334155; margin-top:2px;">NF-e Modelo 55</div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="content flex-grow-1">
+
+    <!-- ════════════════════════════════════════════════════════════
+         DASHBOARD
+    ═══════════════════════════════════════════════════════════════ -->
+    <div x-show="page==='dashboard'">
+      <div class="page-header">
+        <h4><i class="bi bi-grid-1x2 me-2 text-primary"></i>Dashboard</h4>
+        <button class="btn btn-sm btn-outline-secondary" @click="loadStats()">
+          <i class="bi bi-arrow-clockwise me-1"></i>Atualizar
+        </button>
+      </div>
+
+      <!-- Stat cards -->
+      <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+          <div class="card stat-card c1 p-3">
+            <div class="label">Regras por CFOP</div>
+            <div class="value" x-text="stats.cfop">–</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+          <div class="card stat-card c2 p-3">
+            <div class="label">Regras por Fornecedor</div>
+            <div class="value" x-text="stats.forn">–</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+          <div class="card stat-card c3 p-3">
+            <div class="label">Regras Específicas</div>
+            <div class="value" x-text="stats.esp">–</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+          <div class="card stat-card c4 p-3">
+            <div class="label">Acumulador Padrão</div>
+            <div class="value" x-text="stats.padrao">–</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent runs -->
+      <div class="card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold mb-0">Últimos Processamentos</h6>
+          <button class="btn btn-primary btn-sm" @click="setPage('processar')">
+            <i class="bi bi-plus-lg me-1"></i>Novo TXT
+          </button>
+        </div>
+        <template x-if="recent.length === 0">
+          <div class="text-center text-secondary py-5">
+            <i class="bi bi-inbox fs-2 d-block mb-2 opacity-50"></i>
+            Nenhum processamento realizado ainda.<br>
+            <small>Acesse <strong>Gerar TXT</strong> para começar.</small>
+          </div>
+        </template>
+        <template x-if="recent.length > 0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Notas</th><th>Itens</th><th>Canceladas</th>
+                  <th>Alertas</th><th>Erros</th><th>Download</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="r in recent" :key="r.uid">
+                  <tr>
+                    <td class="fw-semibold" x-text="r.notas"></td>
+                    <td x-text="r.itens"></td>
+                    <td x-text="r.canceladas"></td>
+                    <td>
+                      <span x-text="r.alertas.length"
+                            :class="r.alertas.length > 0 ? 'text-warning fw-bold' : 'text-success'"></span>
+                    </td>
+                    <td>
+                      <span x-text="r.erros.length"
+                            :class="r.erros.length > 0 ? 'text-danger fw-bold' : ''"></span>
+                    </td>
+                    <td>
+                      <a :href="'/api/download/'+r.uid" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-download me-1"></i>TXT
+                      </a>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </template>
+      </div>
+    </div><!-- /dashboard -->
+
+
+    <!-- ════════════════════════════════════════════════════════════
+         REGRAS
+    ═══════════════════════════════════════════════════════════════ -->
+    <div x-show="page==='regras'">
+      <div class="page-header">
+        <h4><i class="bi bi-sliders2 me-2 text-primary"></i>Regras de Acumuladores</h4>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-outline-secondary" @click="forceReloadRules()">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+          <button class="btn btn-primary" @click="saveRules()" :disabled="savingRules || !rules">
+            <i class="bi bi-check-lg me-1"></i>
+            <span x-text="savingRules ? 'Salvando…' : 'Salvar Regras'"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading spinner -->
+      <template x-if="!rules">
+        <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+      </template>
+
+      <template x-if="rules">
+        <div>
+          <!-- Acumulador padrão -->
+          <div class="card p-3 mb-3">
+            <div class="d-flex align-items-center flex-wrap gap-3">
+              <label class="fw-semibold mb-0 text-nowrap">
+                <i class="bi bi-shield-fill-exclamation text-warning me-1"></i>
+                Acumulador Padrão (fallback)
+              </label>
+              <input type="number" class="form-control form-control-sm" style="width:100px"
+                     x-model.number="rules.acumulador_padrao" min="0">
+              <span class="text-secondary small">
+                Usado quando nenhuma regra se aplica ao item. Use <strong>0</strong> para alertar sobre itens não configurados.
+              </span>
+            </div>
+          </div>
+
+          <!-- Priority legend -->
+          <div class="card p-3 mb-3 border-0" style="background:#f8fafc">
+            <div class="row align-items-center">
+              <div class="col-auto fw-semibold small text-secondary">Prioridade:</div>
+              <div class="col">
+                <ol class="priority-list mb-0 ps-0" style="list-style:none; display:flex; flex-wrap:wrap; gap:4px 16px;">
+                  <li><span class="num">1</span>CNPJ + CFOP + NCM</li>
+                  <li><span class="num">2</span>CNPJ + CFOP</li>
+                  <li><span class="num">3</span>CNPJ + NCM</li>
+                  <li><span class="num" style="background:#4b5563">4</span>Só CNPJ</li>
+                  <li><span class="num" style="background:#4b5563">5</span>CFOP + NCM</li>
+                  <li><span class="num" style="background:#9ca3af; color:#000">6</span>Só CFOP</li>
+                  <li><span class="num" style="background:#f59e0b; color:#000">7</span>Padrão</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabs -->
+          <ul class="nav nav-tabs mb-0" style="border-bottom: none;">
+            <li class="nav-item">
+              <a class="nav-link" :class="{active: tab==='cfop'}" @click="setTab('cfop')" href="#">
+                Por CFOP
+                <span class="badge bg-primary ms-1" x-text="(rules.regras_por_cfop||[]).length"></span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" :class="{active: tab==='forn_cfop'}" @click="setTab('forn_cfop')" href="#">
+                Fornecedor+CFOP
+                <span class="badge bg-success ms-1" x-text="(rules.regras_por_fornecedor_cfop||[]).length"></span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" :class="{active: tab==='forn'}" @click="setTab('forn')" href="#">
+                Só Fornecedor
+                <span class="badge bg-secondary ms-1" x-text="(rules.regras_por_fornecedor||[]).length"></span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" :class="{active: tab==='cfop_ncm'}" @click="setTab('cfop_ncm')" href="#">
+                CFOP+NCM
+                <span class="badge bg-warning text-dark ms-1" x-text="(rules.regras_por_cfop_ncm||[]).length"></span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" :class="{active: tab==='esp'}" @click="setTab('esp')" href="#">
+                Específicas
+                <span class="badge bg-danger ms-1" x-text="(rules.regras_especificas||[]).length"></span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" :class="{active: tab==='json'}" @click="setTab('json')" href="#">
+                <i class="bi bi-code-slash me-1"></i>JSON
+              </a>
+            </li>
+          </ul>
+
+          <div class="card" style="border-radius: 0 12px 12px 12px;">
+
+            <!-- ── TAB: Por CFOP ── -->
+            <div x-show="tab==='cfop'" class="p-3">
+              <div class="table-wrap">
+                <table class="table table-hover mb-0">
+                  <thead><tr>
+                    <th style="width:40%">Descrição</th>
+                    <th>CFOPs</th>
+                    <th style="width:100px">Acumulador</th>
+                    <th style="width:50px"></th>
+                  </tr></thead>
+                  <tbody>
+                    <template x-if="(rules.regras_por_cfop||[]).length === 0">
+                      <tr><td colspan="4" class="text-center text-secondary py-3">Nenhuma regra. Adicione abaixo.</td></tr>
+                    </template>
+                    <template x-for="(rule, idx) in (rules.regras_por_cfop||[])" :key="idx">
+                      <tr>
+                        <td x-text="rule.descricao || '—'" class="text-secondary small"></td>
+                        <td>
+                          <template x-for="c in rule.cfop" :key="c">
+                            <span class="b-cfop" x-text="c"></span>
+                          </template>
+                        </td>
+                        <td><span class="b-acum" x-text="rule.acumulador"></span></td>
+                        <td>
+                          <button class="btn btn-sm btn-link text-danger p-0" @click="deleteRule('regras_por_cfop', idx)">
+                            <i class="bi bi-trash3"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                  <tfoot>
+                    <tr class="add-row">
+                      <td><input type="text" class="form-control form-control-sm" placeholder="Descrição (opcional)" x-model="formCfop.descricao"></td>
+                      <td><input type="text" class="form-control form-control-sm" placeholder="1102, 2102, 1101…" x-model="formCfop.cfop"></td>
+                      <td><input type="number" class="form-control form-control-sm" placeholder="Nº" x-model="formCfop.acumulador" min="1"></td>
+                      <td>
+                        <button class="btn btn-sm btn-primary" @click="addCfopRule()" :disabled="!formCfop.cfop || !formCfop.acumulador">
+                          <i class="bi bi-plus-lg"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            <!-- ── TAB: Fornecedor + CFOP ── -->
+            <div x-show="tab==='forn_cfop'" class="p-3">
+              <div class="text-secondary small mb-2">
+                <i class="bi bi-info-circle me-1"></i>
+                Use para fornecedores que chegam com CFOP diferente do padrão. Prioridade acima de "Por CFOP".
+              </div>
+              <div class="table-wrap">
+                <table class="table table-hover mb-0">
+                  <thead><tr>
+                    <th style="width:30%">Descrição</th>
+                    <th>CNPJ Fornecedor</th>
+                    <th>CFOPs</th>
+                    <th style="width:100px">Acumulador</th>
+                    <th style="width:50px"></th>
+                  </tr></thead>
+                  <tbody>
+                    <template x-if="(rules.regras_por_fornecedor_cfop||[]).length === 0">
+                      <tr><td colspan="5" class="text-center text-secondary py-3">Nenhuma regra.</td></tr>
+                    </template>
+                    <template x-for="(rule, idx) in (rules.regras_por_fornecedor_cfop||[])" :key="idx">
+                      <tr>
+                        <td x-text="rule.descricao || '—'" class="text-secondary small"></td>
+                        <td><span class="b-cnpj" x-text="rule.cnpj"></span></td>
+                        <td>
+                          <template x-for="c in rule.cfop" :key="c">
+                            <span class="b-cfop" x-text="c"></span>
+                          </template>
+                        </td>
+                        <td><span class="b-acum" x-text="rule.acumulador"></span></td>
+                        <td>
+                          <button class="btn btn-sm btn-link text-danger p-0" @click="deleteRule('regras_por_fornecedor_cfop', idx)">
+                            <i class="bi bi-trash3"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                  <tfoot>
+                    <tr class="add-row">
+                      <td><input type="text" class="form-control form-control-sm" placeholder="Descrição" x-model="formFornCfop.descricao"></td>
+                      <td><input type="text" class="form-control form-control-sm" placeholder="00.000.000/0000-00" x-model="formFornCfop.cnpj"></td>
+                      <td><input type="text" class="form-control form-control-sm" placeholder="1102, 2102…" x-model="formFornCfop.cfop"></td>
+                      <td><input type="number" class="form-control form-control-sm" placeholder="Nº" x-model="formFornCfop.acumulador" min="1"></td>
+                      <td>
+                        <button class="btn btn-sm btn-success" @click="addFornCfopRule()" :disabled="!formFornCfop.cnpj || !formFornCfop.cfop || !formFornCfop.acumulador">
+                          <i class="bi bi-plus-lg"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            <!-- ── TAB: Só Fornecedor ── -->
+            <div x-show="tab==='forn'" class="p-3">
+              <div class="text-secondary small mb-2">
+                <i class="bi bi-info-circle me-1"></i>
+                Aplica o mesmo acumulador para todos os CFOPs de um fornecedor.
+              </div>
+              <div class="table-wrap">
+                <table class="table table-hover mb-0">
+                  <thead><tr>
+                    <th style="width:40%">Descrição</th>
+                    <th>CNPJ Fornecedor</th>
+                    <th style="width:100px">Acumulador</th>
+                    <th style="width:50px"></th>
+                  </tr></thead>
+                  <tbody>
+                    <template x-if="(rules.regras_por_fornecedor||[]).length === 0">
+                      <tr><td colspan="4" class="text-center text-secondary py-3">Nenhuma regra.</td></tr>
+                    </template>
+                    <template x-for="(rule, idx) in (rules.regras_por_fornecedor||[])" :key="idx">
+                      <tr>
+                        <td x-text="rule.descricao || '—'" class="text-secondary small"></td>
+                        <td><span class="b-cnpj" x-text="rule.cnpj"></span></td>
+                        <td><span class="b-acum" x-text="rule.acumulador"></span></td>
+                        <td>
+                          <button class="btn btn-sm btn-link text-danger p-0" @click="deleteRule('regras_por_fornecedor', idx)">
+                            <i class="bi bi-trash3"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                  <tfoot>
+                    <tr class="add-row">
+                      <td><input type="text" class="form-control form-control-sm" placeholder="Descrição (ex: Fornecedor ABC – geral)" x-model="formForn.descricao"></td>
+                      <td><input type="text" class="form-control form-control-sm" placeholder="00.000.000/0000-00" x-model="formForn.cnpj"></td>
+                      <td><input type="number" class="form-control form-control-sm" placeholder="Nº" x-model="formForn.acumulador" min="1"></td>
+                      <td>
+                        <button class="btn btn-sm btn-success" @click="addFornRule()" :disabled="!formForn.cnpj || !formForn.acumulador">
+                          <i class="bi bi-plus-lg"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            <!-- ── TAB: CFOP + NCM ── -->
+            <div x-show="tab==='cfop_ncm'" class="p-3">
+              <div class="text-secondary small mb-2">
+                <i class="bi bi-info-circle me-1"></i>
+                Para o mesmo CFOP com destinos diferentes por NCM (ex: NCM diferente → acumulador diferente).
+              </div>
+              <div class="table-wrap">
+                <table class="table table-hover mb-0">
+                  <thead><tr>
+                    <th style="width:30%">Descrição</th>
+                    <th>CFOPs</th>
+                    <th>NCMs</th>
+                    <th style="width:100px">Acumulador</th>
+                    <th style="width:50px"></th>
+                  </tr></thead>
+                  <tbody>
+                    <template x-if="(rules.regras_por_cfop_ncm||[]).length === 0">
+                      <tr><td colspan="5" class="text-center text-secondary py-3">Nenhuma regra.</td></tr>
+                    </template>
+                    <template x-for="(rule, idx) in (rules.regras_por_cfop_ncm||[])" :key="idx">
+                      <tr>
+                        <td x-text="rule.descricao || '—'" class="text-secondary small"></td>
+                        <td>
+                          <template x-for="c in rule.cfop" :key="c">
+                            <span class="b-cfop" x-text="c"></span>
+                          </template>
+                        </td>
+                        <td>
+                          <template x-for="n in rule.ncm" :key="n">
+                            <span class="b-ncm" x-text="n"></span>
+                          </template>
+                        </td>
+                        <td><span class="b-acum" x-text="rule.acumulador"></span></td>
+                        <td>
+                          <button class="btn btn-sm btn-link text-danger p-0" @click="deleteRule('regras_por_cfop_ncm', idx)">
+                            <i class="bi bi-trash3"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                  <tfoot>
+                    <tr class="add-row">
+                      <td><input type="text" class="form-control form-control-sm" placeholder="Descrição" x-model="formCfopNcm.descricao"></td>
+                      <td><input type="text" class="form-control form-control-sm" placeholder="1102, 2102…" x-model="formCfopNcm.cfop"></td>
+                      <td><input type="text" class="form-control form-control-sm" placeholder="84714900, 85171231…" x-model="formCfopNcm.ncm"></td>
+                      <td><input type="number" class="form-control form-control-sm" placeholder="Nº" x-model="formCfopNcm.acumulador" min="1"></td>
+                      <td>
+                        <button class="btn btn-sm btn-warning" @click="addCfopNcmRule()" :disabled="!formCfopNcm.cfop || !formCfopNcm.ncm || !formCfopNcm.acumulador">
+                          <i class="bi bi-plus-lg"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            <!-- ── TAB: Específicas ── -->
+            <div x-show="tab==='esp'" class="p-3">
+              <div class="text-secondary small mb-2">
+                <i class="bi bi-info-circle me-1"></i>
+                Máxima especificidade: CNPJ + CFOP + NCM. Tem prioridade sobre todas as outras regras.
+              </div>
+              <div class="table-wrap">
+                <table class="table table-hover mb-0">
+                  <thead><tr>
+                    <th style="width:25%">Descrição</th>
+                    <th>CNPJ</th><th>CFOPs</th><th>NCMs</th>
+                    <th style="width:100px">Acumulador</th>
+                    <th style="width:50px"></th>
+                  </tr></thead>
+                  <tbody>
+                    <template x-if="(rules.regras_especificas||[]).length === 0">
+                      <tr><td colspan="6" class="text-center text-secondary py-3">Nenhuma regra.</td></tr>
+                    </template>
+                    <template x-for="(rule, idx) in (rules.regras_especificas||[])" :key="idx">
+                      <tr>
+                        <td x-text="rule.descricao || '—'" class="text-secondary small"></td>
+                        <td><span class="b-cnpj" x-text="rule.cnpj"></span></td>
+                        <td>
+                          <template x-for="c in rule.cfop" :key="c">
+                            <span class="b-cfop" x-text="c"></span>
+                          </template>
+                        </td>
+                        <td>
+                          <template x-for="n in rule.ncm" :key="n">
+                            <span class="b-ncm" x-text="n"></span>
+                          </template>
+                        </td>
+                        <td><span class="b-acum" x-text="rule.acumulador"></span></td>
+                        <td>
+                          <button class="btn btn-sm btn-link text-danger p-0" @click="deleteRule('regras_especificas', idx)">
+                            <i class="bi bi-trash3"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                  <tfoot>
+                    <tr class="add-row">
+                      <td><input type="text" class="form-control form-control-sm" placeholder="Descrição" x-model="formEsp.descricao"></td>
+                      <td><input type="text" class="form-control form-control-sm" placeholder="CNPJ" x-model="formEsp.cnpj"></td>
+                      <td><input type="text" class="form-control form-control-sm" placeholder="CFOPs" x-model="formEsp.cfop"></td>
+                      <td><input type="text" class="form-control form-control-sm" placeholder="NCMs" x-model="formEsp.ncm"></td>
+                      <td><input type="number" class="form-control form-control-sm" placeholder="Nº" x-model="formEsp.acumulador" min="1"></td>
+                      <td>
+                        <button class="btn btn-sm btn-danger" @click="addEspRule()" :disabled="!formEsp.cnpj||!formEsp.cfop||!formEsp.ncm||!formEsp.acumulador">
+                          <i class="bi bi-plus-lg"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            <!-- ── TAB: JSON Avançado ── -->
+            <div x-show="tab==='json'" class="p-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-secondary small">Edição direta do JSON. Clique em "Aplicar JSON" e depois "Salvar Regras".</span>
+                <button class="btn btn-sm btn-outline-primary" @click="applyRawJson()">
+                  <i class="bi bi-check2 me-1"></i>Aplicar JSON
+                </button>
+              </div>
+              <template x-if="jsonError">
+                <div class="alert alert-danger py-2 small mb-2" x-text="jsonError"></div>
+              </template>
+              <textarea class="form-control font-monospace" rows="22" x-model="rawJson"
+                        style="font-size:.78rem; resize:vertical;"></textarea>
+            </div>
+
+          </div><!-- /card -->
+        </div>
+      </template>
+    </div><!-- /regras -->
+
+
+    <!-- ════════════════════════════════════════════════════════════
+         GERAR TXT
+    ═══════════════════════════════════════════════════════════════ -->
+    <div x-show="page==='processar'">
+      <div class="page-header">
+        <h4><i class="bi bi-arrow-right-circle me-2 text-primary"></i>Gerar TXT para Domínio</h4>
+      </div>
+
+      <div class="row g-3">
+        <!-- Form -->
+        <div class="col-lg-6">
+          <div class="card p-4">
+            <h6 class="fw-bold mb-3">Configuração</h6>
+
+            <!-- Encoding -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Encoding do arquivo TXT</label>
+              <select class="form-select" x-model="encoding">
+                <option value="cp1252">CP1252 – Windows (padrão Domínio)</option>
+                <option value="utf-8">UTF-8</option>
+                <option value="utf-8-sig">UTF-8 com BOM</option>
+                <option value="latin-1">Latin-1 / ISO-8859-1</option>
+              </select>
+            </div>
+
+            <!-- Tabs: pasta / upload -->
+            <ul class="nav nav-tabs mb-3">
+              <li class="nav-item">
+                <a class="nav-link" :class="{active: processTab==='pasta'}" @click="processTab='pasta'" href="#">
+                  <i class="bi bi-folder2-open me-1"></i>Pasta Local
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" :class="{active: processTab==='upload'}" @click="processTab='upload'" href="#">
+                  <i class="bi bi-upload me-1"></i>Upload de Arquivos
+                </a>
+              </li>
+            </ul>
+
+            <!-- Pasta local -->
+            <div x-show="processTab==='pasta'">
+              <label class="form-label fw-semibold small">Caminho da pasta com os XMLs</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-folder2"></i></span>
+                <input type="text" class="form-control" x-model="pastaXml"
+                       placeholder="/Users/usuario/xmls_jan_2026"
+                       @keydown.enter="processar()">
+              </div>
+              <div class="text-secondary small mt-1">
+                A busca é recursiva — todos os XMLs dentro da pasta serão processados.
+              </div>
+              <button class="btn btn-primary w-100 mt-3" @click="processar()"
+                      :disabled="processing || !pastaXml.trim()">
+                <template x-if="!processing">
+                  <span><i class="bi bi-play-fill me-1"></i>Processar XMLs</span>
+                </template>
+                <template x-if="processing">
+                  <span><span class="spinner-border spinner-border-sm me-2"></span>Processando…</span>
+                </template>
+              </button>
+            </div>
+
+            <!-- Upload -->
+            <div x-show="processTab==='upload'">
+              <div class="drop-zone"
+                   :class="{'drag-over': dragOver}"
+                   @dragover.prevent="dragOver=true"
+                   @dragleave="dragOver=false"
+                   @drop.prevent="handleDrop($event)"
+                   @click="$refs.fileInput.click()">
+                <i class="bi bi-file-earmark-arrow-up"></i>
+                <template x-if="!processing">
+                  <div>
+                    <strong>Arraste os XMLs aqui</strong><br>
+                    <small>ou clique para selecionar</small>
+                  </div>
+                </template>
+                <template x-if="processing">
+                  <div><span class="spinner-border spinner-border-sm me-2"></span>Processando…</div>
+                </template>
+              </div>
+              <input type="file" x-ref="fileInput" class="d-none" multiple accept=".xml"
+                     @change="processarUpload($event)">
+            </div>
+          </div>
+        </div>
+
+        <!-- Results -->
+        <div class="col-lg-6">
+          <template x-if="!result">
+            <div class="card p-4 h-100 d-flex align-items-center justify-content-center text-center text-secondary">
+              <i class="bi bi-arrow-left-circle fs-2 opacity-40 d-block mb-2"></i>
+              Configure e execute o processamento ao lado.
+            </div>
+          </template>
+
+          <template x-if="result">
+            <div>
+              <!-- Error -->
+              <template x-if="!result.ok">
+                <div class="card p-4 border-danger">
+                  <div class="text-danger fw-bold mb-2"><i class="bi bi-x-circle-fill me-2"></i>Erro no processamento</div>
+                  <p x-text="result.message" class="mb-0 small"></p>
+                </div>
+              </template>
+
+              <!-- Success -->
+              <template x-if="result.ok">
+                <div>
+                  <div class="card p-4 mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                      <h6 class="fw-bold mb-0 text-success">
+                        <i class="bi bi-check-circle-fill me-2"></i>Processado com sucesso!
+                      </h6>
+                      <a :href="'/api/download/'+result.uid" class="btn btn-primary">
+                        <i class="bi bi-download me-1"></i>Baixar TXT
+                      </a>
+                    </div>
+                    <div class="row g-2 text-center">
+                      <div class="col-4">
+                        <div class="result-stat">
+                          <div class="n text-primary" x-text="result.notas"></div>
+                          <div class="l">Notas</div>
+                        </div>
+                      </div>
+                      <div class="col-4">
+                        <div class="result-stat">
+                          <div class="n text-success" x-text="result.itens"></div>
+                          <div class="l">Itens</div>
+                        </div>
+                      </div>
+                      <div class="col-4">
+                        <div class="result-stat">
+                          <div class="n text-secondary" x-text="result.canceladas"></div>
+                          <div class="l">Canceladas</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Alertas -->
+                  <template x-if="result.alertas.length > 0">
+                    <div class="card p-3 mb-3 border-warning">
+                      <h6 class="fw-bold text-warning mb-2">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        <span x-text="result.alertas.length"></span> item(ns) usaram acumulador padrão
+                      </h6>
+                      <p class="small text-secondary mb-2">Estes itens não tinham regra configurada. Considere adicionar regras em <strong>Regras</strong>.</p>
+                      <ul class="list-unstyled mb-0" style="max-height:180px; overflow-y:auto;">
+                        <template x-for="(a, i) in result.alertas" :key="i">
+                          <li class="small text-secondary border-bottom py-1" x-text="a"></li>
+                        </template>
+                      </ul>
+                    </div>
+                  </template>
+
+                  <!-- Erros de parsing -->
+                  <template x-if="result.erros.length > 0">
+                    <div class="card p-3 border-danger">
+                      <h6 class="fw-bold text-danger mb-2">
+                        <i class="bi bi-x-circle-fill me-1"></i>
+                        <span x-text="result.erros.length"></span> arquivo(s) com erro
+                      </h6>
+                      <ul class="list-unstyled mb-0">
+                        <template x-for="(e, i) in result.erros" :key="i">
+                          <li class="small border-bottom py-1">
+                            <strong x-text="e.arquivo"></strong><br>
+                            <span class="text-danger" x-text="e.erro"></span>
+                          </li>
+                        </template>
+                      </ul>
+                    </div>
+                  </template>
+
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </div><!-- /row -->
+
+      <!-- Import instructions -->
+      <div class="card p-4 mt-3">
+        <h6 class="fw-bold mb-3"><i class="bi bi-info-circle me-1 text-primary"></i>Como importar no Domínio</h6>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <div class="d-flex gap-2">
+              <span class="b-acum">1</span>
+              <div class="small">Certifique-se de ter importado o <strong>Conjunto de Dados</strong> (arquivo XML fornecido pelo suporte).</div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="d-flex gap-2">
+              <span class="b-acum">2</span>
+              <div class="small">Acesse <code>Utilitários &gt; Importação &gt; Importador &gt; Importar</code>. Tipo: <strong>TXT</strong>.</div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="d-flex gap-2">
+              <span class="b-acum">3</span>
+              <div class="small">Selecione o TXT gerado. Conjunto de dados: <strong>"Notas Fiscais de Entradas (Leiaute Domínio - Excel) (2.0)"</strong>. Clique Gravar.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /processar -->
+
+
+    <!-- ════════════════════════════════════════════════════════════
+         SIMULADOR
+    ═══════════════════════════════════════════════════════════════ -->
+    <div x-show="page==='simulador'">
+      <div class="page-header">
+        <h4><i class="bi bi-search me-2 text-primary"></i>Simulador de Acumulador</h4>
+      </div>
+
+      <div class="row justify-content-center">
+        <div class="col-lg-7">
+          <div class="card p-4">
+            <p class="text-secondary small mb-3">
+              Informe o CNPJ do fornecedor, o CFOP e o NCM do item para ver qual acumulador seria atribuído pelas regras atuais.
+            </p>
+            <div class="row g-2 mb-3">
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">CNPJ do Fornecedor</label>
+                <input type="text" class="form-control" placeholder="00.000.000/0000-00" x-model="simCnpj">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">CFOP <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" placeholder="1102" x-model="simCfop" @keydown.enter="testar()">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">NCM</label>
+                <input type="text" class="form-control" placeholder="84714900" x-model="simNcm" @keydown.enter="testar()">
+              </div>
+            </div>
+            <button class="btn btn-primary" @click="testar()" :disabled="simLoading || !simCfop">
+              <template x-if="!simLoading">
+                <span><i class="bi bi-play-fill me-1"></i>Simular</span>
+              </template>
+              <template x-if="simLoading">
+                <span><span class="spinner-border spinner-border-sm me-2"></span>Consultando…</span>
+              </template>
+            </button>
+
+            <template x-if="simResult">
+              <div :class="'mt-4 sim-result ' + (simResult.motivo.includes('Padrão') ? 'warning' : '')" x-transition>
+                <div class="d-flex align-items-center gap-3">
+                  <div>
+                    <div class="text-secondary small">Acumulador</div>
+                    <div class="fw-bold fs-2" x-text="simResult.acumulador"></div>
+                  </div>
+                  <div class="vr"></div>
+                  <div>
+                    <div class="text-secondary small mb-1">Regra aplicada</div>
+                    <div class="fw-semibold small" x-text="simResult.motivo"></div>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div><!-- /simulador -->
+
+
+    <!-- ╔════════════════════════════════════════════════════════
+         AGENTE IA
+    ════════════════════════════════════════════════════════╝ -->
+    <div x-show="page==='ia'">
+      <div class="page-header">
+        <h4><i class="bi bi-stars me-2 text-primary"></i>Agente IA — Sugestão de Regras</h4>
+      </div>
+
+      <!-- Status Ollama -->
+      <div class="card p-3 mb-3">
+        <div class="d-flex align-items-center flex-wrap gap-3">
+          <div class="d-flex align-items-center gap-2">
+            <span class="fw-semibold small">Ollama:</span>
+            <template x-if="iaStatus === null">
+              <span class="text-secondary small"><span class="spinner-border spinner-border-sm me-1"></span>Verificando…</span>
+            </template>
+            <template x-if="iaStatus !== null && iaStatus.disponivel">
+              <span class="badge bg-success"><i class="bi bi-circle-fill me-1" style="font-size:.5rem"></i>Conectado</span>
+            </template>
+            <template x-if="iaStatus !== null && !iaStatus.disponivel">
+              <span class="badge bg-secondary"><i class="bi bi-circle me-1" style="font-size:.5rem"></i>Offline</span>
+            </template>
+          </div>
+
+          <template x-if="iaStatus && iaStatus.disponivel">
+            <div class="d-flex align-items-center gap-2">
+              <label class="small mb-0">Modelo:</label>
+              <select class="form-select form-select-sm" style="width:200px" x-model="iaModel">
+                <template x-for="m in iaStatus.modelos" :key="m">
+                  <option :value="m" x-text="m"></option>
+                </template>
+              </select>
+            </div>
+          </template>
+
+          <template x-if="iaStatus && !iaStatus.disponivel">
+            <span class="text-secondary small">
+              Inicie o Ollama: <code>ollama serve</code> &nbsp;|
+              Instale um modelo: <code>ollama pull llama3</code>
+            </span>
+          </template>
+
+          <div class="ms-auto">
+            <button class="btn btn-sm btn-outline-secondary" @click="loadIaStatus()">
+              <i class="bi bi-arrow-clockwise"></i>
+            </button>
+          </div>
+        </div>
+
+        <template x-if="iaStatus && !iaStatus.disponivel">
+          <div class="alert alert-info mt-3 mb-0 py-2 small">
+            <strong>Modo heurístico ativo:</strong> Sem Ollama, o sistema usa regras baseadas no CFOP para sugerir acumuladores.
+            Os resultados são menos precisos para itens com descrições ambigüas.
+          </div>
+        </template>
+      </div>
+
+      <!-- Itens para analisar -->
+      <div class="row g-3">
+        <div class="col-lg-5">
+
+          <!-- From last processing -->
+          <div class="card p-3 mb-3">
+            <h6 class="fw-bold mb-3"><i class="bi bi-inbox me-1 text-primary"></i>Itens sem Regra</h6>
+
+            <template x-if="!iaItens || iaItens.length === 0">
+              <div class="text-secondary small text-center py-3">
+                <i class="bi bi-check-circle text-success d-block fs-3 mb-1"></i>
+                Nenhum item pendente.
+                <div class="mt-2">
+                  <template x-if="recent.length > 0">
+                    <span>Faça um processamento em <strong>Gerar TXT</strong> para detectar
+                    itens sem regra.</span>
+                  </template>
+                  <template x-if="recent.length === 0">
+                    <span>Nenhum processamento realizado ainda.</span>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            <template x-if="iaItens && iaItens.length > 0">
+              <div>
+                <div class="text-secondary small mb-2">
+                  <span x-text="iaItens.length"></span> combinаções únicas de CFOP+NCM
+                  utilizaram o acumulador padrão no último processamento.
+                </div>
+                <div style="max-height:260px; overflow-y:auto;">
+                  <table class="table table-sm mb-0">
+                    <thead><tr><th>CFOP</th><th>NCM</th><th>Produto</th></tr></thead>
+                    <tbody>
+                      <template x-for="(it, i) in iaItens" :key="i">
+                        <tr>
+                          <td><span class="b-cfop" x-text="it.cfop"></span></td>
+                          <td><span class="b-ncm" x-text="it.ncm"></span></td>
+                          <td class="text-secondary small" style="max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap"
+                              x-text="it.x_prod" :title="it.x_prod + ' (' + it.razao_social + ')'">
+                          </td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+
+                <button class="btn btn-primary w-100 mt-3" @click="iaAnalisar()"
+                        :disabled="iaLoading || !iaItens.length">
+                  <template x-if="!iaLoading">
+                    <span><i class="bi bi-stars me-1"></i>
+                      <span x-text="(iaStatus && iaStatus.disponivel) ? (iaStatus.provedor === 'github' ? 'Analisar com GitHub Models' : 'Analisar com Ollama') : 'Analisar (modo heurístico)'"></span>
+                    </span>
+                  </template>
+                  <template x-if="iaLoading">
+                    <span><span class="spinner-border spinner-border-sm me-2"></span>Analisando…</span>
+                  </template>
+                </button>
+              </div>
+            </template>
+          </div>
+
+          <!-- Manual input -->
+          <div class="card p-3">
+            <h6 class="fw-semibold mb-2 small"><i class="bi bi-keyboard me-1"></i>Adicionar item manualmente</h6>
+            <div class="row g-2">
+              <div class="col-4">
+                <input type="text" class="form-control form-control-sm" placeholder="CFOP" x-model="iaManualCfop">
+              </div>
+              <div class="col-4">
+                <input type="text" class="form-control form-control-sm" placeholder="NCM" x-model="iaManualNcm">
+              </div>
+              <div class="col-4">
+                <button class="btn btn-sm btn-outline-primary w-100" @click="iaAdicionarManual()"
+                        :disabled="!iaManualCfop">
+                  <i class="bi bi-plus-lg"></i> Add
+                </button>
+              </div>
+              <div class="col-12">
+                <input type="text" class="form-control form-control-sm" placeholder="Descrição do produto (opcional)" x-model="iaManualDesc">
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Sugestões -->
+        <div class="col-lg-7">
+          <div class="card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h6 class="fw-bold mb-0"><i class="bi bi-lightbulb me-1 text-warning"></i>Sugestões de Regras</h6>
+              <template x-if="iaModo">
+                <span class="badge" :class="iaModo==='ollama' ? 'bg-success' : 'bg-warning text-dark'">
+                  <i class="bi me-1" :class="iaModo==='ollama' ? 'bi-robot' : 'bi-calculator'"></i>
+                  <span x-text="iaModo==='ollama' ? 'Ollama' : 'Heurística'"></span>
+                </span>
+              </template>
+            </div>
+
+            <template x-if="iaAviso">
+              <div class="alert alert-warning py-2 small mb-3">
+                <i class="bi bi-exclamation-triangle me-1"></i><span x-text="iaAviso"></span>
+              </div>
+            </template>
+
+            <template x-if="!iaSugestoes || iaSugestoes.length === 0">
+              <div class="text-secondary text-center py-5">
+                <i class="bi bi-robot fs-2 d-block mb-2 opacity-40"></i>
+                As sugestões aparecerão aqui após a análise.
+              </div>
+            </template>
+
+            <template x-if="iaSugestoes && iaSugestoes.length > 0">
+              <div>
+                <div style="max-height:420px; overflow-y:auto;">
+                  <template x-for="(s, idx) in iaSugestoes" :key="idx">
+                    <div :class="'border rounded-3 p-3 mb-2 ' + (s._aceito ? 'border-success bg-success bg-opacity-10' : s._rejeitado ? 'border-secondary opacity-50' : 'border-light')">
+                      <div class="d-flex justify-content-between align-items-start">
+                        <div class="flex-grow-1">
+                          <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="b-acum" x-text="s.acumulador"></span>
+                            <span class="text-secondary small" x-text="'Item ' + s.item"></span>
+                            <template x-if="s.confianca === 'baixa'">
+                              <span class="badge bg-warning text-dark">baixa confiança</span>
+                            </template>
+                          </div>
+
+                          <div class="mb-1">
+                            <template x-for="c in (s.cfops||[])" :key="c">
+                              <span class="b-cfop" x-text="c"></span>
+                            </template>
+                            <template x-for="n in (s.ncms||[])" :key="n">
+                              <span class="b-ncm" x-text="n"></span>
+                            </template>
+                            <template x-if="s.cnpj">
+                              <span class="b-cnpj" x-text="s.cnpj"></span>
+                            </template>
+                          </div>
+
+                          <div class="text-secondary small" x-text="s.motivo"></div>
+
+                          <!-- Accumulator edit -->
+                          <div class="mt-2 d-flex align-items-center gap-2">
+                            <label class="small mb-0">Acumulador:</label>
+                            <input type="number" class="form-control form-control-sm" style="width:80px"
+                                   x-model.number="s.acumulador" min="0"
+                                   :disabled="s._aceito || s._rejeitado">
+                          </div>
+                        </div>
+
+                        <div class="d-flex flex-column gap-1 ms-2">
+                          <button class="btn btn-sm btn-success" @click="iaAceitar(idx)"
+                                  :disabled="s._aceito || s._rejeitado">
+                            <i class="bi bi-check-lg"></i>
+                          </button>
+                          <button class="btn btn-sm btn-outline-secondary" @click="iaRejeitar(idx)"
+                                  :disabled="s._aceito || s._rejeitado">
+                            <i class="bi bi-x-lg"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+
+                <div class="d-flex gap-2 mt-3 pt-3 border-top">
+                  <button class="btn btn-success flex-grow-1" @click="iaAceitarTodas()">
+                    <i class="bi bi-check-all me-1"></i>
+                    Aceitar Todas
+                    (<span x-text="iaSugestoes.filter(s => !s._aceito && !s._rejeitado).length"></span> pendentes)
+                  </button>
+                  <button class="btn btn-primary" @click="iaSalvarRegras()"
+                          :disabled="!iaSugestoes.some(s => s._aceito)">
+                    <i class="bi bi-floppy me-1"></i>Salvar
+                  </button>
+                </div>
+
+                <div class="text-success small mt-2" x-show="iaSalvoMsg" x-text="iaSalvoMsg"></div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div><!-- /ia -->
+
+  </main>
+</div><!-- /d-flex -->
+
+</body>
+</html>
