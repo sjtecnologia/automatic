@@ -1,0 +1,20 @@
+{
+  "usuarios": [
+    {
+      "id": "1e1ffa87-3aa4-4ebb-8567-54c62f9d8963",
+      "username": "admin",
+      "senha_hash": "scrypt:32768:8:1$qJnBBVOxzTkJvtQl$0a202cdc89b555cfbb74707b7686479cddb8606c2fa054452676728f9d6a9d7072dcf9a412082bcb060be4d62b0652477d8e268fb2704effb76c5373a7ecc140",
+      "role": "admin",
+      "permissions": [],
+      "ativo": true
+    },
+    {
+      "id": "efab7f2f-2bd2-4378-a01e-088e0caaee11",
+      "username": "renato@sjtecnologia.com",
+      "senha_hash": "scrypt:32768:8:1$O0AYiDffYGZvYfCL$1fdce7eceaa3f789cca946f69831ee37ea1ffe98404475940c40a04686b3716a8bb84f1a1476d9d29656e8263e2557aa7d8861662208eac3e6e8de9456636851",
+      "role": "admin",
+      "permissions": [],
+      "ativo": true
+    }
+  ]
+}

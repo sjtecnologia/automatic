@@ -52,12 +52,12 @@
     {
       "descricao": "Compra de ativo imobilizado",
       "cfop": ["1551", "2551", "1406", "2406"],
-      "acumulador": 4
+      "acumulador": 2114
     },
     {
-      "descricao": "Compra para uso e consumo",
-      "cfop": ["1556", "2556"],
-      "acumulador": 5
+      "descricao": "Compra para uso e consumo / Despesas",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "acumulador": 2115
     },
     {
       "descricao": "Devolução de venda de mercadorias",
@@ -75,10 +75,236 @@
       "acumulador": 8
     },
     {
-      "descricao": "Serviços tomados (energia, fretes, etc.)",
-      "cfop": ["1352", "1353", "2352", "2353", "1932", "1933"],
-      "acumulador": 9
+      "descricao": "Serviços tomados (CFOP 1.933/2.933 com ISS/INSS)",
+      "cfop": ["1933", "2933"],
+      "acumulador": 2123
+    },
+    {
+      "descricao": "Serviços de comunicação e outros serviços",
+      "cfop": ["1352", "1353", "2352", "2353", "1932", "2932"],
+      "acumulador": 2123
     }
+  ],
+
+  "regras_por_descricao": [
+    {
+      "_instrucao": "Regras de prioridade 6 (entre CFOP+NCM e CFOP-apenas). Busca por palavras-chave no campo x_prod (descrição do item). A comparação ignora acentos e maiúsculas/minúsculas. Se 'cfop' for informado, a regra só aplica quando o CFOP do item estiver na lista."
+    },
+
+    { "descricao": "Combustível",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["COMBUST", "GASOLINA", "DIESEL", "ETANOL", "GLP", "ABASTEC"],
+      "acumulador": 1603 },
+
+    { "descricao": "Energia elétrica",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["ENERGIA", "ELETRIC", "KWH"],
+      "acumulador": 2119 },
+
+    { "descricao": "Telefone / Telecom / Internet",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["TELEFONE", "TELECOM", "TELEFONIA", "CELULAR", "INTERNET", "BANDA LARG"],
+      "acumulador": 2120 },
+
+    { "descricao": "Uniforme / EPI",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["UNIFORME", "EPI", "VESTIM", "ROUPA DE TRAB"],
+      "acumulador": 2121 },
+
+    { "descricao": "Embalagens",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["EMBALA", "SACOLA", "SACO PLAST", "CAIXA PAPELAO"],
+      "acumulador": 2122 },
+
+    { "descricao": "Frete (despesa)",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["FRETE"],
+      "acumulador": 2143 },
+
+    { "descricao": "Despesas com veículos (peças/lubrificantes)",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["AUTOPECA", "AUTO PECA", "PNEU", "LUBRIFICANTE", "OLEO MOTOR"],
+      "acumulador": 2137 },
+
+    { "descricao": "Higiene e limpeza",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["HIGIENE", "LIMPEZA", "DESINF", "SABAO", "DETERG", "ALVEJ"],
+      "acumulador": 1512 },
+
+    { "descricao": "Impressos e material de expediente",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["IMPRESSO", "EXPEDIENTE", "PAPEL SULFITE", "MAT ESCRIT", "CANETA", "ENVELOPE"],
+      "acumulador": 2113 },
+
+    { "descricao": "Conservação de bens/imóveis (despesa)",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["MANUT PREDIAL", "PREDIAL", "HIDRAUL", "ELETRIC PREDIAL"],
+      "acumulador": 2138 },
+
+    { "descricao": "Propaganda e publicidade (despesa)",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["PROPAGANDA", "PUBLICIDADE", "MARKETING", "BANNER", "PANFLETO"],
+      "acumulador": 2139 },
+
+    { "descricao": "Cesta básica",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["CESTA BASICA", "CESTA BASI"],
+      "acumulador": 2140 },
+
+    { "descricao": "Copa e cozinha",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["COPA", "COZINHA", "CAFE", "AGUA MINERAL", "GALAO D"],
+      "acumulador": 3034 },
+
+    { "descricao": "Farmácia / Medicamentos",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["FARMACIA", "MEDICAMENTO", "REMEDIO"],
+      "acumulador": 3033 },
+
+    { "descricao": "Aluguel / Locação de imóvel",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["ALUGUEL", "LOCACAO IMOVEL", "LOCACAO DE IMOVEL"],
+      "acumulador": 3045 },
+
+    { "descricao": "Taxas diversas (despesa)",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["TAXA ", "TARIFA"],
+      "acumulador": 3050 },
+
+    { "descricao": "Confraternização",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["CONFRATER", "FESTA COMEMORATIV"],
+      "acumulador": 3048 },
+
+    { "descricao": "Manutenção de computadores / TI (despesa)",
+      "cfop": ["1556", "2556", "1407", "2407"],
+      "palavras_chave": ["MANUT COMPUT", "REPARO COMPUT", "SUPORTE TI", "SUPORTE INFORM"],
+      "acumulador": 2142 },
+
+    { "descricao": "Móveis e utensílios (ativo)",
+      "cfop": ["1551", "2551", "1406", "2406"],
+      "palavras_chave": ["MOVEL", "MOVEI", "UTENSILIO", "CADEIRA", "MESA ESCRIT", "ARMARIO", "SOFA"],
+      "acumulador": 2125 },
+
+    { "descricao": "Computadores e acessórios (ativo)",
+      "cfop": ["1551", "2551", "1406", "2406"],
+      "palavras_chave": ["COMPUTAD", "NOTEBOOK", "MONITOR", "IMPRESSORA", "SCANNER", "NO-BREAK", "NOBREAK"],
+      "acumulador": 2126 },
+
+    { "descricao": "Veículos (ativo)",
+      "cfop": ["1551", "2551", "1406", "2406"],
+      "palavras_chave": ["VEICULO", "AUTOMOVEL", "CAMINHAO", "MOTOCICLETA", "ONIBUS"],
+      "acumulador": 2127 },
+
+    { "descricao": "Máquinas, equipamentos e ferramentas (ativo)",
+      "cfop": ["1551", "2551", "1406", "2406"],
+      "palavras_chave": ["MAQUINA", "EQUIPAMENTO", "FERRAMENTA", "GERADOR", "COMPRESSOR"],
+      "acumulador": 2128 },
+
+    { "descricao": "Instalações (ativo)",
+      "cfop": ["1551", "2551", "1406", "2406"],
+      "palavras_chave": ["INSTALACAO", "AR CONDICIONADO", "CFTV", "CAMERA DE SEGUR", "ALARME", "ELEVADOR"],
+      "acumulador": 2129 },
+
+    { "descricao": "Construção em andamento (ativo)",
+      "cfop": ["1551", "2551", "1406", "2406"],
+      "palavras_chave": ["CONSTRUCAO EM ANDAMENTO", "OBRA EM ANDAMENTO"],
+      "acumulador": 2131 },
+
+    { "descricao": "Construção / Obra (ativo)",
+      "cfop": ["1551", "2551", "1406", "2406"],
+      "palavras_chave": ["CONSTRUCAO", "OBRA", "MAT DE CONSTRU"],
+      "acumulador": 2130 },
+
+    { "descricao": "Benfeitoria em imóvel de terceiro (ativo)",
+      "cfop": ["1551", "2551", "1406", "2406"],
+      "palavras_chave": ["BENFEITORIA"],
+      "acumulador": 3032 },
+
+    { "descricao": "Honorários contábeis (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["CONTAB", "HONORARIO CONTAB"],
+      "acumulador": 2106 },
+
+    { "descricao": "Honorários profissionais (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["HONORARIO", "ADVOCATICIO", "JURIDICO", "PROFISSIONAL LIBERAL"],
+      "acumulador": 2104 },
+
+    { "descricao": "Frete (serviço tomado)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["FRETE", "TRANSPORTADORA", "TRANSP CARGA", "LOGISTICA"],
+      "acumulador": 2112 },
+
+    { "descricao": "Despesas com viagem (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["VIAGEM", "HOSPEDAGEM", "HOTEL", "PASSAGEM AEREA", "PASSAGEM AEREO"],
+      "acumulador": 2110 },
+
+    { "descricao": "Vale transporte (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["VALE TRANSP", "VALE-TRANSP"],
+      "acumulador": 2111 },
+
+    { "descricao": "Assistência médica / Plano de saúde (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["ASSIST MED", "PLANO SAUDE", "UNIMED", "CONVENIO MED", "ODONTO", "DENTAL"],
+      "acumulador": 2124 },
+
+    { "descricao": "Propaganda e publicidade (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["PROPAGANDA", "PUBLICIDADE", "MARKETING", "MIDIA"],
+      "acumulador": 2105 },
+
+    { "descricao": "Eventos e treinamentos (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["EVENTO", "TREINAMENTO", "CAPACITACAO", "SEMINARIO", "PALESTRA", "CURSO "],
+      "acumulador": 2116 },
+
+    { "descricao": "Royalties / Franquias (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["ROYALT", "FRANQUIA", "LICENCA DE USO", "LICENCIAMENTO"],
+      "acumulador": 2117 },
+
+    { "descricao": "Assinaturas / Periódicos (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["ASSINATURA", "REVISTA", "JORNAL", "PERIODICO"],
+      "acumulador": 2118 },
+
+    { "descricao": "Processamento de dados / Sistemas / TI (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["PROCESSAMENTO DE DADO", "SOFTWARE", "SISTEMA", "LICENCA TI", "SUPORTE SISTEM"],
+      "acumulador": 2107 },
+
+    { "descricao": "Manutenção de computadores com retenção (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["MANUT COMPUT", "SUPORTE TI", "ASSISTENCIA TECNICA", "SUPORTE INFORM"],
+      "acumulador": 2134 },
+
+    { "descricao": "Despesas com veículos (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["VEICULO", "REBOQUE", "GUINCHO", "FUNILARIA", "LAVAGEM"],
+      "acumulador": 2133 },
+
+    { "descricao": "Conservação de bens/imóveis com ISS e INSS (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["CONSERV", "MANUT PREDIAL", "PINTURA PREDIAL", "PREDIAL", "REFORMA"],
+      "acumulador": 2103 },
+
+    { "descricao": "Cesta básica (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["CESTA BASICA", "CESTA BASI"],
+      "acumulador": 2109 },
+
+    { "descricao": "Serviços digitais com retenção",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["SERVICO DIGITAL", "STREAMING", "PLATAFORMA DIGITAL"],
+      "acumulador": 3060 },
+
+    { "descricao": "Taxas diversas (serviço)",
+      "cfop": ["1933", "2933"],
+      "palavras_chave": ["TAXA ", "TARIFA"],
+      "acumulador": 3062 }
   ],
 
   "regras_por_cfop_ncm": [],
