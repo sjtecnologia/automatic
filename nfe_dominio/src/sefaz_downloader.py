@@ -1,0 +1,444 @@
+"""
+Módulo para download de NF-e via SEFAZ – NFeDistribuiçãoDFe (Distribuição de DF-e).
+
+Serviço: distDFeInt
+Operação: Consulta por NSU sequencial (ultNSU) usando o CNPJ do interessado.
+
+Referências:
+  https://www.nfe.fazenda.gov.br/portal/webServices.aspx
+  NT 2014.002 – Distribuição de DF-e
+
+Requisitos:
+  pip install requests cryptography
+"""
+
+import base64
+import gzip
+import logging
+import os
+import re
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Callable, Optional
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Constantes
+# ---------------------------------------------------------------------------
+
+NFE_NS  = "http://www.portalfiscal.inf.br/nfe"
+DIST_NS = "http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe"
+
+# Endpoints SEFAZ Nacional
+SEFAZ_URL = {
+    "1": "https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx",
+    "2": "https://hom1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx",
+}
+
+# cUF por sigla de estado
+CUFS = {
+    "AC": "12", "AL": "27", "AP": "16", "AM": "13", "BA": "29",
+    "CE": "23", "DF": "53", "ES": "32", "GO": "52", "MA": "21",
+    "MT": "51", "MS": "50", "MG": "31", "PA": "15", "PB": "25",
+    "PR": "41", "PE": "26", "PI": "22", "RJ": "33", "RN": "24",
+    "RS": "43", "RO": "11", "RR": "14", "SC": "42", "SP": "35",
+    "SE": "28", "TO": "17",
+}
+
+# ---------------------------------------------------------------------------
+# SOAP helpers
+# ---------------------------------------------------------------------------
+
+def _soap_body(cnpj: str, uf: str, ult_nsu: str, tp_amb: str = "1") -> bytes:
+    c_uf = CUFS.get(uf.upper(), "35")
+    nsu_fmt = str(ult_nsu).zfill(15)
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<soap12:Envelope
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns:soap12="http://www.w3.org/2003/05/soap-envelope">
+  <soap12:Header/>
+  <soap12:Body>
+    <nfeDistDFeInteresse xmlns="http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe">
+      <nfeDadosMsg>
+        <distDFeInt xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01">
+          <tpAmb>{tp_amb}</tpAmb>
+          <cUFAutor>{c_uf}</cUFAutor>
+          <CNPJ>{cnpj}</CNPJ>
+          <distNSU>
+            <ultNSU>{nsu_fmt}</ultNSU>
+          </distNSU>
+        </distDFeInt>
+      </nfeDadosMsg>
+    </nfeDistDFeInteresse>
+  </soap12:Body>
+</soap12:Envelope>""".encode("utf-8")
+
+
+# ---------------------------------------------------------------------------
+# Certificado PFX → PEM temporários
+# ---------------------------------------------------------------------------
+
+def _pfx_to_pem(pfx_path: str, password: str) -> tuple[str, str]:
+    """
+    Converte um arquivo PFX em dois arquivos PEM temporários (cert + chave).
+    Retorna (cert_pem_path, key_pem_path).
+    Os arquivos devem ser deletados pelo chamador após o uso.
+    """
+    from cryptography.hazmat.primitives.serialization import (
+        pkcs12, Encoding, PrivateFormat, NoEncryption,
+    )
+
+    with open(pfx_path, "rb") as fh:
+        pfx_data = fh.read()
+
+    pwd = password.encode("utf-8") if password else None
+    private_key, certificate, _ = pkcs12.load_key_and_certificates(pfx_data, pwd)
+
+    cert_pem = certificate.public_bytes(Encoding.PEM)
+    key_pem  = private_key.private_bytes(
+        Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()
+    )
+
+    cert_file = tempfile.NamedTemporaryFile(suffix="_cert.pem", delete=False)
+    cert_file.write(cert_pem)
+    cert_file.close()
+
+    key_file = tempfile.NamedTemporaryFile(suffix="_key.pem", delete=False)
+    key_file.write(key_pem)
+    key_file.close()
+
+    return cert_file.name, key_file.name
+
+
+def _cleanup(*paths: str) -> None:
+    for p in paths:
+        try:
+            if p and os.path.exists(p):
+                os.unlink(p)
+        except OSError:
+            pass
+
+
+# ---------------------------------------------------------------------------
+# Validação de CNPJ
+# ---------------------------------------------------------------------------
+
+def _apenas_digitos(v: str) -> str:
+    return re.sub(r"\D", "", str(v or ""))
+
+
+# ---------------------------------------------------------------------------
+# Download principal
+# ---------------------------------------------------------------------------
+
+def baixar_nfes(
+    cnpj: str,
+    uf: str,
+    pfx_path: str,
+    pfx_password: str,
+    output_dir: str,
+    ult_nsu: str = "0",
+    tp_amb: str = "1",
+    max_paginas: int = 50,
+    callback: Optional[Callable[[str], None]] = None,
+    mes_ano: str = "",    # "YYYY-MM" — filtra por mês de emissão (vazio = sem filtro)
+) -> dict:
+    """
+    Baixa NF-e do SEFAZ via serviço NFeDistribuiçãoDFe.
+
+    Parâmetros:
+        cnpj         : CNPJ da empresa destinatária (apenas dígitos)
+        uf           : UF do emitente autorizado (ex: 'SP')
+        pfx_path     : Caminho para o certificado A1 (.pfx / .p12)
+        pfx_password : Senha do certificado
+        output_dir   : Pasta onde os XMLs serão gravados
+        ult_nsu      : Último NSU já baixado (iniciar com "0" para baixar tudo)
+        tp_amb       : '1' = Produção, '2' = Homologação
+        max_paginas  : Limite de consultas (cada retorna até 50 docs)
+        callback     : Função chamada com mensagens de progresso
+        mes_ano      : Filtro de mês/ano no formato 'YYYY-MM' (ex: '2025-03').
+                       Quando informado, percorre do NSU 0 e salva apenas
+                       documentos cujo dhEmi/dEmi corresponda ao mês.
+                       O ult_nsu do cliente NÃO é atualizado neste modo.
+
+    Retorna dict com:
+        ok, notas_baixadas, ult_nsu, arquivos, erros, avisos, ignoradas
+    """
+    import requests  # importação local para não quebrar se não instalado
+
+    cnpj = _apenas_digitos(cnpj)
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
+
+    # Quando filtrando por mês, percorre desde o início e aumenta o limite
+    if mes_ano:
+        nsu_atual = "000000000000000"
+        max_paginas = max(max_paginas, 200)
+    else:
+        nsu_atual = str(ult_nsu).zfill(15)
+
+    cert_pem = key_pem = None
+    arquivos:   list[str] = []
+    erros:      list[str] = []
+    avisos:     list[str] = []
+    notas_baixadas = 0
+    ignoradas  = 0    # docs ignorados por não pertencerem ao mês filtrado
+    cooldown   = False  # True quando SEFAZ retorna 656 (rate-limit)
+
+    url = SEFAZ_URL.get(tp_amb, SEFAZ_URL["1"])
+    headers = {
+        "Content-Type": "application/soap+xml; charset=utf-8",
+        "SOAPAction":   '""',
+    }
+
+    def _log(msg: str) -> None:
+        logger.info(msg)
+        if callback:
+            callback(msg)
+
+    try:
+        cert_pem, key_pem = _pfx_to_pem(pfx_path, pfx_password)
+
+        for _ in range(max_paginas):
+            body = _soap_body(cnpj, uf, nsu_atual, tp_amb)
+
+            try:
+                resp = requests.post(
+                    url,
+                    data=body,
+                    headers=headers,
+                    cert=(cert_pem, key_pem),
+                    verify=True,
+                    timeout=60,
+                )
+            except requests.exceptions.SSLError as e:
+                erros.append(f"Erro de certificado SSL: {e}")
+                break
+            except requests.exceptions.ConnectionError as e:
+                erros.append(f"Erro de conexão com o SEFAZ: {e}")
+                break
+            except requests.exceptions.Timeout:
+                erros.append("Timeout na conexão com o SEFAZ.")
+                break
+
+            if resp.status_code != 200:
+                erros.append(f"SEFAZ retornou HTTP {resp.status_code}: {resp.text[:200]}")
+                break
+
+            # ── Parse da resposta SOAP ──────────────────────────────────
+            try:
+                root = ET.fromstring(resp.content)
+            except ET.ParseError as e:
+                erros.append(f"Erro ao parsear resposta XML: {e}")
+                break
+
+            _t = f"{{{NFE_NS}}}"
+            ret = root.find(f".//{_t}retDistDFeInt")
+            if ret is None:
+                erros.append("Resposta inesperada do SEFAZ (retDistDFeInt não encontrado).")
+                break
+
+            c_stat  = _txt(ret, f"{_t}cStat")
+            x_motivo = _txt(ret, f"{_t}xMotivo")
+            max_nsu  = _txt(ret, f"{_t}maxNSU")
+            ult_nsu_resp = _txt(ret, f"{_t}ultNSU") or nsu_atual
+
+            _log(f"SEFAZ cStat={c_stat} – {x_motivo}  (NSU atual: {nsu_atual})")
+
+            # 137 = Nenhum documento localizado para o intervalo
+            if c_stat == "137":
+                _log("Todos os documentos já foram baixados.")
+                nsu_atual = ult_nsu_resp
+                break
+
+            # 656 = Consumo Indevido (rate-limit: serviço chamado sem docs novos)
+            # Não é erro — apenas sinaliza que não há mais documentos e há cooldown
+            if c_stat == "656":
+                cooldown = True
+                avisos.append(
+                    "SEFAZ: limite de consultas atingido (cStat=656 – Consumo Indevido). "
+                    "Aguarde pelo menos 1 hora antes de tentar novamente."
+                )
+                nsu_atual = ult_nsu_resp or nsu_atual
+                break
+
+            # Erros não recuperáveis
+            if c_stat not in ("138",):
+                erros.append(f"SEFAZ recusou: cStat={c_stat} – {x_motivo}")
+                break
+
+            # ── Processar documentos recebidos ──────────────────────────
+            for doc_zip in ret.findall(f".//{_t}docZip"):
+                nsu_doc   = doc_zip.attrib.get("NSU", "?")
+                schema_id = doc_zip.attrib.get("schema", "")
+
+                try:
+                    xml_gz      = base64.b64decode(doc_zip.text)
+                    xml_content = gzip.decompress(xml_gz)
+                except Exception as e:
+                    erros.append(f"Erro ao descomprimir doc NSU={nsu_doc}: {e}")
+                    continue
+
+                # ── Filtro por mês de emissão ──────────────────────────
+                if mes_ano:
+                    doc_mes = _extrair_mes_ano_xml(xml_content)
+                    if doc_mes and doc_mes != mes_ano:
+                        ignoradas += 1
+                        continue  # mês diferente, ignora sem contar como erro
+
+                try:
+                    _salvar_doc(xml_content, schema_id, nsu_doc, output_dir, arquivos)
+                    if "procNFe" in schema_id:
+                        notas_baixadas += 1
+                        _log(f"NF-e baixada – NSU {nsu_doc} (mês {_extrair_mes_ano_xml(xml_content) or '?'})")
+                    elif "resNFe" in schema_id:
+                        avisos.append(f"NSU {nsu_doc}: apenas resumo disponível (procNFe não liberado ainda).")
+                except Exception as e:
+                    erros.append(f"Erro ao salvar doc NSU={nsu_doc}: {e}")
+
+            nsu_atual = ult_nsu_resp
+
+            # Se já chegou ao máximo do SEFAZ, parar
+            if max_nsu and nsu_atual >= max_nsu:
+                break
+
+    except ImportError:
+        return {"ok": False, "erros": ["Pacote 'requests' não instalado. Execute: pip install requests"],
+                "notas_baixadas": 0, "ult_nsu": ult_nsu, "arquivos": [], "avisos": []}
+    except Exception as e:
+        erros.append(f"Erro inesperado: {e}")
+    finally:
+        _cleanup(cert_pem, key_pem)
+
+    return {
+        "ok":             len(erros) == 0 and not cooldown,
+        "cooldown":       cooldown,
+        "notas_baixadas": notas_baixadas,
+        "ult_nsu":        nsu_atual,
+        "arquivos":       arquivos,
+        "erros":          erros,
+        "avisos":         avisos,
+        "ignoradas":      ignoradas,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Helpers internos
+# ---------------------------------------------------------------------------
+
+def _extrair_mes_ano_xml(xml_bytes: bytes) -> str:
+    """
+    Extrai o ano-mês de emissão de um XML de NF-e (procNFe, resNFe, resEvento).
+    Retorna 'YYYY-MM' ou '' se não encontrar.
+    """
+    try:
+        root = ET.fromstring(xml_bytes)
+        # Procura dhEmi (NF-e 4.x, formato ISO: 2023-01-15T10:30:00-03:00)
+        # ou dEmi (NF-e 3.x, formato: 2023-01-15)
+        for tag in (f"{{{NFE_NS}}}dhEmi", f"{{{NFE_NS}}}dEmi"):
+            el = root.find(f".//{tag}")
+            if el is not None and el.text:
+                return el.text.strip()[:7]  # "YYYY-MM"
+    except ET.ParseError:
+        pass
+    return ""
+
+
+def _txt(elem: ET.Element, tag: str) -> str:
+    child = elem.find(tag)
+    return (child.text or "").strip() if child is not None else ""
+
+
+def _salvar_doc(
+    xml_content: bytes,
+    schema_id: str,
+    nsu_doc: str,
+    output_dir: str,
+    arquivos: list,
+) -> None:
+    """Salva o documento XML em subpastas por tipo de documento."""
+    # Extrair chave de acesso para usar como nome do arquivo
+    chave = ""
+    try:
+        doc_root = ET.fromstring(xml_content)
+        inf_elem = doc_root.find(f".//{{{NFE_NS}}}infNFe")
+        if inf_elem is None:
+            inf_elem = doc_root.find(f".//{{{NFE_NS}}}infEvento")
+        if inf_elem is not None:
+            chave = inf_elem.attrib.get("Id", "").replace("NFe", "").replace("ID", "")
+    except ET.ParseError:
+        pass
+
+    if "procNFe" in schema_id:
+        subdir = "nfe"
+        filename = f"{chave or nsu_doc}.xml"
+    elif "resNFe" in schema_id:
+        subdir = "resumo_nfe"
+        filename = f"res_{chave or nsu_doc}.xml"
+    elif "resEvento" in schema_id:
+        subdir = "evento_resumo"
+        filename = f"evt_{chave or nsu_doc}.xml"
+    elif "procEventoNFe" in schema_id:
+        subdir = "evento_processo"
+        filename = f"doc_{chave or nsu_doc}.xml"
+    else:
+        subdir = "outros"
+        filename = f"doc_{nsu_doc}.xml"
+
+    target_dir = Path(output_dir) / subdir
+    target_dir.mkdir(parents=True, exist_ok=True)
+    filepath = target_dir / filename
+    filepath.write_bytes(xml_content)
+    arquivos.append(str(filepath))
+
+
+# ---------------------------------------------------------------------------
+# Verificação de certificado (sem fazer chamada ao SEFAZ)
+# ---------------------------------------------------------------------------
+
+def verificar_certificado(pfx_path: str, password: str) -> dict:
+    """
+    Verifica validade de um certificado PFX.
+    Retorna dict com: ok, titular, cnpj, valido_ate, erro
+    """
+    try:
+        from cryptography.hazmat.primitives.serialization import pkcs12
+        from cryptography import x509
+
+        with open(pfx_path, "rb") as fh:
+            pfx_data = fh.read()
+
+        pwd = password.encode("utf-8") if password else None
+        _, certificate, _ = pkcs12.load_key_and_certificates(pfx_data, pwd)
+
+        subject = certificate.subject
+        cn = ""
+        cnpj_cert = ""
+        for attr in subject:
+            if attr.oid.dotted_string == "2.5.4.3":   # CN
+                cn = attr.value
+            elif attr.oid.dotted_string == "2.5.4.5":  # serialNumber / CNPJ
+                cnpj_cert = re.sub(r"\D", "", attr.value)
+
+        # CNPJ pode estar no CN no formato "RAZAO SOCIAL:12345678000195"
+        if not cnpj_cert and ":" in cn:
+            cnpj_cert = re.sub(r"\D", "", cn.split(":")[-1])
+
+        valid_to = certificate.not_valid_after_utc
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc)
+
+        return {
+            "ok":         True,
+            "titular":    cn,
+            "cnpj":       cnpj_cert,
+            "valido_ate": valid_to.strftime("%d/%m/%Y %H:%M"),
+            "expirado":   now > valid_to,
+            "erro":       None,
+        }
+    except ImportError:
+        return {"ok": False, "erro": "Pacote 'cryptography' não instalado."}
+    except Exception as e:
+        return {"ok": False, "erro": str(e)}

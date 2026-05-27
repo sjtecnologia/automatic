@@ -6,7 +6,8 @@
   <title>NF-e → Domínio</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-  <script src="/static/js/app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/static/js/app.js?v=15"></script>
   <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js" defer></script>
   <style>
     :root {
@@ -34,13 +35,13 @@
     .sidebar-nav { padding: .75rem .75rem; flex: 1; }
     .sidebar-nav a {
       display: flex; align-items: center; gap: 10px;
-      color: #94a3b8; padding: .6rem 1rem;
+      color: #ffffff !important; padding: .6rem 1rem;
       border-radius: 8px; font-size: .875rem; font-weight: 500;
-      text-decoration: none; transition: all .15s;
+      text-decoration: none !important; transition: all .15s;
       cursor: pointer;
     }
-    .sidebar-nav a:hover { color: #e2e8f0; background: #1e293b; }
-    .sidebar-nav a.active { color: #fff; background: var(--sidebar-active); }
+    .sidebar-nav a:hover { color: #f1f5f9 !important; background: #1e293b; }
+    .sidebar-nav a.active { color: #fff !important; background: var(--sidebar-active); }
     .sidebar-nav a i { font-size: 1rem; width: 18px; text-align: center; }
     .sidebar-footer { padding: 1rem 1.5rem; border-top: 1px solid #1e293b; color: #475569; font-size: .7rem; }
 
@@ -123,11 +124,33 @@
   </div>
 </div>
 
+<!-- ── LOGIN SCREEN ─────────────────────────────────────────────────────── -->
+<div :class="authUser ? 'd-none' : 'min-vh-100 d-flex align-items-center justify-content-center'"
+  style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 45%,#0b1220 100%);">
+  <div class="card p-4" style="width:min(420px, 92vw); border-radius:14px;">
+    <h5 class="mb-3 fw-bold"><i class="bi bi-shield-lock me-2 text-primary"></i>Acesso Interno</h5>
+    <p class="small text-secondary mb-3">Entre com seu usuário e senha para acessar o sistema.</p>
+    <div class="mb-2">
+      <label class="form-label small fw-semibold">Usuário</label>
+      <input type="text" class="form-control" x-model="authUsername" @keydown.enter="authLogin()">
+    </div>
+    <div class="mb-2">
+      <label class="form-label small fw-semibold">Senha</label>
+      <input type="password" class="form-control" x-model="authPassword" @keydown.enter="authLogin()">
+    </div>
+    <div class="alert alert-danger small py-2" x-show="authErr" x-text="authErr"></div>
+    <button class="btn btn-primary w-100" @click="authLogin()" :disabled="authLoading">
+      <span x-show="authLoading" class="spinner-border spinner-border-sm me-1"></span>
+      Entrar
+    </button>
+  </div>
+</div>
+
 <!-- ── LAYOUT ─────────────────────────────────────────────────────────────── -->
-<div class="d-flex">
+<div :class="authUser ? 'd-flex' : 'd-none'">
 
   <!-- SIDEBAR -->
-  <aside class="sidebar">
+  <aside class="sidebar" data-bs-theme="dark">
     <div class="sidebar-brand">
       <div class="name"><i class="bi bi-file-earmark-text me-1"></i>NF-e → Domínio</div>
       <div class="sub">Importador Leiaute 2.0</div>
@@ -148,10 +171,20 @@
       <a :class="{active: page==='ia'}" @click="setPage('ia')">
         <i class="bi bi-stars"></i> Agente IA
       </a>
+      <a :class="{active: page==='clientes'}" @click="setPage('clientes')">
+        <i class="bi bi-building"></i> Clientes
+      </a>
     </nav>
     <div class="sidebar-footer">
+      <div x-show="authUser" class="mb-2 small" style="color:#cbd5e1;">
+        <div><i class="bi bi-person-circle me-1"></i><span x-text="authUser && authUser.username"></span></div>
+        <div style="color:#94a3b8;" x-text="authUser ? ('perfil: ' + authUser.role) : ''"></div>
+      </div>
       <div>Leiaute Domínio (Excel) 2.0</div>
       <div style="color:#334155; margin-top:2px;">NF-e Modelo 55</div>
+      <button x-show="authUser" class="btn btn-sm btn-outline-light mt-2 w-100" @click="authLogout()">
+        <i class="bi bi-box-arrow-right me-1"></i>Sair
+      </button>
     </div>
   </aside>
 
@@ -675,18 +708,31 @@
 
             <!-- Pasta local -->
             <div x-show="processTab==='pasta'">
+              <label class="form-label fw-semibold small">Cliente</label>
+              <select class="form-select mb-2" x-model="processClienteCnpj" @change="aplicarPastaClienteProcesso()">
+                <option value="">Selecione o cliente</option>
+                <template x-for="c in clientes" :key="c.cnpj">
+                  <option :value="c.cnpj" x-text="(c.cnpj + ' - ' + (c.razao_social || 'Sem razão social'))"></option>
+                </template>
+              </select>
+
               <label class="form-label fw-semibold small">Caminho da pasta com os XMLs</label>
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-folder2"></i></span>
                 <input type="text" class="form-control" x-model="pastaXml"
                        placeholder="/Users/usuario/xmls_jan_2026"
                        @keydown.enter="processar()">
+                <button class="btn btn-outline-secondary" type="button"
+                        @click="pickPastaXml()" :disabled="pickingPastaXml" title="Selecionar pasta">
+                  <span x-show="pickingPastaXml" class="spinner-border spinner-border-sm"></span>
+                  <i x-show="!pickingPastaXml" class="bi bi-search"></i>
+                </button>
               </div>
               <div class="text-secondary small mt-1">
-                A busca é recursiva — todos os XMLs dentro da pasta serão processados.
+                A busca é recursiva. A pasta é definida por cliente e você pode ajustá-la no botão de busca.
               </div>
               <button class="btn btn-primary w-100 mt-3" @click="processar()"
-                      :disabled="processing || !pastaXml.trim()">
+                      :disabled="processing || !processClienteCnpj || !pastaXml.trim()">
                 <template x-if="!processing">
                   <span><i class="bi bi-play-fill me-1"></i>Processar XMLs</span>
                 </template>
@@ -965,6 +1011,63 @@
           <div class="card p-3 mb-3">
             <h6 class="fw-bold mb-3"><i class="bi bi-inbox me-1 text-primary"></i>Itens sem Regra</h6>
 
+            <div class="card border-0 p-2 mb-2" style="background:#eef2ff;">
+              <label class="form-label small fw-semibold mb-1">Cliente de referência para contexto e geração do TXT</label>
+              <div class="input-group input-group-sm mb-2">
+                <select class="form-select" x-model="iaClienteContextCnpj">
+                  <option value="">Selecione um cliente...</option>
+                  <template x-for="c in clientes" :key="'ctx-' + c.cnpj">
+                    <option :value="c.cnpj" x-text="`${c.cnpj} - ${c.razao_social || 'Sem razão social'}`"></option>
+                  </template>
+                </select>
+                <button class="btn btn-outline-primary" @click="iaCarregarContextoCliente()"
+                        :disabled="iaClienteContextLoading || !iaClienteContextCnpj">
+                  <span x-show="iaClienteContextLoading" class="spinner-border spinner-border-sm me-1"></span>
+                  <i x-show="!iaClienteContextLoading" class="bi bi-database me-1"></i>
+                  Carregar Contexto
+                </button>
+              </div>
+              <div class="form-text small">
+                O contexto inclui cadastro do cliente + amostra de arquivos XML da pasta de destino.
+              </div>
+            </div>
+
+            <div class="card border-0 p-2 mb-2" style="background:#f8fafc;">
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="iaFiltroClientes" x-model="iaFiltrarPorClientes">
+                <label class="form-check-label small" for="iaFiltroClientes">
+                  Restringir análise aos clientes selecionados
+                </label>
+              </div>
+
+              <div class="mb-2" x-show="iaFiltrarPorClientes">
+                <label class="form-label small fw-semibold mb-1">Clientes para treinar/classificar</label>
+                <select class="form-select form-select-sm" multiple size="5" x-model="iaClientesSelecionados">
+                  <template x-for="c in clientes" :key="c.cnpj">
+                    <option :value="c.cnpj" x-text="`${c.cnpj} - ${c.razao_social || 'Sem razão social'}`"></option>
+                  </template>
+                </select>
+                <div class="form-text small">Use Ctrl/Cmd para selecionar múltiplos clientes.</div>
+              </div>
+
+              <div class="mb-2">
+                <label class="form-label small fw-semibold mb-1">Contexto da empresa (opcional)</label>
+                <textarea class="form-control form-control-sm" rows="3" x-model="iaContextoLivre"
+                          placeholder="Ex: este escritório usa acumulador 18 para revenda de autopeças em SP, exceto fornecedores monofásicos."></textarea>
+              </div>
+
+              <div>
+                <label class="form-label small fw-semibold mb-1">Prompt/instruções para IA (opcional)</label>
+                <textarea class="form-control form-control-sm" rows="3" x-model="iaPromptLivre"
+                          placeholder="Ex: priorize regras por fornecedor+CFOP quando houver histórico consistente nos clientes selecionados."></textarea>
+              </div>
+
+              <div class="mt-2" x-show="iaClienteContextInfo && iaClienteContextInfo.ok">
+                <label class="form-label small fw-semibold mb-1">Contexto automático carregado do cliente</label>
+                <textarea class="form-control form-control-sm font-monospace" rows="6" x-model="iaClienteContextoAuto"></textarea>
+              </div>
+            </div>
+
             <template x-if="!iaItens || iaItens.length === 0">
               <div class="text-secondary small text-center py-3">
                 <i class="bi bi-check-circle text-success d-block fs-3 mb-1"></i>
@@ -987,6 +1090,7 @@
                   <span x-text="iaItens.length"></span> combinаções únicas de CFOP+NCM
                   utilizaram o acumulador padrão no último processamento.
                 </div>
+
                 <div style="max-height:260px; overflow-y:auto;">
                   <table class="table table-sm mb-0">
                     <thead><tr><th>CFOP</th><th>NCM</th><th>Produto</th></tr></thead>
@@ -1132,15 +1236,559 @@
                           :disabled="!iaSugestoes.some(s => s._aceito)">
                     <i class="bi bi-floppy me-1"></i>Salvar
                   </button>
+                  <button class="btn btn-dark" @click="iaSalvarRegrasEGerarTxt()"
+                          :disabled="iaPipelineLoading || !iaClienteContextCnpj">
+                    <span x-show="iaPipelineLoading" class="spinner-border spinner-border-sm me-1"></span>
+                    <i x-show="!iaPipelineLoading" class="bi bi-file-earmark-arrow-down me-1"></i>
+                    Salvar + Gerar TXT
+                  </button>
                 </div>
 
                 <div class="text-success small mt-2" x-show="iaSalvoMsg" x-text="iaSalvoMsg"></div>
+                <div class="alert alert-success small mt-2" x-show="iaPipelineResult && iaPipelineResult.ok">
+                  TXT gerado com sucesso. Arquivo:
+                  <strong x-text="iaPipelineResult.arquivo"></strong>
+                  <a :href="'/api/download/' + iaPipelineResult.uid" class="btn btn-sm btn-outline-success ms-2">
+                    <i class="bi bi-download me-1"></i>Baixar TXT
+                  </a>
+                </div>
               </div>
             </template>
           </div>
         </div>
       </div>
     </div><!-- /ia -->
+
+    <!-- ════════════════════════════════════════════════════════════
+         CLIENTES
+    ═══════════════════════════════════════════════════════════════ -->
+    <div x-show="page==='clientes'">
+      <div class="page-header">
+        <h4>
+          <i class="bi bi-building me-2 text-primary"></i>Clientes do Escritório
+          <span class="badge bg-dark-subtle text-dark ms-2" x-text="'Total: ' + clientes.length"></span>
+        </h4>
+        <div class="d-flex gap-2">
+          <button class="btn btn-outline-primary btn-sm" @click="importModalAbrir()">
+            <i class="bi bi-folder2-open me-1"></i>Importar por Pastas
+          </button>
+          <button class="btn btn-primary btn-sm" @click="clienteFormAbrir()">
+            <i class="bi bi-plus-lg me-1"></i>Novo Cliente
+          </button>
+        </div>
+      </div>
+
+      <!-- Lista -->
+      <div class="card mb-4">
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>CNPJ</th>
+                  <th>Razão Social</th>
+                  <th>UF</th>
+                  <th>Ambiente</th>
+                  <th>Certificado</th>
+                  <th>Último NSU</th>
+                  <th>Ativo</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-if="clientes.length === 0">
+                  <tr><td colspan="8" class="text-center py-4 text-muted small">Nenhum cliente cadastrado.</td></tr>
+                </template>
+                <template x-for="c in clientes" :key="c.cnpj">
+                  <tr>
+                    <td class="font-monospace small" x-text="c.cnpj"></td>
+                    <td x-text="c.razao_social || '—'"></td>
+                    <td x-text="c.uf"></td>
+                    <td>
+                      <span :class="c.tp_amb==='1' ? 'badge bg-success' : 'badge bg-warning text-dark'"
+                            x-text="c.tp_amb==='1' ? 'Produção' : 'Homologação'"></span>
+                    </td>
+                    <td>
+                      <span x-show="c.cert_path" class="badge bg-info text-dark">
+                        <i class="bi bi-shield-check me-1"></i>Carregado
+                      </span>
+                      <span x-show="!c.cert_path" class="badge bg-secondary">Sem cert</span>
+                    </td>
+                    <td class="font-monospace small" x-text="c.ult_nsu || '0'"></td>
+                    <td>
+                      <span :class="c.ativo ? 'badge bg-success' : 'badge bg-secondary'"
+                            x-text="c.ativo ? 'Sim' : 'Não'"></span>
+                    </td>
+                    <td>
+                      <div class="d-flex gap-1">
+                        <button class="btn btn-sm btn-outline-primary" title="Editar"
+                                @click="clienteFormAbrir(c)">
+                          <i class="bi bi-pencil"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-info" title="Certificado"
+                                @click="certModalAbrir(c)">
+                          <i class="bi bi-shield-lock"></i>
+                        </button>
+                        <button class="btn btn-sm btn-success" title="Baixar NF-e do SEFAZ"
+                                @click="baixarModalAbrir(c)"
+                                :disabled="!c.cert_path">
+                          <i class="bi bi-cloud-download"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" title="Remover"
+                                @click="deleteCliente(c.cnpj)">
+                          <i class="bi bi-trash"></i>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div><!-- /clientes -->
+
+    <!-- ── MODAL: Importacao em lote de clientes ───────────────────────── -->
+    <div class="modal fade" id="modalImportClientes" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="bi bi-folder2-open me-2"></i>Importar Clientes por Estrutura de Pastas</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <p class="small text-muted mb-3">
+              Estrutura esperada: <strong>03 - EMPRESAS ATIVAS/NOME DA EMPRESA/01 - Legalizacao/02 - CARTAO CNPJ</strong>.
+              O sistema tenta localizar o PDF do cartao CNPJ e sugerir o cadastro automaticamente.
+            </p>
+
+            <label class="form-label small fw-semibold">Pasta base para varredura</label>
+            <div class="input-group mb-2">
+              <input type="text" class="form-control font-monospace" x-model="importBasePath"
+                     placeholder="Ex: /Volumes/SERVIDOR/CONTABILIDADE">
+              <button class="btn btn-outline-secondary" type="button"
+                      @click="importPickBasePath()" :disabled="importPickLoading" title="Selecionar pasta base">
+                <span x-show="importPickLoading" class="spinner-border spinner-border-sm"></span>
+                <i x-show="!importPickLoading" class="bi bi-search"></i>
+              </button>
+              <button class="btn btn-primary" type="button"
+                      @click="importScanClientes()" :disabled="importScanning || !importBasePath.trim()">
+                <span x-show="importScanning" class="spinner-border spinner-border-sm me-1"></span>
+                <i x-show="!importScanning" class="bi bi-arrow-repeat me-1"></i>
+                Varrer Pastas
+              </button>
+            </div>
+
+            <div x-show="importBaseUsed" class="small text-muted mb-2">
+              Pasta utilizada: <span class="font-monospace" x-text="importBaseUsed"></span>
+            </div>
+
+            <div class="alert alert-danger small py-2" x-show="importErr" x-text="importErr"></div>
+            <div class="alert alert-success small py-2" x-show="importInfo" x-text="importInfo"></div>
+
+            <div class="card p-2 mb-2" style="background:#f8fafc;">
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="swImportCert" x-model="importCertificados">
+                <label class="form-check-label small" for="swImportCert">
+                  Importar certificado digital mais recente (.pfx/.p12) da pasta 13 - CERTIFICADO DIGITAL
+                </label>
+              </div>
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="swUpdateExistingCert"
+                       x-model="importUpdateExistingCerts" :disabled="!importCertificados">
+                <label class="form-check-label small" for="swUpdateExistingCert">
+                  Atualizar certificado de clientes ja cadastrados quando encontrar arquivo mais novo
+                </label>
+              </div>
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="swSubpastaImport" x-model="importUseSubfolder">
+                <label class="form-check-label small" for="swSubpastaImport">
+                  Salvar pasta destino com subpasta padrao
+                </label>
+              </div>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">Subpasta</span>
+                <input type="text" class="form-control font-monospace" x-model="importSubfolder"
+                       :disabled="!importUseSubfolder" placeholder="XML/NF-e">
+              </div>
+              <div class="form-text small">
+                Exemplo: empresa/ <strong x-text="importSubfolder || 'XML/NF-e'"></strong>
+              </div>
+            </div>
+
+            <div x-show="importWarnings.length > 0" class="alert alert-warning small py-2">
+              <strong>Avisos da varredura:</strong>
+              <ul class="mb-0 ps-3">
+                <template x-for="w in importWarnings" :key="w">
+                  <li x-text="w"></li>
+                </template>
+              </ul>
+            </div>
+
+            <div x-show="importCandidates.length > 0" class="mt-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="mb-0 fw-semibold">Candidatos encontrados</h6>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-sm btn-outline-secondary" @click="importToggleAllCandidatos(true)">Marcar Todos</button>
+                  <button class="btn btn-sm btn-outline-secondary" @click="importToggleAllCandidatos(false)">Desmarcar</button>
+                </div>
+              </div>
+
+              <div class="table-wrap border rounded">
+                <table class="table table-sm mb-0 align-middle">
+                  <thead>
+                    <tr>
+                      <th style="width:40px"></th>
+                      <th>CNPJ</th>
+                      <th>Razão Social</th>
+                      <th>UF</th>
+                      <th>Município</th>
+                      <th>Certificado</th>
+                      <th>Pasta Destino</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="c in importCandidates" :key="c.cnpj + c.fonte_pdf">
+                      <tr>
+                        <td>
+                          <input type="checkbox" class="form-check-input"
+                                 x-model="c.selecionado" :disabled="c.ja_cadastrado">
+                        </td>
+                        <td class="font-monospace" x-text="c.cnpj"></td>
+                        <td x-text="c.razao_social"></td>
+                        <td x-text="c.uf"></td>
+                        <td x-text="c.municipio || '—'"></td>
+                        <td>
+                          <span x-show="c.cert_encontrado" class="badge bg-info text-dark">Encontrado</span>
+                          <span x-show="!c.cert_encontrado" class="badge bg-secondary">Não encontrado</span>
+                        </td>
+                        <td class="font-monospace small" style="max-width:260px; word-break:break-all" x-text="c.pasta_destino"></td>
+                        <td>
+                          <span x-show="c.ja_cadastrado" class="badge bg-secondary">Já cadastrado</span>
+                          <span x-show="!c.ja_cadastrado" class="badge bg-success">Novo</span>
+                          <span x-show="c.ja_cadastrado && c.cert_encontrado" class="badge bg-info text-dark ms-1">Cert. pode atualizar</span>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+            <button class="btn btn-success" @click="importAplicarClientes()"
+                    :disabled="importApplying || (!importCandidates.some(c => c.selecionado && !c.ja_cadastrado) && !(importUpdateExistingCerts && importCertificados && importCandidates.some(c => c.ja_cadastrado && c.cert_encontrado)))">
+              <span x-show="importApplying" class="spinner-border spinner-border-sm me-1"></span>
+              <i x-show="!importApplying" class="bi bi-cloud-upload me-1"></i>
+              Importar Selecionados
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MODAL: Cadastro / Edição de Cliente ─────────────────────────── -->
+    <div class="modal fade" id="modalCliente" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">
+              <i class="bi bi-building me-2"></i>
+              <span x-text="clienteForm.id ? 'Editar Cliente' : 'Novo Cliente'"></span>
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">CNPJ *</label>
+                <input type="text" class="form-control" x-model="clienteForm.cnpj"
+                       :disabled="!!clienteForm.id"
+                       placeholder="00000000000000" maxlength="18">
+                <div class="form-text">Apenas números (14 dígitos)</div>
+              </div>
+              <div class="col-md-8">
+                <label class="form-label small fw-semibold">Razão Social</label>
+                <input type="text" class="form-control" x-model="clienteForm.razao_social"
+                       placeholder="Nome da empresa">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold">UF *</label>
+                <select class="form-select" x-model="clienteForm.uf">
+                  <template x-for="s in ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO']" :key="s">
+                    <option :value="s" x-text="s"></option>
+                  </template>
+                </select>
+              </div>
+              <div class="col-md-5">
+                <label class="form-label small fw-semibold">Município</label>
+                <input type="text" class="form-control" x-model="clienteForm.municipio"
+                       placeholder="São Paulo">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Ambiente SEFAZ</label>
+                <select class="form-select" x-model="clienteForm.tp_amb">
+                  <option value="1">Produção</option>
+                  <option value="2">Homologação</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold">Pasta destino dos XMLs</label>
+                <div class="input-group">
+                  <input type="text" class="form-control font-monospace" x-model="clienteForm.pasta_destino"
+                         placeholder="Ex: /Users/nome/XMLs/empresa">
+                  <button class="btn btn-outline-secondary" type="button"
+                          @click="pickFolder()" :disabled="pickingFolder" title="Selecionar pasta">
+                    <span x-show="pickingFolder" class="spinner-border spinner-border-sm"></span>
+                    <i x-show="!pickingFolder" class="bi bi-folder2-open"></i>
+                  </button>
+                </div>
+                <div class="form-text">Deixe em branco para usar o diretório padrão do sistema.</div>
+              </div>
+
+              <!-- Certificado Digital (opcional no cadastro) -->
+              <div class="col-12">
+                <hr class="my-1">
+                <label class="form-label small fw-semibold">
+                  <i class="bi bi-shield-lock me-1 text-primary"></i>
+                  Certificado Digital A1 <span class="text-muted fw-normal">(opcional — pode adicionar depois)</span>
+                </label>
+              </div>
+              <div class="col-md-7">
+                <label class="form-label small">Arquivo .pfx / .p12</label>
+                <input type="file" class="form-control form-control-sm" accept=".pfx,.p12"
+                       @change="certFileNovo = $event.target.files[0]">
+              </div>
+              <div class="col-md-5">
+                <label class="form-label small">Senha do certificado</label>
+                <input type="password" class="form-control form-control-sm"
+                       x-model="certSenhaNovo" placeholder="Senha do PFX"
+                       autocomplete="new-password">
+              </div>
+
+              <div class="col-md-3" x-show="!!clienteForm.id">
+                <label class="form-label small fw-semibold">Ativo</label>
+                <div class="form-check form-switch mt-1">
+                  <input class="form-check-input" type="checkbox" x-model="clienteForm.ativo">
+                  <label class="form-check-label small" x-text="clienteForm.ativo ? 'Sim' : 'Não'"></label>
+                </div>
+              </div>
+            </div>
+            <div class="alert alert-danger mt-3 mb-0 small" x-show="clienteErr" x-text="clienteErr"></div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button class="btn btn-primary" @click="saveCliente()" :disabled="clienteSaving">
+              <span x-show="clienteSaving" class="spinner-border spinner-border-sm me-1"></span>
+              <i x-show="!clienteSaving" class="bi bi-floppy me-1"></i>
+              Salvar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MODAL: Certificado Digital ──────────────────────────────────── -->
+    <div class="modal fade" id="modalCert" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="bi bi-shield-lock me-2"></i>Certificado Digital</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <p class="small text-muted mb-3">
+              Selecione o arquivo <strong>.pfx</strong> ou <strong>.p12</strong> do certificado A1 do cliente
+              <strong x-text="certCnpj"></strong>.
+            </p>
+
+            <!-- Info certificado atual -->
+            <div class="alert alert-info small py-2" x-show="certInfo">
+              <i class="bi bi-info-circle me-1"></i>
+              Certificado atual: <strong x-text="certInfo && certInfo.titular"></strong><br>
+              Válido até: <span x-text="certInfo && certInfo.valido_ate"></span>
+              <span x-show="certInfo && certInfo.expirado" class="badge bg-danger ms-2">EXPIRADO</span>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Arquivo do certificado (.pfx / .p12)</label>
+              <input type="file" class="form-control" accept=".pfx,.p12"
+                     @change="certFile = $event.target.files[0]">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Senha do certificado</label>
+              <input type="password" class="form-control" x-model="certSenha"
+                     placeholder="Senha do arquivo PFX" autocomplete="new-password">
+            </div>
+
+            <div class="alert alert-danger small mb-0" x-show="certErr" x-text="certErr"></div>
+            <div class="alert alert-success small mb-0" x-show="certOkMsg" x-text="certOkMsg"></div>
+
+            <!-- Remover -->
+            <div class="mt-3" x-show="certTemCert">
+              <button class="btn btn-sm btn-outline-danger" @click="deleteCert()">
+                <i class="bi bi-trash me-1"></i>Remover certificado
+              </button>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+            <button class="btn btn-primary" @click="uploadCert()" :disabled="certSaving || !certFile">
+              <span x-show="certSaving" class="spinner-border spinner-border-sm me-1"></span>
+              <i x-show="!certSaving" class="bi bi-upload me-1"></i>
+              Enviar Certificado
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MODAL: Baixar NF-e do SEFAZ ──────────────────────────────────── -->
+    <div class="modal fade" id="modalBaixar" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="bi bi-cloud-download me-2"></i>Baixar NF-e do SEFAZ</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <p class="small text-muted mb-3">
+              Consultando NF-e destinadas ao CNPJ <strong class="font-monospace" x-text="baixarCnpj"></strong>
+              via serviço <em>NFeDistribuiçãoDFe</em>.
+            </p>
+
+            <!-- Modo de download -->
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Modo de download</label>
+              <div class="d-flex gap-3">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" id="rdModoNovos" value="continuar" x-model="baixarModo">
+                  <label class="form-check-label small" for="rdModoNovos">
+                    Novos documentos <span class="text-muted">(desde último NSU)</span>
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" id="rdModoMes" value="mes" x-model="baixarModo">
+                  <label class="form-check-label small" for="rdModoMes">
+                    Mês específico <span class="text-muted">(mesmo já manifestados)</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Seletor de mês (só no modo "mes") -->
+            <div class="mb-3" x-show="baixarModo === 'mes'" x-transition>
+              <label class="form-label small fw-semibold">Mês de emissão</label>
+              <input type="month" class="form-control" x-model="baixarMesAno">
+              <div class="form-text text-warning">
+                <i class="bi bi-info-circle me-1"></i>
+                O sistema percorre todos os documentos a partir do NSU 0 para encontrar
+                as NF-e do mês selecionado. Pode levar mais tempo em empresas com muitas notas.
+                O NSU salvo do cliente <strong>não será alterado</strong>.
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Senha do certificado</label>
+              <input type="password" class="form-control" x-model="baixarSenha"
+                     placeholder="Senha do arquivo PFX" autocomplete="current-password">
+            </div>
+
+            <!-- Resultado -->
+            <div x-show="baixarResult">
+
+              <!-- Cooldown (cStat=656): alerta específico -->
+              <div class="alert alert-warning small" x-show="baixarResult && baixarResult.cooldown">
+                <i class="bi bi-clock-history me-2"></i>
+                <strong>Limite de consultas atingido (SEFAZ cStat=656)</strong><br>
+                O SEFAZ bloqueou temporariamente as consultas para este CNPJ porque não há documentos novos desde a última verificação.
+                <br><strong>Aguarde pelo menos 1 hora</strong> e tente novamente.
+                <template x-if="baixarResult && baixarResult.notas_baixadas > 0">
+                  <span class="d-block mt-1 text-success">
+                    <i class="bi bi-check-circle me-1"></i>Antes do bloqueio foram baixadas <strong x-text="baixarResult.notas_baixadas"></strong> NF-e.
+                  </span>
+                </template>
+              </div>
+
+              <!-- Sucesso / Erro normais (oculto quando cooldown) -->
+              <div x-show="baixarResult && !baixarResult.cooldown">
+                <div :class="'alert ' + (baixarResult && baixarResult.ok ? 'alert-success' : 'alert-danger') + ' small'">
+                  <template x-if="baixarResult && baixarResult.ok">
+                    <span>
+                      <i class="bi bi-check-circle me-1"></i>
+                      <strong x-text="baixarResult.notas_baixadas"></strong> NF-e baixadas.
+                      <template x-if="baixarModo === 'mes' && baixarResult.ignoradas > 0">
+                        <span class="text-muted"> (<span x-text="baixarResult.ignoradas"></span> de outros meses ignoradas.)</span>
+                      </template>
+                      <template x-if="baixarModo === 'continuar'">
+                        <span> NSU atualizado para <code x-text="baixarResult.ult_nsu"></code>.</span>
+                      </template>
+                    </span>
+                  </template>
+                  <template x-if="baixarResult && !baixarResult.ok">
+                    <span>
+                      <i class="bi bi-exclamation-triangle me-1"></i>
+                      <span x-text="((baixarResult && baixarResult.erros) ? baixarResult.erros : []).join(' | ')"></span>
+                    </span>
+                  </template>
+                </div>
+              </div>
+
+              <div x-show="baixarResult && ((baixarResult && baixarResult.erros) ? baixarResult.erros : []).length > 0 && baixarResult.ok" class="alert alert-warning small">
+                <strong>Avisos:</strong>
+                <ul class="mb-0 ps-3">
+                  <template x-for="e in ((baixarResult && baixarResult.erros) ? baixarResult.erros : [])" :key="e">
+                    <li x-text="e"></li>
+                  </template>
+                </ul>
+              </div>
+
+              <div x-show="baixarResult && ((baixarResult && baixarResult.avisos) ? baixarResult.avisos : []).length > 0" class="alert alert-warning small">
+                <strong>Avisos:</strong>
+                <ul class="mb-0 ps-3">
+                  <template x-for="v in ((baixarResult && baixarResult.avisos) ? baixarResult.avisos : [])" :key="v">
+                    <li x-text="v"></li>
+                  </template>
+                </ul>
+              </div>
+
+              <div x-show="baixarResult && (baixarResult.arquivos || []).length > 0">
+                <p class="small fw-semibold mb-1">Arquivos salvos:</p>
+                <template x-for="g in arquivosBaixadosPorPasta()" :key="g.pasta">
+                  <div class="border rounded p-2 mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <span class="small fw-semibold" x-text="g.label"></span>
+                      <span class="badge bg-light text-dark" x-text="g.arquivos.length + ' arquivo(s)'"></span>
+                    </div>
+                    <div class="table-wrap border rounded">
+                      <table class="table table-sm mb-0">
+                        <tbody>
+                          <template x-for="f in g.arquivos" :key="f">
+                            <tr><td class="font-monospace small" style="word-break:break-all" x-text="f"></td></tr>
+                          </template>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+            <button class="btn btn-success" @click="baixarXml()"
+                    :disabled="baixandoXml || (baixarModo === 'mes' && !baixarMesAno)">
+              <span x-show="baixandoXml" class="spinner-border spinner-border-sm me-1"></span>
+              <i x-show="!baixandoXml" class="bi bi-cloud-download me-1"></i>
+              <span x-text="baixandoXml ? 'Baixando...' : 'Iniciar Download'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
 
   </main>
 </div><!-- /d-flex -->

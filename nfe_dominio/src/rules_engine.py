@@ -7,12 +7,14 @@ Prioridade das regras (da mais específica para a mais geral):
   3. CNPJ + NCM
   4. CNPJ
   5. CFOP + NCM
-  6. CFOP
-  7. acumulador_padrao (fallback)
+  6. CFOP + Descrição do produto  (palavras-chave em x_prod — regras_por_descricao)
+  7. CFOP
+  8. acumulador_padrao (fallback)
 """
 
 import json
 import re
+import unicodedata
 from typing import Tuple
 
 from .nfe_parser import NotaFiscal, ItemNFe
@@ -20,6 +22,12 @@ from .nfe_parser import NotaFiscal, ItemNFe
 
 def _apenas_digitos(valor: str) -> str:
     return re.sub(r"\D", "", str(valor or ""))
+
+
+def _normalizar(text: str) -> str:
+    """Converte para maiúsculas e remove acentos para comparação."""
+    nfkd = unicodedata.normalize("NFD", str(text or ""))
+    return "".join(c for c in nfkd if not unicodedata.combining(c)).upper()
 
 
 class RulesEngine:
@@ -95,11 +103,21 @@ class RulesEngine:
             ):
                 return rule["acumulador"], f"[Regra CFOP+NCM] {rule.get('descricao', '')}"
 
-        # 6. CFOP
+        # 6. CFOP + Descrição do produto (palavras-chave em x_prod)
+        x_norm = _normalizar(item.x_prod)
+        for rule in self.config.get("regras_por_descricao", []):
+            if "_instrucao" in rule:
+                continue
+            cfops_regra = rule.get("cfop", [])
+            cfop_ok = not cfops_regra or cfop in [str(c) for c in cfops_regra]
+            if cfop_ok and any(_normalizar(kw) in x_norm for kw in rule.get("palavras_chave", [])):
+                return rule["acumulador"], f"[Regra Descrição] {rule.get('descricao', '')}"
+
+        # 7. CFOP
         for rule in self.config.get("regras_por_cfop", []):
             if cfop in [str(c) for c in rule.get("cfop", [])]:
                 return rule["acumulador"], f"[Regra CFOP] {rule.get('descricao', '')}"
 
-        # 7. Padrão
+        # 8. Padrão
         padrao = int(self.config.get("acumulador_padrao", 0))
         return padrao, f"[Padrão] acumulador_padrao={padrao}"

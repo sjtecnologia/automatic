@@ -1,0 +1,72 @@
+-- Schema inicial para uso interno do NF-e -> Dominio
+-- Banco: nfe_dominio
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TABLE IF NOT EXISTS clientes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  cnpj VARCHAR(14) NOT NULL UNIQUE,
+  razao_social TEXT NOT NULL DEFAULT '',
+  uf CHAR(2) NOT NULL DEFAULT 'SP',
+  municipio TEXT NOT NULL DEFAULT '',
+  cert_path TEXT,
+  cert_senha TEXT,
+  ult_nsu VARCHAR(15) NOT NULL DEFAULT '0',
+  tp_amb CHAR(1) NOT NULL DEFAULT '1',
+  pasta_destino TEXT,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_clientes_ativo ON clientes (ativo);
+CREATE INDEX IF NOT EXISTS idx_clientes_tp_amb ON clientes (tp_amb);
+
+CREATE TABLE IF NOT EXISTS regras (
+  id SERIAL PRIMARY KEY,
+  payload JSONB NOT NULL,
+  versao INTEGER NOT NULL DEFAULT 1,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS processamentos (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  uid VARCHAR(32) NOT NULL UNIQUE,
+  cliente_cnpj VARCHAR(14),
+  total_notas INTEGER NOT NULL DEFAULT 0,
+  total_erros INTEGER NOT NULL DEFAULT 0,
+  output_txt_path TEXT,
+  resultado JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS downloads_xml_lote (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finished_at TIMESTAMPTZ,
+  mes_ano VARCHAR(7),
+  total_clientes INTEGER NOT NULL DEFAULT 0,
+  clientes_sucesso INTEGER NOT NULL DEFAULT 0,
+  clientes_falha INTEGER NOT NULL DEFAULT 0,
+  notas_baixadas INTEGER NOT NULL DEFAULT 0,
+  resultado JSONB
+);
+
+CREATE TABLE IF NOT EXISTS downloads_xml_lote_item (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  lote_id UUID NOT NULL REFERENCES downloads_xml_lote(id) ON DELETE CASCADE,
+  cnpj VARCHAR(14) NOT NULL,
+  ok BOOLEAN NOT NULL DEFAULT FALSE,
+  notas_baixadas INTEGER NOT NULL DEFAULT 0,
+  cooldown BOOLEAN NOT NULL DEFAULT FALSE,
+  ult_nsu VARCHAR(15),
+  erros JSONB,
+  avisos JSONB,
+  arquivos JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_download_lote_item_lote ON downloads_xml_lote_item (lote_id);
+CREATE INDEX IF NOT EXISTS idx_download_lote_item_cnpj ON downloads_xml_lote_item (cnpj);

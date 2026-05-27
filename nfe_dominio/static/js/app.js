@@ -10,6 +10,13 @@ function app() {
     tab:  'cfop',               // active rules tab
     processTab: 'pasta',        // 'pasta' | 'upload'
 
+    // ── Auth ───────────────────────────────────────────────
+    authUser: null,
+    authUsername: '',
+    authPassword: '',
+    authErr: '',
+    authLoading: false,
+
     // ── Dashboard ──────────────────────────────────────────────
     stats:  { cfop: '…', forn: '…', esp: '…', padrao: '…' },
     recent: [],
@@ -32,6 +39,8 @@ function app() {
 
     // ── Processing ─────────────────────────────────────────────
     pastaXml:   '',
+    processClienteCnpj: '',
+    pickingPastaXml: false,
     encoding:   'cp1252',
     processing: false,
     result:     null,
@@ -55,14 +64,108 @@ function app() {
     iaManualCfop: '',
     iaManualNcm:  '',
     iaManualDesc: '',
+    iaPromptLivre: '',
+    iaContextoLivre: '',
+    iaClientesSelecionados: [],
+    iaFiltrarPorClientes: false,
+    iaClienteContextCnpj: '',
+    iaClienteContextLoading: false,
+    iaClienteContextInfo: null,
+    iaClienteContextoAuto: '',
+    iaPipelineLoading: false,
+    iaPipelineResult: null,
+
+    // ── Clientes ──────────────────────────────────────────────
+    clientes:      [],
+    clienteForm:   { id: null, cnpj: '', razao_social: '', uf: 'SP', municipio: '', tp_amb: '1', pasta_destino: '', ativo: true },
+    clienteSaving: false,
+    clienteErr:    '',
+    certFileNovo:  null,   // cert a enviar ao criar/editar cliente
+    certSenhaNovo: '',
+    pickingFolder: false,
+    importBasePath: '',
+    importPickLoading: false,
+    importScanning: false,
+    importApplying: false,
+    importCandidates: [],
+    importWarnings: [],
+    importBaseUsed: '',
+    importErr: '',
+    importInfo: '',
+    importCertificados: true,
+    importUpdateExistingCerts: true,
+    importUseSubfolder: true,
+    importSubfolder: 'XML/NF-e',
+
+    // ── Certificado ───────────────────────────────────────────
+    certCnpj:    '',
+    certFile:    null,
+    certSenha:   '',
+    certSaving:  false,
+    certErr:     '',
+    certOkMsg:   '',
+    certInfo:    null,    // { titular, valido_ate, expirado }
+    certTemCert: false,
+
+    // ── Baixar SEFAZ ──────────────────────────────────────────
+    baixarCnpj:   '',
+    baixarSenha:  '',
+    baixarModo:   'continuar',  // 'continuar' | 'mes'
+    baixarMesAno: '',           // "YYYY-MM"
+    baixandoXml:  false,
+    baixarResult: null,
 
     // ══════════════════════════════════════════════════════════
     // Init
     // ══════════════════════════════════════════════════════════
 
     async init() {
+      await this.authCheck();
+      if (!this.authUser) return;
       await this.loadStats();
       this.loadIaStatus();   // non-blocking
+    },
+
+    async authCheck() {
+      try {
+        const r = await fetch('/api/auth/me').then(x => x.json());
+        this.authUser = r.ok ? (r.user || null) : null;
+      } catch (e) {
+        this.authUser = null;
+      }
+    },
+
+    async authLogin() {
+      if (!this.authUsername.trim() || !this.authPassword) return;
+      this.authLoading = true;
+      this.authErr = '';
+      try {
+        const r = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: this.authUsername.trim(), password: this.authPassword }),
+        }).then(x => x.json());
+        if (!r.ok) {
+          this.authErr = r.erro || 'Falha no login.';
+          return;
+        }
+        this.authUser = r.user || null;
+        this.authPassword = '';
+        await this.loadStats();
+        this.loadIaStatus();
+        this.loadClientes();
+      } catch (e) {
+        this.authErr = String(e);
+      } finally {
+        this.authLoading = false;
+      }
+    },
+
+    async authLogout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      this.authUser = null;
+      this.authPassword = '';
+      this.authErr = '';
     },
 
 
@@ -241,6 +344,10 @@ function app() {
     // ══════════════════════════════════════════════════════════
 
     async processar() {
+      if (!this.processClienteCnpj) {
+        this.result = { ok: false, message: 'Selecione um cliente para processar os XMLs.' };
+        return;
+      }
       if (!this.pastaXml.trim()) return;
       this.processing = true;
       this.result     = null;
@@ -255,6 +362,30 @@ function app() {
         this.result = { ok: false, message: 'Erro de conexão: ' + e.message };
       } finally {
         this.processing = false;
+      }
+    },
+
+    async aplicarPastaClienteProcesso() {
+      const c = this.clientes.find(x => x.cnpj === this.processClienteCnpj);
+      if (c && c.pasta_destino) {
+        this.pastaXml = c.pasta_destino;
+        return;
+      }
+      this.pastaXml = '';
+      if (this.processClienteCnpj) {
+        await this.pickPastaXml();
+      }
+    },
+
+    async pickPastaXml() {
+      this.pickingPastaXml = true;
+      try {
+        const r = await fetch('/api/utils/pick-folder', { method: 'POST' }).then(r => r.json());
+        if (r.ok) this.pastaXml = r.pasta;
+      } catch (e) {
+        console.error('pickPastaXml:', e);
+      } finally {
+        this.pickingPastaXml = false;
       }
     },
 
@@ -339,10 +470,21 @@ function app() {
       this.iaModo      = null;
       this.iaAviso     = '';
       try {
+        const clientesSelecionados = this.iaFiltrarPorClientes
+          ? this.iaClientesSelecionados
+          : [];
+
         const r = await fetch('/api/ia/sugerir', {
           method:  'POST',
           headers: { 'Content-Type': 'application/json' },
-          body:    JSON.stringify({ itens: this.iaItens, model: this.iaModel }),
+          body:    JSON.stringify({
+            itens: this.iaItens,
+            model: this.iaModel,
+            prompt_usuario: this.iaPromptLivre,
+            contexto_usuario: this.iaContextoLivre,
+            contexto_cliente_auto: this.iaClienteContextoAuto,
+            clientes_cnpj: clientesSelecionados,
+          }),
         }).then(r => r.json());
 
         if (r.ok) {
@@ -350,6 +492,10 @@ function app() {
           this.iaSugestoes = r.sugestoes.map(s => ({ ...s, _aceito: false, _rejeitado: false }));
           this.iaModo      = r.modo;
           this.iaAviso     = r.aviso || '';
+          if (r.itens_analisados !== undefined) {
+            const msgItens = `${r.itens_analisados} item(ns) analisado(s).`;
+            this.iaAviso = this.iaAviso ? `${msgItens} ${this.iaAviso}` : msgItens;
+          }
         } else {
           this.iaAviso = r.message || 'Erro desconhecido';
         }
@@ -357,6 +503,33 @@ function app() {
         this.iaAviso = 'Erro de conexão: ' + e.message;
       } finally {
         this.iaLoading = false;
+      }
+    },
+
+    async iaCarregarContextoCliente() {
+      if (!this.iaClienteContextCnpj) {
+        this.iaAviso = 'Selecione um cliente para carregar contexto.';
+        return;
+      }
+      this.iaClienteContextLoading = true;
+      this.iaAviso = '';
+      try {
+        const r = await fetch(`/api/ia/contexto-cliente/${this.iaClienteContextCnpj}`).then(x => x.json());
+        if (!r.ok) {
+          this.iaAviso = r.erro || 'Erro ao carregar contexto do cliente.';
+          return;
+        }
+        this.iaClienteContextInfo = r;
+        this.iaClienteContextoAuto = r.contexto || '';
+
+        if (!this.iaFiltrarPorClientes) this.iaFiltrarPorClientes = true;
+        if (!this.iaClientesSelecionados.includes(this.iaClienteContextCnpj)) {
+          this.iaClientesSelecionados = [...this.iaClientesSelecionados, this.iaClienteContextCnpj];
+        }
+      } catch (e) {
+        this.iaAviso = String(e);
+      } finally {
+        this.iaClienteContextLoading = false;
       }
     },
 
@@ -447,17 +620,392 @@ function app() {
       this.iaManualDesc  = '';
     },
 
+    async iaSalvarRegrasEGerarTxt() {
+      if (!this.iaClienteContextCnpj) {
+        this.iaAviso = 'Selecione um cliente para gerar TXT.';
+        return;
+      }
+      const aceitas = this.iaSugestoes.filter(s => s._aceito);
+      this.iaPipelineLoading = true;
+      this.iaPipelineResult = null;
+      this.iaAviso = '';
+      try {
+        const r = await fetch('/api/ia/aplicar-gerar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cnpj: this.iaClienteContextCnpj,
+            sugestoes: aceitas,
+            encoding: this.encoding,
+          }),
+        }).then(x => x.json());
+
+        if (!r.ok) {
+          this.iaAviso = r.erro || 'Falha ao aplicar regras e gerar TXT.';
+          return;
+        }
+
+        this.iaPipelineResult = r.resultado || null;
+        this.iaSalvoMsg = `${r.regras_adicionadas || 0} regra(s) aplicada(s). TXT gerado com sucesso.`;
+        setTimeout(() => this.iaSalvoMsg = '', 5000);
+        await this.loadStats();
+      } catch (e) {
+        this.iaAviso = String(e);
+      } finally {
+        this.iaPipelineLoading = false;
+      }
+    },
+
+
+    // ════════════════════════════════════════════════════════
+    // Clientes
+    // ════════════════════════════════════════════════════════
+
+    async loadClientes() {
+      try {
+        const r = await fetch('/api/clientes').then(r => r.json());
+        this.clientes = r.clientes || [];
+      } catch (e) {
+        console.error('loadClientes:', e);
+      }
+    },
+
+    clienteFormAbrir(c) {
+      this.clienteErr    = '';
+      this.certFileNovo  = null;
+      this.certSenhaNovo = '';
+      if (c) {
+        this.clienteForm = {
+          id:            c.id,
+          cnpj:          c.cnpj,
+          razao_social:  c.razao_social || '',
+          uf:            c.uf || 'SP',
+          municipio:     c.municipio || '',
+          tp_amb:        c.tp_amb || '1',
+          pasta_destino: c.pasta_destino || '',
+          ativo:         c.ativo !== false,
+        };
+      } else {
+        this.clienteForm = { id: null, cnpj: '', razao_social: '', uf: 'SP', municipio: '', tp_amb: '1', pasta_destino: '', ativo: true };
+      }
+      const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCliente'));
+      modal.show();
+    },
+
+    async pickFolder() {
+      this.pickingFolder = true;
+      try {
+        const r = await fetch('/api/utils/pick-folder', { method: 'POST' }).then(r => r.json());
+        if (r.ok) this.clienteForm.pasta_destino = r.pasta;
+        else if (r.erro && r.erro !== 'Seleção cancelada.') this.clienteErr = r.erro;
+      } catch (e) {
+        console.error('pickFolder:', e);
+      } finally {
+        this.pickingFolder = false;
+      }
+    },
+
+    async saveCliente() {
+      this.clienteErr    = '';
+      this.clienteSaving = true;
+      const cnpj = this.clienteForm.cnpj.replace(/\D/g, '');
+      try {
+        const isEdit = !!this.clienteForm.id;
+        const url    = isEdit ? `/api/clientes/${cnpj}` : '/api/clientes';
+        const method = isEdit ? 'PUT' : 'POST';
+        const body   = { ...this.clienteForm, cnpj };
+        const r      = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data   = await r.json();
+        if (!data.ok) { this.clienteErr = data.erro || 'Erro ao salvar.'; return; }
+
+        // Se selecionou um certificado, faz o upload junto
+        if (this.certFileNovo) {
+          const fd = new FormData();
+          fd.append('cert',  this.certFileNovo);
+          fd.append('senha', this.certSenhaNovo);
+          const rc = await fetch(`/api/clientes/${cnpj}/cert`, { method: 'POST', body: fd });
+          const dc = await rc.json();
+          if (!dc.ok) { this.clienteErr = `Cliente salvo, mas erro no certificado: ${dc.erro}`; await this.loadClientes(); return; }
+        }
+
+        await this.loadClientes();
+        bootstrap.Modal.getInstance(document.getElementById('modalCliente'))?.hide();
+      } catch (e) {
+        this.clienteErr = String(e);
+      } finally {
+        this.clienteSaving = false;
+      }
+    },
+
+    importModalAbrir() {
+      this.importBasePath   = '';
+      this.importPickLoading = false;
+      this.importScanning   = false;
+      this.importApplying   = false;
+      this.importCandidates = [];
+      this.importWarnings   = [];
+      this.importBaseUsed   = '';
+      this.importErr        = '';
+      this.importInfo       = '';
+      this.importCertificados = true;
+      this.importUpdateExistingCerts = true;
+      this.importUseSubfolder = true;
+      this.importSubfolder  = 'XML/NF-e';
+      const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalImportClientes'));
+      modal.show();
+    },
+
+    async importPickBasePath() {
+      this.importPickLoading = true;
+      try {
+        const r = await fetch('/api/utils/pick-folder', { method: 'POST' }).then(x => x.json());
+        if (r.ok) this.importBasePath = r.pasta;
+      } catch (e) {
+        this.importErr = String(e);
+      } finally {
+        this.importPickLoading = false;
+      }
+    },
+
+    async importScanClientes() {
+      if (!this.importBasePath.trim()) return;
+      this.importErr = '';
+      this.importInfo = '';
+      this.importWarnings = [];
+      this.importCandidates = [];
+      this.importScanning = true;
+      try {
+        const r = await fetch('/api/clientes/importar/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ base_path: this.importBasePath }),
+        }).then(x => x.json());
+
+        if (!r.ok) {
+          this.importErr = r.erro || 'Erro ao varrer pastas.';
+          return;
+        }
+
+        this.importCandidates = (r.clientes || []).map(c => ({ ...c }));
+        this.importWarnings = r.avisos || [];
+        this.importBaseUsed = r.base_utilizada || '';
+        this.importInfo = `${this.importCandidates.length} cliente(s) encontrado(s).`;
+      } catch (e) {
+        this.importErr = String(e);
+      } finally {
+        this.importScanning = false;
+      }
+    },
+
+    importToggleAllCandidatos(v) {
+      this.importCandidates.forEach(c => {
+        if (!c.ja_cadastrado) c.selecionado = v;
+      });
+    },
+
+    async importAplicarClientes() {
+      const selecionadosNovos = this.importCandidates.filter(c => c.selecionado && !c.ja_cadastrado);
+      const existentesParaAtualizar = this.importUpdateExistingCerts
+        ? this.importCandidates.filter(c => c.ja_cadastrado && c.cert_encontrado)
+        : [];
+      const candidatosEnvio = [...selecionadosNovos, ...existentesParaAtualizar];
+
+      if (!candidatosEnvio.length) {
+        this.importErr = 'Nenhum cliente novo selecionado ou certificado existente para atualizar.';
+        return;
+      }
+
+      this.importApplying = true;
+      this.importErr = '';
+      try {
+        const r = await fetch('/api/clientes/importar/aplicar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            clientes: candidatosEnvio,
+            importar_certificados: this.importCertificados,
+            atualizar_certificados_existentes: this.importUpdateExistingCerts,
+            usar_subpasta_destino: this.importUseSubfolder,
+            subpasta_destino: this.importSubfolder,
+          }),
+        }).then(x => x.json());
+
+        if (!r.ok) {
+          this.importErr = r.erro || 'Erro ao importar clientes.';
+          return;
+        }
+
+        const ignorados = (r.ignorados || []).length;
+        const certs = (r.cert_importados || 0);
+        const certsAtualizados = (r.cert_atualizados || 0);
+        this.importInfo = `${r.criados || 0} cliente(s) importado(s). ${ignorados} ignorado(s). Certificados importados: ${certs}. Certificados atualizados em cadastrados: ${certsAtualizados}.`;
+        if ((r.cert_falhas || []).length > 0) {
+          this.importWarnings = [
+            ...this.importWarnings,
+            ...r.cert_falhas.map(f => `${f.cnpj}: falha ao copiar certificado (${f.erro}).`),
+          ];
+        }
+        await this.loadClientes();
+        this.importCandidates = this.importCandidates.map(c => {
+          if (selecionadosNovos.some(s => s.cnpj === c.cnpj)) {
+            return { ...c, selecionado: false, ja_cadastrado: true };
+          }
+          return c;
+        });
+      } catch (e) {
+        this.importErr = String(e);
+      } finally {
+        this.importApplying = false;
+      }
+    },
+
+    async deleteCliente(cnpj) {
+      if (!confirm(`Remover cliente ${cnpj}?`)) return;
+      await fetch(`/api/clientes/${cnpj}`, { method: 'DELETE' });
+      await this.loadClientes();
+    },
+
+    // ── Certificado ──────────────────────────────────────────
+
+    certModalAbrir(c) {
+      this.certCnpj   = c.cnpj;
+      this.certFile   = null;
+      this.certSenha  = '';
+      this.certErr    = '';
+      this.certOkMsg  = '';
+      this.certInfo   = null;
+      this.certTemCert = !!c.cert_path;
+      const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCert'));
+      modal.show();
+    },
+
+    async uploadCert() {
+      if (!this.certFile) return;
+      this.certErr    = '';
+      this.certOkMsg  = '';
+      this.certSaving = true;
+      try {
+        const fd = new FormData();
+        fd.append('cert',  this.certFile);
+        fd.append('senha', this.certSenha);
+        const r    = await fetch(`/api/clientes/${this.certCnpj}/cert`, { method: 'POST', body: fd });
+        const data = await r.json();
+        if (!data.ok) { this.certErr = data.erro || 'Erro ao enviar certificado.'; return; }
+        this.certInfo    = { titular: data.titular, valido_ate: data.valido_ate, expirado: data.expirado };
+        this.certTemCert = true;
+        this.certOkMsg   = `Certificado carregado. Válido até ${data.valido_ate}.`;
+        this.certFile    = null;
+        await this.loadClientes();
+      } catch (e) {
+        this.certErr = String(e);
+      } finally {
+        this.certSaving = false;
+      }
+    },
+
+    async deleteCert() {
+      if (!confirm('Remover o certificado digital deste cliente?')) return;
+      await fetch(`/api/clientes/${this.certCnpj}/cert`, { method: 'DELETE' });
+      this.certTemCert = false;
+      this.certOkMsg   = 'Certificado removido.';
+      await this.loadClientes();
+    },
+
+    // ── Baixar NF-e do SEFAZ ─────────────────────────────────
+
+    baixarModalAbrir(c) {
+      this.baixarCnpj   = c.cnpj;
+      this.baixarSenha  = '';
+      this.baixarModo   = 'continuar';
+      this.baixarMesAno = '';
+      this.baixarResult = null;
+      this.baixandoXml  = false;
+      const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalBaixar'));
+      modal.show();
+    },
+
+    async baixarXml() {
+      this.baixarResult = null;
+      this.baixandoXml  = true;
+      try {
+        const payload = { cert_senha: this.baixarSenha };
+        if (this.baixarModo === 'mes') {
+          payload.mes_ano = this.baixarMesAno;
+        }
+        const r    = await fetch(`/api/clientes/${this.baixarCnpj}/baixar`, {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify(payload),
+        });
+        this.baixarResult = await r.json();
+        await this.loadClientes();
+      } catch (e) {
+        this.baixarResult = { ok: false, erros: [String(e)] };
+      } finally {
+        this.baixandoXml = false;
+      }
+    },
+
+    pastaLabel(pasta) {
+      const labels = {
+        nfe: 'NF-e completas',
+        resumo_nfe: 'Resumos de NF-e',
+        evento_resumo: 'Eventos (resumo)',
+        evento_processo: 'Eventos (processo completo)',
+        outros: 'Outros documentos',
+      };
+      return labels[pasta] || pasta || 'Sem pasta';
+    },
+
+    arquivosBaixadosPorPasta() {
+      const arquivos = (this.baixarResult && this.baixarResult.arquivos) || [];
+      const grupos = {};
+      for (const f of arquivos) {
+        const partes = String(f).split('/').filter(Boolean);
+        const pasta = partes.length >= 2 ? partes[partes.length - 2] : 'outros';
+        if (!grupos[pasta]) grupos[pasta] = [];
+        grupos[pasta].push(f);
+      }
+
+      const ordem = ['nfe', 'resumo_nfe', 'evento_resumo', 'evento_processo', 'outros'];
+      const saida = [];
+
+      for (const pasta of ordem) {
+        if (grupos[pasta] && grupos[pasta].length) {
+          saida.push({ pasta, label: this.pastaLabel(pasta), arquivos: grupos[pasta] });
+          delete grupos[pasta];
+        }
+      }
+
+      for (const pasta of Object.keys(grupos).sort()) {
+        saida.push({ pasta, label: this.pastaLabel(pasta), arquivos: grupos[pasta] });
+      }
+
+      return saida;
+    },
 
     // ════════════════════════════════════════════════════════
     // Navigation
     // ════════════════════════════════════════════════════════
 
     setPage(p) {
+      if (!this.authUser) return;
       this.page = p;
       if (p === 'regras') this.loadRules();
       if (p === 'ia') {
         this.loadIaStatus();
+        this.loadClientes();
         this._carregarItensIa();
+      }
+      if (p === 'clientes') this.loadClientes();
+      if (p === 'processar') {
+        this.loadClientes().then(() => {
+          if (!this.processClienteCnpj && this.clientes.length === 1) {
+            this.processClienteCnpj = this.clientes[0].cnpj;
+            return this.aplicarPastaClienteProcesso();
+          }
+          return null;
+        });
       }
     },
 
