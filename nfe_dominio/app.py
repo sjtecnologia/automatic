@@ -864,7 +864,18 @@ def _build_cliente_ia_context(cliente: dict, max_files: int = 60, max_samples: i
             f"CNAE principal: {cliente.get('cnae_principal_codigo','')}"
             f" - {cliente.get('cnae_principal_descricao','')}"
         ),
-        f"Qtd. CNAEs secundarios: {len(cliente.get('cnaes_secundarios', []) or [])}",
+    ]
+    # Lista completa dos CNAEs secundários no contexto (usados pelo LLM para classificação)
+    cnaes_sec = cliente.get("cnaes_secundarios") or []
+    if cnaes_sec:
+        contexto_linhas.append(f"CNAEs secundarios ({len(cnaes_sec)}):")
+        for cs in cnaes_sec:
+            contexto_linhas.append(
+                f"  {cs.get('codigo', '')} - {cs.get('descricao', '')}"
+            )
+    else:
+        contexto_linhas.append("CNAEs secundarios: nao cadastrados")
+    contexto_linhas += [
         (
             f"Perfil sugerido (por CNAE): {perfil_info.get('perfil')} "
             f"(revenda={perfil_info.get('score_revenda')}, uso/consumo={perfil_info.get('score_uso_consumo')})"
@@ -1129,6 +1140,274 @@ def ia_aplicar_gerar_txt():
     })
 
 
+@app.post("/api/ia/gerar-prompt-classificacao")
+@require_permission("ia.use")
+def ia_gerar_prompt_classificacao():
+    data = request.get_json(force=True) or {}
+    cnpj = _only_digits(data.get("cnpj", ""))
+    contexto_usuario = str(data.get("contexto_usuario", "")).strip()
+    instrucoes_usuario = str(data.get("instrucoes_usuario", "")).strip()
+
+    if not _validate_cnpj(cnpj):
+        return jsonify({"ok": False, "erro": "CNPJ invalido."}), 400
+
+    clientes = _load_clients()
+    cliente = next((c for c in clientes if c.get("cnpj") == cnpj), None)
+    if not cliente:
+        return jsonify({"ok": False, "erro": "Cliente nao encontrado."}), 404
+
+    regras = _load_rules()
+    razao_social = str(cliente.get("razao_social", "")).strip()
+    uf = str(cliente.get("uf", "SP"))
+    municipio = str(cliente.get("municipio", ""))
+    cnpj_fmt = f"{cnpj[:2]}.{cnpj[2:5]}.{cnpj[5:8]}/{cnpj[8:12]}-{cnpj[12:]}"
+
+    cnae_pri_cod = str(cliente.get("cnae_principal_codigo", "")).strip()
+    cnae_pri_desc = str(cliente.get("cnae_principal_descricao", "")).strip()
+    cnaes_sec = cliente.get("cnaes_secundarios") or []
+    perfil = _infer_profile_from_cnaes(cliente)
+
+    # ── seção CNAEs ──
+    cnae_linhas = [
+        f"- CNAE Principal: {cnae_pri_cod} - {cnae_pri_desc}" if cnae_pri_cod
+        else "- CNAE Principal: não cadastrado"
+    ]
+    if cnaes_sec:
+        cnae_linhas.append(f"- CNAEs Secundários ({len(cnaes_sec)}):")
+        for cs in cnaes_sec:
+            cnae_linhas.append(f"  - {cs.get('codigo','')} - {cs.get('descricao','')}")
+    else:
+        cnae_linhas.append("- CNAEs Secundários: não cadastrados")
+
+    # ── tabelas de regras ──
+    linhas_cfop = []
+    for r in regras.get("regras_por_cfop", []):
+        cfops = ", ".join(str(c) for c in r.get("cfop", []))
+        linhas_cfop.append(f"| {cfops} | **{r.get('acumulador','')}** | {r.get('descricao','')} |")
+
+    linhas_ncm = []
+    for r in regras.get("regras_por_cfop_ncm", []):
+        cfops = ", ".join(str(c) for c in r.get("cfop", []))
+        ncms  = ", ".join(str(n) for n in r.get("ncm", []))
+        linhas_ncm.append(f"| {cfops} | {ncms} | **{r.get('acumulador','')}** | {r.get('descricao','')} |")
+
+    linhas_forn = []
+    for r in regras.get("regras_por_fornecedor_cfop", []):
+        cfops = ", ".join(str(c) for c in r.get("cfop", []))
+        linhas_forn.append(
+            f"| {r.get('cnpj','')} | {cfops} | **{r.get('acumulador','')}** | {r.get('descricao','')} |"
+        )
+
+    tabela_cfop = ""
+    if linhas_cfop:
+        tabela_cfop = (
+            "### Regras por CFOP\n\n"
+            "| CFOPs | Acumulador | Descrição |\n"
+            "|-------|------------|-----------|\n"
+            + "\n".join(linhas_cfop)
+        )
+
+    tabela_ncm = ""
+    if linhas_ncm:
+        tabela_ncm = (
+            "### Regras por CFOP + NCM\n\n"
+            "| CFOPs | NCMs | Acumulador | Descrição |\n"
+            "|-------|------|------------|-----------|\n"
+            + "\n".join(linhas_ncm)
+        )
+
+    tabela_forn = ""
+    if linhas_forn:
+        tabela_forn = (
+            "### Regras por Fornecedor + CFOP\n\n"
+            "| CNPJ Fornecedor | CFOPs | Acumulador | Descrição |\n"
+            "|-----------------|-------|------------|-----------|\n"
+            + "\n".join(linhas_forn)
+        )
+
+    secoes_regras = "\n\n".join(s for s in [tabela_cfop, tabela_ncm, tabela_forn] if s)
+    if not secoes_regras:
+        secoes_regras = "(Nenhuma regra configurada no sistema ainda — as regras serão criadas conforme as NF-es forem processadas.)"
+
+    perfil_map = {
+        "revenda": "A empresa realiza revenda de mercadorias. As NF-e de entrada são predominantemente aquisições para estoque/revenda.",
+        "uso_consumo": "A empresa é prestadora de serviços / uso e consumo. As NF-e de entrada são predominantemente materiais, serviços e despesas operacionais.",
+        "misto": "A empresa possui perfil misto (revenda + prestação de serviços). Avaliar cada NF-e caso a caso.",
+        "indefinido": "Perfil não determinado pelos CNAEs cadastrados. Classificar pelo CFOP e descrição do produto.",
+    }
+    perfil_desc = perfil_map.get(perfil.get("perfil", "indefinido"), "Perfil indefinido.")
+
+    # ── monta o prompt ──
+    partes = [
+        f"Você é um assistente especialista em contabilidade fiscal brasileira, treinado para classificar automaticamente as Notas Fiscais de Entrada (NF-e) da empresa **{razao_social}** com os acumuladores contábeis corretos no sistema Domínio.",
+        "",
+        "**Dados cadastrais:**",
+        f"- Razão Social: {razao_social}",
+        f"- CNPJ: {cnpj_fmt}",
+        f"- UF / Município: {uf} / {municipio}",
+        "",
+        "**CNAEs da empresa:**",
+        "\n".join(cnae_linhas),
+        "",
+        "**Perfil de atividade:**",
+        perfil_desc,
+    ]
+
+    if contexto_usuario:
+        partes += ["", "**Contexto adicional:**", contexto_usuario]
+
+    partes += [
+        "",
+        "---",
+        "",
+        "### REGRAS DE CLASSIFICAÇÃO CONFIGURADAS NO SISTEMA",
+        "",
+        "A seguir estão as regras atualmente definidas no sistema para esta empresa.",
+        "O acumulador (AC.) é atribuído com base em CFOP, NCM e/ou CNPJ do fornecedor.",
+        "",
+        secoes_regras,
+        "",
+        "---",
+        "",
+        "### LÓGICA DE CLASSIFICAÇÃO",
+        "",
+        "A classificação do acumulador (AC.) deve seguir a seguinte hierarquia de decisão:",
+        "",
+        "1. **Verificar regra por Fornecedor+CFOP** → se houver regra específica para o CNPJ do fornecedor com aquele CFOP, use-a.",
+        "2. **Verificar regra por CFOP+NCM** → se houver regra por combinação de CFOP e NCM, use-a.",
+        "3. **Verificar regra por CFOP** → aplique o acumulador configurado para o CFOP.",
+        "4. **Acumulador padrão** → se nenhuma regra se aplicar, use o acumulador padrão do sistema (0).",
+        "",
+        "---",
+        "",
+        "### INSTRUÇÃO FINAL",
+        "",
+        f"Ao receber uma NF-e de entrada da empresa {razao_social} (CNPJ {cnpj_fmt}), você deve:",
+        "",
+        "1. Identificar o **CFOP** de cada item/linha da nota.",
+        "2. Identificar a **razão social do fornecedor** e seu **ramo de atividade**.",
+        "3. Analisar a **descrição dos produtos/serviços** na NF-e.",
+        "4. Aplicar as regras acima para atribuir o **acumulador correto**.",
+        "5. Retornar o resultado no formato: `CFOP XXXX → Acumulador YYYY — [Descrição]`",
+        "",
+        "**Nunca classificar pelo acumulador padrão (0) se houver um acumulador mais específico aplicável.**",
+    ]
+
+    if instrucoes_usuario:
+        partes += ["", "**Instruções adicionais do escritório:**", instrucoes_usuario]
+
+    prompt_texto = "\n".join(partes)
+
+    slug = re.sub(r"[^a-z0-9]", "_", razao_social.lower())[:30].strip("_")
+    nome_arquivo = f"prompt_classificacao_{slug}.txt"
+
+    return jsonify({
+        "ok": True,
+        "prompt_texto": prompt_texto,
+        "nome_arquivo": nome_arquivo,
+        "cliente": razao_social,
+        "total_regras_cfop": len(linhas_cfop),
+        "total_regras_ncm": len(linhas_ncm),
+        "total_regras_forn": len(linhas_forn),
+    })
+
+
+@app.post("/api/ia/gerar-regras-contexto")
+@require_permission("ia.use")
+def ia_gerar_regras_contexto():
+    """Gera sugestões de regras de acumuladores a partir do contexto do cliente (XML + CNAE)."""
+    data = request.get_json(force=True) or {}
+    cnpj = _only_digits(data.get("cnpj", ""))
+    model = str(data.get("model", GH_MODEL))
+    contexto_usuario = str(data.get("contexto_usuario", "")).strip()
+    instrucoes_usuario = str(data.get("instrucoes_usuario", "")).strip()
+
+    if not _validate_cnpj(cnpj):
+        return jsonify({"ok": False, "erro": "CNPJ inválido."}), 400
+
+    clientes = _load_clients()
+    cliente = next((c for c in clientes if c.get("cnpj") == cnpj), None)
+    if not cliente:
+        return jsonify({"ok": False, "erro": "Cliente não encontrado."}), 404
+
+    ctx = _build_cliente_ia_context(cliente)
+    amostras = ctx.get("amostras_itens", [])
+
+    # Converte amostras de XML para o formato de itens esperado por _prompt_sugerir
+    itens = [
+        {
+            "cfop": s.get("cfop", ""),
+            "ncm": s.get("ncm", ""),
+            "x_prod": s.get("produto", ""),
+            "cnpj": s.get("cnpj_fornecedor", ""),
+            "razao_social": s.get("razao_fornecedor", ""),
+        }
+        for s in amostras
+        if s.get("cfop")
+    ]
+
+    aviso = ""
+    if not itens:
+        # Sem XMLs: gera itens sintéticos pelos CFOPs típicos do perfil CNAE
+        aviso = ("Pasta de XML não configurada ou sem arquivos de amostra. "
+                 "Sugestões baseadas no perfil CNAE do cliente.")
+        perfil = _infer_profile_from_cnaes(cliente)
+        cfops_por_perfil = {
+            "revenda":     ["1102", "2102", "1556", "2556", "1407", "1653"],
+            "uso_consumo": ["1556", "2556", "1407", "1303", "1933", "1652"],
+            "misto":       ["1102", "1556", "1407", "1303", "1933", "1652", "1653"],
+            "indefinido":  ["1556", "1407", "1303", "1933"],
+        }
+        cfops = cfops_por_perfil.get(perfil.get("perfil", "indefinido"), ["1556", "1407"])
+        itens = [{"cfop": c, "ncm": "", "x_prod": "", "cnpj": "", "razao_social": ""} for c in cfops]
+
+    regras = _load_rules()
+    acum_ctx = _acum_context(regras)
+    contexto_auto = ctx.get("contexto", "")
+    perfil_info = _infer_profile_from_cnaes(cliente)
+    clientes_ctx = (
+        f"- {cnpj} | {cliente.get('razao_social', '')} | UF {cliente.get('uf', '')}\n"
+        f"  Perfil CNAE: {perfil_info.get('perfil')} | CNAE {cliente.get('cnae_principal_codigo', '')}"
+    )
+
+    prompt = _prompt_sugerir(
+        itens,
+        acum_ctx,
+        prompt_usuario=instrucoes_usuario,
+        contexto_usuario=contexto_usuario,
+        clientes_ctx=clientes_ctx,
+        contexto_cliente_auto=contexto_auto,
+    )
+
+    # 1. GitHub Models
+    if _github_available():
+        try:
+            raw = _github_generate(prompt, model if model.startswith("openai/") else GH_MODEL)
+            match = re.search(r"\[.*\]", raw, re.DOTALL)
+            if not match:
+                raise ValueError("GitHub Models não retornou JSON array válido")
+            sugestoes = json.loads(match.group())
+            return jsonify({"ok": True, "sugestoes": sugestoes, "modo": "github",
+                            "aviso": aviso, "itens_analisados": len(amostras)})
+        except Exception:
+            pass  # cai para Ollama ou heurística
+
+    # 2. Ollama
+    try:
+        raw = _ollama_generate(prompt, model)
+        match = re.search(r"\[.*\]", raw, re.DOTALL)
+        if not match:
+            raise ValueError("Ollama não retornou JSON válido")
+        sugestoes = json.loads(match.group())
+        return jsonify({"ok": True, "sugestoes": sugestoes, "modo": "ollama",
+                        "aviso": aviso, "itens_analisados": len(amostras)})
+    except Exception as exc:
+        # 3. Heurística
+        sugestoes = _sugestoes_heuristicas(itens, regras)
+        return jsonify({"ok": True, "sugestoes": sugestoes, "modo": "heuristica",
+                        "aviso": aviso or str(exc), "itens_analisados": len(amostras)})
+
+
 # ── helpers clientes ─────────────────────────────────────────────────────────
 
 def _load_clients() -> list:
@@ -1248,6 +1527,11 @@ def _extract_password_from_cert_filename(cert_file: Path) -> str:
 
 
 def _extract_text_from_pdf(pdf_path: Path) -> str:
+    """Extrai texto de um PDF.
+
+    Tenta primeiro via pypdf (rápido, funciona para PDFs com camada de texto).
+    Se o resultado for vazio, tenta OCR via pytesseract+pdf2image (PDFs escaneados).
+    """
     try:
         from pypdf import PdfReader
     except ImportError as exc:
@@ -1257,7 +1541,28 @@ def _extract_text_from_pdf(pdf_path: Path) -> str:
     chunks = []
     for page in reader.pages[:3]:
         chunks.append(page.extract_text() or "")
-    return "\n".join(chunks)
+    text = "\n".join(chunks).strip()
+
+    if text:
+        return text
+
+    # PDF sem camada de texto — tentar OCR
+    try:
+        from pdf2image import convert_from_path
+        import pytesseract
+    except ImportError:
+        return ""  # dependências de OCR não instaladas
+
+    try:
+        images = convert_from_path(str(pdf_path), dpi=300, first_page=1, last_page=3)
+    except Exception:
+        return ""
+
+    ocr_parts = []
+    for img in images:
+        part = pytesseract.image_to_string(img, lang="por", config="--psm 3")
+        ocr_parts.append(part)
+    return "\n".join(ocr_parts)
 
 
 def _import_cert_file_for_cnpj(cnpj: str, cert_src: str) -> tuple[str | None, str | None]:
@@ -1284,16 +1589,64 @@ def _import_cert_file_for_cnpj(cnpj: str, cert_src: str) -> tuple[str | None, st
         return None, str(exc)
 
 
+_UF_VALIDAS = {
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA",
+    "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN",
+    "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+}
+
+
+def _format_cnae_codigo(cnae_raw: str) -> str:
+    """Normaliza código CNAE para o formato XX.XX-X/XX (7 dígitos)."""
+    digits = re.sub(r"\D", "", cnae_raw or "")
+    if len(digits) == 7:
+        return f"{digits[:2]}.{digits[2:4]}-{digits[4]}/{digits[5:]}"
+    return re.sub(r"\s+", " ", str(cnae_raw or "")).strip()
+
+
+def _parse_cnae_line(line: str) -> tuple[str, str] | None:
+    """Extrai (codigo_formatado, descricao) de uma linha do cartão CNPJ.
+
+    Formatos aceitos pelo Cartão CNPJ da Receita Federal:
+      13.59-6-00 - Fabricação de outros produtos têxteis   (formato atual RF)
+      47.11-3/01 - Comércio varejista de mercadorias em geral
+      47113/01   Comércio varejista
+      4711301 – COMERCIO VAREJISTA
+    """
+    clean = re.sub(r"\s+", " ", str(line or "")).strip(" \t")
+    if not clean:
+        return None
+    # Padrão: código CNAE (7 dígitos com separadores opcionais)
+    # O último separador pode ser / \ ou - (formato atual da RF usa hífen)
+    m = re.search(
+        r"(\d{2}\.?\d{2}[-.]?\d[-/\\]?\d{2})\s*[-–—:/]?\s*(.*)",
+        clean,
+    )
+    if not m:
+        return None
+    raw_codigo = m.group(1)
+    # Rejeitar se a "descrição" ficou vazia e o código parece número de NF ou outro
+    codigo = _format_cnae_codigo(raw_codigo)
+    descricao = re.sub(r"\s+", " ", m.group(2)).strip(" -–—:\t")
+    return codigo, descricao
+
+
 def _parse_cnpj_card_text(text: str, fallback_name: str = "") -> dict:
+    """Extrai dados do Cartão CNPJ (PDF da Receita Federal) incluindo CNAEs.
+
+    Cobre os formatos atuais e anteriores emitidos pelo portal da Receita Federal,
+    incluindo variações de cabeçalho, acentuação e layout de página.
+    """
     cnpj_match = re.search(r"\b\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}\b", text)
     cnpj = _only_digits(cnpj_match.group(0)) if cnpj_match else ""
 
+    # ── Razão Social ────────────────────────────────────────────────────────
     razao = ""
-    patterns_razao = [
-        r"NOME EMPRESARIAL\s*\n\s*([^\n]+)",
-        r"RAZAO SOCIAL\s*\n\s*([^\n]+)",
-    ]
-    for p in patterns_razao:
+    for p in (
+        r"NOME EMPRESARIAL\s*[:\n]\s*([^\n]+)",
+        r"RAZ[AÃ]O SOCIAL\s*[:\n]\s*([^\n]+)",
+        r"NOME\s*[:\n]\s*([^\n]+)",
+    ):
         m = re.search(p, text, flags=re.IGNORECASE)
         if m:
             razao = re.sub(r"\s+", " ", m.group(1)).strip(" -\t")
@@ -1301,46 +1654,48 @@ def _parse_cnpj_card_text(text: str, fallback_name: str = "") -> dict:
     if not razao:
         razao = fallback_name.strip()
 
+    # ── UF ──────────────────────────────────────────────────────────────────
     uf = "SP"
-    m_uf = re.search(r"\b([A-Z]{2})\b\s*$", text, flags=re.MULTILINE)
-    if m_uf:
-        uf_candidate = m_uf.group(1).upper()
-        if uf_candidate in {
-            "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA",
-            "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN",
-            "RS", "RO", "RR", "SC", "SP", "SE", "TO",
-        }:
-            uf = uf_candidate
+    # Preferência: linha com "UF" seguida por valor
+    m_uf_label = re.search(r"(?:^|\s)UF\s*[:\n]\s*([A-Z]{2})\b", text, flags=re.IGNORECASE | re.MULTILINE)
+    if m_uf_label and m_uf_label.group(1).upper() in _UF_VALIDAS:
+        uf = m_uf_label.group(1).upper()
+    else:
+        # Fallback: último token de 2 letras maiúsculas em linha isolada
+        for m_uf in re.finditer(r"^\s*([A-Z]{2})\s*$", text, flags=re.MULTILINE):
+            candidate = m_uf.group(1).upper()
+            if candidate in _UF_VALIDAS:
+                uf = candidate
+                break
 
+    # ── Município ────────────────────────────────────────────────────────────
     municipio = ""
-    m_mun = re.search(r"MUNICIPIO\s*\n\s*([^\n]+)", text, flags=re.IGNORECASE)
-    if m_mun:
-        municipio = re.sub(r"\s+", " ", m_mun.group(1)).strip()
+    for p in (
+        r"MUNIC[IÍ]PIO\s*[:\n]\s*([^\n]+)",
+        r"CIDADE\s*[:\n]\s*([^\n]+)",
+    ):
+        m = re.search(p, text, flags=re.IGNORECASE)
+        if m:
+            municipio = re.sub(r"\s+", " ", m.group(1)).strip()
+            break
 
-    def _format_cnae(cnae_raw: str) -> str:
-        digits = re.sub(r"\D", "", cnae_raw or "")
-        if len(digits) == 7:
-            return f"{digits[:2]}.{digits[2:4]}-{digits[4]}/{digits[5:]}"
-        return re.sub(r"\s+", " ", str(cnae_raw or "")).strip()
-
-    def _parse_cnae_line(line: str) -> tuple[str, str] | None:
-        clean = re.sub(r"\s+", " ", str(line or "")).strip(" -\t")
-        if not clean:
-            return None
-        m_line = re.search(r"(\d{2}\.?\d{2}[-\.]?\d[\/-]?\d{2})\s*[-–—:]?\s*(.*)", clean)
-        if not m_line:
-            return None
-        codigo = _format_cnae(m_line.group(1))
-        descricao = re.sub(r"\s+", " ", m_line.group(2)).strip(" -\t")
-        return codigo, descricao
-
-    texto_norm = text.replace("\r", "")
+    # ── CNAE Principal ───────────────────────────────────────────────────────
+    texto_norm = text.replace("\r\n", "\n").replace("\r", "\n")
     cnae_principal_codigo = ""
     cnae_principal_descricao = ""
     cnaes_secundarios: list[dict] = []
 
+    # Variações de cabeçalho do Cartão CNPJ (layout antigo e atual)
+    # Formato padrão RF:  "CÓDIGO E DESCRIÇÃO DA ATIVIDADE ECONÔMICA PRINCIPAL"
+    # Formato dividido RF: "CÓDIGO E DESCRIÇÃO DA ATIVIDADE CNAE\nPRINCIPAL"
+    # Formato antigo RF:  "ATIVIDADE ECONÔMICA PRINCIPAL"
+    _PAD_PRINCIPAL = (
+        r"C[OÓ]DIGO\s+E\s+DESCRI[CÇ][AÃ]O\s+DA\s+ATIVIDADE\s+ECON[OÔ]MICA\s+PRINCIPAL"
+        r"|C[OÓ]DIGO\s+E\s+DESCRI[CÇ][AÃ]O\s+DA\s+ATIVIDADE\s+CNAE\s*\n\s*PRINCIPAL"
+        r"|ATIVIDADE\s+ECON[OÔ]MICA\s+PRINCIPAL"
+    )
     m_pri = re.search(
-        r"ATIVIDADE\s+ECON[OÔ]MICA\s+PRINCIPAL\s*\n\s*([^\n]+)",
+        rf"(?:{_PAD_PRINCIPAL})\s*\n\s*([^\n]+)",
         texto_norm,
         flags=re.IGNORECASE,
     )
@@ -1349,10 +1704,27 @@ def _parse_cnpj_card_text(text: str, fallback_name: str = "") -> dict:
         if parsed:
             cnae_principal_codigo, cnae_principal_descricao = parsed
 
+    # ── CNAEs Secundários ────────────────────────────────────────────────────
+    # Formato padrão RF:   "CÓDIGO E DESCRIÇÃO DAS ATIVIDADES ECONÔMICAS SECUNDÁRIAS"
+    # Formato dividido RF: "CÓDIGO E DESCRIÇÃO DAS ATIVIDADES CNAE\nSECUNDÁRIAS"
+    # Formato antigo RF:   "ATIVIDADES ECONÔMICAS SECUNDÁRIAS"
+    _PAD_SECUNDARIAS = (
+        r"C[OÓ]DIGOS?\s+E\s+DESCRI[CÇ][AÃ]O\s+DAS\s+ATIVIDADES?\s+ECON[OÔ]MICAS?\s+SECUND[AÁ]RIAS?"
+        r"|C[OÓ]DIGOS?\s+E\s+DESCRI[CÇ][AÃ]O\s+DAS\s+ATIVIDADES?\s+CNAE\s*\n\s*SECUND[AÁ]RIAS?"
+        r"|ATIVIDADES?\s+ECON[OÔ]MICAS?\s+SECUND[AÁ]RIAS?"
+    )
+    # Marcadores que indicam fim da seção de secundários
+    _PAD_FIM_SEC = (
+        r"C[OÓ]DIGO\s+E\s+DESCRI[CÇ][AÃ]O\s+DA\s+NATUREZA"
+        r"|NATUREZA\s+JUR[IÍ]DICA"
+        r"|QUADRO\s*[DE]*\s*S[OÓ]CIOS"
+        r"|LOGRADOURO|N[UÚ]MERO|COMPLEMENTO|CEP"
+        r"|MUNIC[IÍ]PIO|ENDERE[CÇ]O\s+ELETR[OÔ]NICO|TELEFONE"
+        r"|PORTE\s+DA\s+EMPRESA|CAPITAL\s+SOCIAL"
+    )
     m_sec = re.search(
-        r"ATIVIDADES?\s+ECON[OÔ]MICAS?\s+SECUND[AÁ]RIAS\s*(.*?)"
-        r"(?:\n\s*(?:QUADRO\s+E\s+SOCIOS|NATUREZA\s+JURIDICA|LOGRADOURO|NUMERO|COMPLEMENTO|"
-        r"CEP|MUNICIPIO|UF|ENDERECO\s+ELETRONICO|TELEFONE)\b|$)",
+        rf"(?:{_PAD_SECUNDARIAS})\s*\n+(.*?)"
+        rf"(?:\n\s*(?:{_PAD_FIM_SEC})\b|$)",
         texto_norm,
         flags=re.IGNORECASE | re.DOTALL,
     )
@@ -1364,7 +1736,7 @@ def _parse_cnpj_card_text(text: str, fallback_name: str = "") -> dict:
             codigo, descricao = parsed
             cnaes_secundarios.append({"codigo": codigo, "descricao": descricao})
 
-    # Remove duplicados por codigo+descricao preservando ordem
+    # ── Deduplicação dos secundários ─────────────────────────────────────────
     vistos_cnae: set[str] = set()
     cnaes_sec_final: list[dict] = []
     for c in cnaes_secundarios:
@@ -1509,6 +1881,13 @@ def scan_clients_from_folders():
         try:
             text = _extract_text_from_pdf(pdf_path)
             info = _parse_cnpj_card_text(text, fallback_name=company_dir.name)
+            # Log de diagnóstico CNAE
+            cnae_dbg = info.get("cnae_principal_codigo", "") or "(não encontrado)"
+            n_sec = len(info.get("cnaes_secundarios", []))
+            txt_len = len(text.strip())
+            print(f"[SCAN] {company_dir.name[:40]}: texto={txt_len}chars | cnae_principal={cnae_dbg} | secundarios={n_sec}")
+            if txt_len == 0:
+                avisos.append(f"{company_dir.name}: PDF sem texto extraível (pode ser imagem escaneada).")
         except Exception as exc:
             avisos.append(f"{company_dir.name}: erro ao ler PDF ({exc}).")
             continue
@@ -1688,6 +2067,177 @@ def apply_imported_clients():
         "cert_falhas": cert_falhas,
         "cert_obs": "Certificados importados somente quando senha foi detectada no final do nome do arquivo; senha armazenada de forma criptografada.",
         "clientes": criados,
+    })
+
+
+# ── CNAEs do cliente ──────────────────────────────────────────────────────────
+
+@app.route("/api/clientes/<cnpj>/cnaes", methods=["GET"])
+@require_permission("clientes.read")
+def get_client_cnaes(cnpj: str):
+    """Retorna os CNAEs cadastrados para o cliente."""
+    cnpj = _only_digits(cnpj)
+    if not _validate_cnpj(cnpj):
+        return jsonify({"ok": False, "erro": "CNPJ inválido."}), 400
+
+    cliente = next((c for c in _load_clients() if c.get("cnpj") == cnpj), None)
+    if not cliente:
+        return jsonify({"ok": False, "erro": "Cliente não encontrado."}), 404
+
+    return jsonify({
+        "ok": True,
+        "cnpj": cnpj,
+        "razao_social": cliente.get("razao_social", ""),
+        "cnae_principal_codigo": cliente.get("cnae_principal_codigo", ""),
+        "cnae_principal_descricao": cliente.get("cnae_principal_descricao", ""),
+        "cnaes_secundarios": cliente.get("cnaes_secundarios", []),
+        "perfil": _infer_profile_from_cnaes(cliente),
+    })
+
+
+@app.route("/api/clientes/<cnpj>/cnaes", methods=["PUT"])
+@require_permission("clientes.write")
+def update_client_cnaes(cnpj: str):
+    """Atualiza os CNAEs do cliente (manualmente ou via re-leitura do cartão CNPJ)."""
+    cnpj = _only_digits(cnpj)
+    if not _validate_cnpj(cnpj):
+        return jsonify({"ok": False, "erro": "CNPJ inválido."}), 400
+
+    clientes = _load_clients()
+    idx = next((i for i, c in enumerate(clientes) if c.get("cnpj") == cnpj), None)
+    if idx is None:
+        return jsonify({"ok": False, "erro": "Cliente não encontrado."}), 404
+
+    data = request.get_json(force=True) or {}
+
+    # Atualização via payload JSON direto
+    if "cnae_principal_codigo" in data or "cnae_principal_descricao" in data or "cnaes_secundarios" in data:
+        if "cnae_principal_codigo" in data:
+            clientes[idx]["cnae_principal_codigo"] = str(data["cnae_principal_codigo"]).strip()
+        if "cnae_principal_descricao" in data:
+            clientes[idx]["cnae_principal_descricao"] = str(data["cnae_principal_descricao"]).strip()
+        if "cnaes_secundarios" in data and isinstance(data["cnaes_secundarios"], list):
+            clientes[idx]["cnaes_secundarios"] = data["cnaes_secundarios"]
+        _save_clients(clientes)
+        return jsonify({"ok": True, "cliente": clientes[idx]})
+
+    # Re-leitura a partir do PDF do cartão CNPJ informado no payload
+    pdf_path_str = str(data.get("pdf_path", "")).strip()
+    if pdf_path_str:
+        pdf_path = Path(pdf_path_str)
+        if not pdf_path.is_file():
+            return jsonify({"ok": False, "erro": f"PDF não encontrado: {pdf_path_str}"}), 400
+        try:
+            text = _extract_text_from_pdf(pdf_path)
+            info = _parse_cnpj_card_text(text, fallback_name=clientes[idx].get("razao_social", ""))
+        except Exception as exc:
+            return jsonify({"ok": False, "erro": f"Erro ao ler PDF: {exc}"}), 500
+
+        if not info.get("cnae_principal_codigo") and not info.get("cnaes_secundarios"):
+            return jsonify({
+                "ok": False,
+                "erro": "Nenhum CNAE encontrado no PDF. Verifique se é um Cartão CNPJ válido da Receita Federal.",
+            }), 422
+
+        clientes[idx]["cnae_principal_codigo"] = info.get("cnae_principal_codigo", "")
+        clientes[idx]["cnae_principal_descricao"] = info.get("cnae_principal_descricao", "")
+        clientes[idx]["cnaes_secundarios"] = info.get("cnaes_secundarios", [])
+        _save_clients(clientes)
+        return jsonify({
+            "ok": True,
+            "fonte": "pdf",
+            "pdf_lido": str(pdf_path),
+            "cliente": clientes[idx],
+        })
+
+    return jsonify({"ok": False, "erro": "Informe 'pdf_path' ou os campos de CNAE no payload."}), 400
+
+
+@app.route("/api/clientes/<cnpj>/cnaes/scan-pasta", methods=["POST"])
+@require_permission("clientes.import")
+def scan_cnaes_from_pasta(cnpj: str):
+    """Varre a pasta_destino do cliente buscando o cartão CNPJ em PDF e extrai os CNAEs."""
+    cnpj = _only_digits(cnpj)
+    if not _validate_cnpj(cnpj):
+        return jsonify({"ok": False, "erro": "CNPJ inválido."}), 400
+
+    clientes = _load_clients()
+    idx = next((i for i, c in enumerate(clientes) if c.get("cnpj") == cnpj), None)
+    if idx is None:
+        return jsonify({"ok": False, "erro": "Cliente não encontrado."}), 404
+
+    pasta = clientes[idx].get("pasta_destino", "")
+    if not pasta or not Path(pasta).is_dir():
+        return jsonify({"ok": False, "erro": "pasta_destino não configurada ou inexistente."}), 400
+
+    company_dir = Path(pasta)
+    card_dir = _find_card_folder(company_dir)
+    if card_dir is None:
+        return jsonify({"ok": False, "erro": "Pasta de Cartão CNPJ não encontrada dentro de pasta_destino."}), 404
+
+    pdfs = sorted(card_dir.rglob("*.pdf")) + sorted(card_dir.rglob("*.PDF"))
+    if not pdfs:
+        return jsonify({"ok": False, "erro": f"Nenhum PDF encontrado em {card_dir}."}), 404
+
+    try:
+        text = _extract_text_from_pdf(pdfs[0])
+        info = _parse_cnpj_card_text(text, fallback_name=clientes[idx].get("razao_social", ""))
+    except Exception as exc:
+        return jsonify({"ok": False, "erro": f"Erro ao ler PDF: {exc}"}), 500
+
+    if not info.get("cnae_principal_codigo") and not info.get("cnaes_secundarios"):
+        return jsonify({
+            "ok": False,
+            "erro": "Nenhum CNAE encontrado no PDF. Verifique se o arquivo é um Cartão CNPJ válido.",
+        }), 422
+
+    clientes[idx]["cnae_principal_codigo"] = info.get("cnae_principal_codigo", "")
+    clientes[idx]["cnae_principal_descricao"] = info.get("cnae_principal_descricao", "")
+    clientes[idx]["cnaes_secundarios"] = info.get("cnaes_secundarios", [])
+    _save_clients(clientes)
+
+    return jsonify({
+        "ok": True,
+        "fonte": "pdf",
+        "pdf_lido": str(pdfs[0]),
+        "cnae_principal_codigo": info.get("cnae_principal_codigo", ""),
+        "cnae_principal_descricao": info.get("cnae_principal_descricao", ""),
+        "cnaes_secundarios": info.get("cnaes_secundarios", []),
+        "perfil": _infer_profile_from_cnaes(clientes[idx]),
+    })
+
+
+# ── diagnóstico de extração de PDF ───────────────────────────────────────────
+
+@app.route("/api/debug/pdf-cnae", methods=["POST"])
+@require_permission("clientes.read")
+def debug_pdf_cnae():
+    """Diagnóstico: extrai texto bruto e CNAEs de um PDF informado."""
+    data = request.get_json(force=True) or {}
+    pdf_path = str(data.get("pdf_path", "")).strip()
+    if not pdf_path:
+        return jsonify({"ok": False, "erro": "Informe pdf_path."}), 400
+
+    p = Path(pdf_path)
+    if not p.is_file():
+        return jsonify({"ok": False, "erro": f"Arquivo não encontrado: {pdf_path}"}), 404
+
+    try:
+        text = _extract_text_from_pdf(p)
+    except Exception as exc:
+        return jsonify({"ok": False, "erro": str(exc)}), 500
+
+    info = _parse_cnpj_card_text(text, fallback_name=p.stem)
+    return jsonify({
+        "ok": True,
+        "texto_extraido": text[:3000],
+        "texto_chars": len(text),
+        "cnpj": info.get("cnpj", ""),
+        "razao_social": info.get("razao_social", ""),
+        "uf": info.get("uf", ""),
+        "cnae_principal_codigo": info.get("cnae_principal_codigo", ""),
+        "cnae_principal_descricao": info.get("cnae_principal_descricao", ""),
+        "cnaes_secundarios": info.get("cnaes_secundarios", []),
     })
 
 

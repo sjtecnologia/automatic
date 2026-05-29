@@ -1070,6 +1070,20 @@
                 <label class="form-label small fw-semibold mb-1">Contexto automático carregado do cliente</label>
                 <textarea class="form-control form-control-sm font-monospace" rows="6" x-model="iaClienteContextoAuto"></textarea>
               </div>
+
+              <!-- Botão Gerar Regras com IA -->
+              <div class="mt-3 pt-2 border-top">
+                <button class="btn btn-sm btn-success w-100"
+                        @click="iaGerarRegrasContexto()"
+                        :disabled="iaGerarRegrasLoading || !iaClienteContextCnpj">
+                  <span x-show="iaGerarRegrasLoading" class="spinner-border spinner-border-sm me-1"></span>
+                  <i x-show="!iaGerarRegrasLoading" class="bi bi-stars me-1"></i>
+                  Gerar Regras com IA
+                </button>
+                <div class="form-text text-center small mt-1">
+                  Analisa o perfil e XMLs do cliente e sugere regras de acumuladores para revisar e salvar.
+                </div>
+              </div>
             </div>
 
             <template x-if="!iaItens || iaItens.length === 0">

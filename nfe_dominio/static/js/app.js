@@ -74,6 +74,11 @@ function app() {
     iaClienteContextoAuto: '',
     iaPipelineLoading: false,
     iaPipelineResult: null,
+    iaGerarPromptLoading: false,
+    iaGerarPromptTexto: '',
+    iaGerarPromptCliente: '',
+    iaGerarPromptNomeArquivo: '',
+    iaGerarRegrasLoading: false,
 
     // ── Clientes ──────────────────────────────────────────────
     clientes:      [],
@@ -672,6 +677,98 @@ function app() {
       } finally {
         this.iaPipelineLoading = false;
       }
+    },
+
+    async iaGerarRegrasContexto() {
+      if (!this.iaClienteContextCnpj) {
+        this.iaAviso = 'Selecione e carregue o contexto de um cliente antes de gerar regras.';
+        return;
+      }
+      this.iaGerarRegrasLoading = true;
+      this.iaSugestoes = [];
+      this.iaModo = null;
+      this.iaAviso = '';
+      try {
+        const r = await fetch('/api/ia/gerar-regras-contexto', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cnpj: this.iaClienteContextCnpj,
+            model: this.iaModel,
+            contexto_usuario: this.iaContextoLivre,
+            instrucoes_usuario: this.iaPromptLivre,
+          }),
+        }).then(x => x.json());
+        if (!r.ok) {
+          this.iaAviso = r.erro || 'Erro ao gerar regras.';
+          return;
+        }
+        this.iaSugestoes = (r.sugestoes || []).map(s => ({ ...s, _aceito: false, _rejeitado: false }));
+        this.iaModo = r.modo;
+        this.iaAviso = r.aviso || '';
+        if (r.itens_analisados !== undefined) {
+          const msg = `${r.itens_analisados} amostra(s) de XML analisada(s).`;
+          this.iaAviso = this.iaAviso ? `${msg} ${this.iaAviso}` : msg;
+        }
+        if (!this.iaSugestoes.length) {
+          this.iaAviso = (this.iaAviso ? this.iaAviso + ' ' : '') + 'Nenhuma sugestão gerada. Tente adicionar itens manualmente.';
+        }
+      } catch (e) {
+        this.iaAviso = 'Erro de conexão: ' + e.message;
+      } finally {
+        this.iaGerarRegrasLoading = false;
+      }
+    },
+
+    async iaGerarPromptClassificacao() {
+      if (!this.iaClienteContextCnpj) {
+        this.iaAviso = 'Selecione um cliente antes de gerar o prompt.';
+        return;
+      }
+      this.iaGerarPromptLoading = true;
+      this.iaAviso = '';
+      try {
+        const r = await fetch('/api/ia/gerar-prompt-classificacao', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cnpj: this.iaClienteContextCnpj,
+            contexto_usuario: this.iaContextoLivre,
+            instrucoes_usuario: this.iaPromptLivre,
+          }),
+        }).then(x => x.json());
+
+        if (!r.ok) {
+          this.iaAviso = r.erro || 'Erro ao gerar prompt.';
+          return;
+        }
+        this.iaGerarPromptTexto = r.prompt_texto || '';
+        this.iaGerarPromptCliente = r.cliente || '';
+        this.iaGerarPromptNomeArquivo = r.nome_arquivo || 'prompt_classificacao.txt';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPromptClassificacao')).show();
+      } catch (e) {
+        this.iaAviso = 'Erro de conexão: ' + e.message;
+      } finally {
+        this.iaGerarPromptLoading = false;
+      }
+    },
+
+    iaGerarPromptCopiar() {
+      if (!this.iaGerarPromptTexto) return;
+      navigator.clipboard.writeText(this.iaGerarPromptTexto).then(() => {
+        this.iaSalvoMsg = 'Prompt copiado para a área de transferência!';
+        setTimeout(() => this.iaSalvoMsg = '', 3000);
+      }).catch(() => {
+        // fallback para navegadores sem clipboard API
+        const el = document.querySelector('#modalPromptClassificacao textarea');
+        if (el) { el.select(); document.execCommand('copy'); }
+      });
+    },
+
+    iaGerarPromptDownloadUrl() {
+      if (!this.iaGerarPromptTexto) return '#';
+      const blob = new Blob([this.iaGerarPromptTexto], { type: 'text/plain;charset=utf-8' });
+      return URL.createObjectURL(blob);
     },
 
 
