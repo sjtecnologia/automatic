@@ -77,7 +77,19 @@ function app() {
 
     // ── Clientes ──────────────────────────────────────────────
     clientes:      [],
-    clienteForm:   { id: null, cnpj: '', razao_social: '', uf: 'SP', municipio: '', tp_amb: '1', pasta_destino: '', ativo: true },
+    clienteForm:   {
+      id: null,
+      cnpj: '',
+      razao_social: '',
+      uf: 'SP',
+      municipio: '',
+      cnae_principal_codigo: '',
+      cnae_principal_descricao: '',
+      cnaes_secundarios_texto: '',
+      tp_amb: '1',
+      pasta_destino: '',
+      ativo: true,
+    },
     clienteSaving: false,
     clienteErr:    '',
     certFileNovo:  null,   // cert a enviar ao criar/editar cliente
@@ -114,6 +126,12 @@ function app() {
     baixarMesAno: '',           // "YYYY-MM"
     baixandoXml:  false,
     baixarResult: null,
+    baixandoXmlLote: false,
+    baixarLoteSenha: '',
+    baixarLoteModo: 'continuar',
+    baixarLoteMesAno: '',
+    baixarLoteResult: null,
+    baixarLoteTimeoutMs: 900000, // 15 min
 
     // ══════════════════════════════════════════════════════════
     // Init
@@ -681,12 +699,32 @@ function app() {
           razao_social:  c.razao_social || '',
           uf:            c.uf || 'SP',
           municipio:     c.municipio || '',
+          cnae_principal_codigo: c.cnae_principal_codigo || '',
+          cnae_principal_descricao: c.cnae_principal_descricao || '',
+          cnaes_secundarios_texto: Array.isArray(c.cnaes_secundarios)
+            ? c.cnaes_secundarios
+                .map(x => `${x.codigo || ''}${x.descricao ? ' - ' + x.descricao : ''}`.trim())
+                .filter(Boolean)
+                .join('\n')
+            : '',
           tp_amb:        c.tp_amb || '1',
           pasta_destino: c.pasta_destino || '',
           ativo:         c.ativo !== false,
         };
       } else {
-        this.clienteForm = { id: null, cnpj: '', razao_social: '', uf: 'SP', municipio: '', tp_amb: '1', pasta_destino: '', ativo: true };
+        this.clienteForm = {
+          id: null,
+          cnpj: '',
+          razao_social: '',
+          uf: 'SP',
+          municipio: '',
+          cnae_principal_codigo: '',
+          cnae_principal_descricao: '',
+          cnaes_secundarios_texto: '',
+          tp_amb: '1',
+          pasta_destino: '',
+          ativo: true,
+        };
       }
       const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCliente'));
       modal.show();
@@ -713,7 +751,22 @@ function app() {
         const isEdit = !!this.clienteForm.id;
         const url    = isEdit ? `/api/clientes/${cnpj}` : '/api/clientes';
         const method = isEdit ? 'PUT' : 'POST';
-        const body   = { ...this.clienteForm, cnpj };
+        const cnaes_secundarios = (this.clienteForm.cnaes_secundarios_texto || '')
+          .split('\n')
+          .map(l => l.trim())
+          .filter(Boolean)
+          .map(l => {
+            const partes = l.split(' - ');
+            const codigo = (partes.shift() || '').trim();
+            const descricao = partes.join(' - ').trim();
+            return { codigo, descricao };
+          });
+
+        const body = {
+          ...this.clienteForm,
+          cnpj,
+          cnaes_secundarios,
+        };
         const r      = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const data   = await r.json();
         if (!data.ok) { this.clienteErr = data.erro || 'Erro ao salvar.'; return; }
@@ -865,6 +918,32 @@ function app() {
       await this.loadClientes();
     },
 
+    async limparTodosClientes() {
+      if (!confirm('ATENCAO: isso vai apagar todos os clientes cadastrados. Deseja continuar?')) return;
+      if (!confirm('Confirme novamente para limpar toda a tabela de clientes.')) return;
+      try {
+        const r = await fetch('/api/clientes/limpar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmar: true }),
+        }).then(x => x.json());
+
+        if (!r.ok) {
+          alert(r.erro || 'Falha ao limpar clientes.');
+          return;
+        }
+
+        this.iaClientesSelecionados = [];
+        this.iaClienteContextCnpj = '';
+        this.iaClienteContextInfo = null;
+        this.iaClienteContextoAuto = '';
+        await this.loadClientes();
+        alert('Tabela de clientes limpa com sucesso.');
+      } catch (e) {
+        alert(String(e));
+      }
+    },
+
     // ── Certificado ──────────────────────────────────────────
 
     certModalAbrir(c) {
@@ -943,6 +1022,67 @@ function app() {
         this.baixarResult = { ok: false, erros: [String(e)] };
       } finally {
         this.baixandoXml = false;
+      }
+    },
+
+    baixarLoteModalAbrir() {
+      this.baixarLoteSenha = '';
+      this.baixarLoteResult = null;
+      this.baixandoXmlLote = false;
+      this.baixarLoteModo = 'continuar';
+      this.baixarLoteMesAno = '';
+      const modalEl = document.getElementById('modalBaixarLote');
+      const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+      // Garante que fechar o modal sempre libera estado visual de processamento.
+      modalEl.addEventListener('hidden.bs.modal', () => {
+        this.baixandoXmlLote = false;
+      }, { once: true });
+      modal.show();
+    },
+
+    async baixarXmlLote() {
+      if (this.baixandoXmlLote) return;
+      this.baixandoXmlLote = true;
+      this.baixarLoteResult = null;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), this.baixarLoteTimeoutMs);
+      try {
+        const resp = await fetch('/api/clientes/baixar-lote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            cert_senha: this.baixarLoteSenha,
+            apenas_ativos: true,
+            mes_ano: this.baixarLoteModo === 'mes' ? this.baixarLoteMesAno : '',
+          }),
+        });
+
+        let r = null;
+        const contentType = resp.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          r = await resp.json();
+        } else {
+          const txt = await resp.text();
+          r = { ok: false, erro: txt || `Resposta inesperada (HTTP ${resp.status}).`, processados: 0, resultados: [] };
+        }
+
+        if (!resp.ok && (!r || typeof r !== 'object')) {
+          r = { ok: false, erro: `Falha HTTP ${resp.status}`, processados: 0, resultados: [] };
+        }
+
+        this.baixarLoteResult = r;
+        if (r && (r.processados || 0) > 0) {
+          await this.loadClientes();
+        }
+      } catch (e) {
+        const msg = (e && e.name === 'AbortError')
+          ? 'Tempo limite excedido no lote. O botão foi liberado; verifique os logs e tente novamente.'
+          : String(e);
+        this.baixarLoteResult = { ok: false, erro: msg, processados: 0, resultados: [] };
+      } finally {
+        clearTimeout(timeoutId);
+        this.baixandoXmlLote = false;
       }
     },
 

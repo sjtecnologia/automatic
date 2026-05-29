@@ -15,11 +15,14 @@ import re
 import shutil
 import uuid
 import unicodedata
+import base64
+import hashlib
 from functools import wraps
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request, send_file, session, g
 from werkzeug.security import generate_password_hash, check_password_hash
+from cryptography.fernet import Fernet, InvalidToken
 
 # ── path setup ──────────────────────────────────────────────────────────────
 import sys
@@ -81,6 +84,44 @@ GH_TIMEOUT: int = int(os.environ.get("GITHUB_MODELS_TIMEOUT_SECONDS", "60"))
 
 def _only_digits(s: str) -> str:
     return re.sub(r"\D", "", str(s or ""))
+
+
+def _build_cert_password_cipher() -> Fernet:
+    key_env = str(os.environ.get("NFE_CERT_PASSWORD_KEY", "")).strip()
+    if key_env:
+        try:
+            key_bytes = key_env.encode("utf-8")
+            # Valida formato de chave Fernet
+            decoded = base64.urlsafe_b64decode(key_bytes)
+            if len(decoded) != 32:
+                raise ValueError("invalid key length")
+            return Fernet(key_bytes)
+        except Exception:
+            # Se vier uma senha textual, deriva uma chave estável
+            digest = hashlib.sha256(key_env.encode("utf-8")).digest()
+            return Fernet(base64.urlsafe_b64encode(digest))
+
+    seed = str(os.environ.get("NFE_SECRET_KEY", app.secret_key))
+    digest = hashlib.sha256(seed.encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
+
+
+_CERT_PASSWORD_CIPHER = _build_cert_password_cipher()
+
+
+def _encrypt_cert_password(password: str) -> str:
+    if not password:
+        return ""
+    return _CERT_PASSWORD_CIPHER.encrypt(password.encode("utf-8")).decode("utf-8")
+
+
+def _decrypt_cert_password(password_enc: str) -> str:
+    if not password_enc:
+        return ""
+    try:
+        return _CERT_PASSWORD_CIPHER.decrypt(password_enc.encode("utf-8")).decode("utf-8")
+    except (InvalidToken, ValueError, TypeError):
+        return ""
 
 
 ROLE_PERMISSIONS = {
@@ -639,6 +680,72 @@ def _acum_context(regras: dict) -> str:
     return "\n".join(lines)
 
 
+def _infer_profile_from_cnaes(cliente: dict) -> dict:
+    """Inferencia simples de perfil (revenda x uso/consumo) baseada nos CNAEs do cliente."""
+    principal_cod = str(cliente.get("cnae_principal_codigo", "")).strip()
+    principal_desc = str(cliente.get("cnae_principal_descricao", "")).strip().lower()
+    secundarios = cliente.get("cnaes_secundarios", []) or []
+
+    textos = [principal_desc]
+    for s in secundarios:
+        if isinstance(s, dict):
+            textos.append(str(s.get("descricao", "")).strip().lower())
+    texto = " | ".join(t for t in textos if t)
+
+    kws_revenda = [
+        "comercio", "varej", "atacad", "revenda", "loja", "mercadoria",
+        "supermerc", "distribui", "autopec", "papelaria", "e-commerce", "ecommerce",
+    ]
+    kws_consumo = [
+        "servico", "prestacao", "consultoria", "contabil", "escritorio", "advoc",
+        "tecnologia", "informatica", "manutenc", "engenharia", "clinica", "hospital",
+    ]
+
+    score_revenda = sum(1 for k in kws_revenda if k in texto)
+    score_consumo = sum(1 for k in kws_consumo if k in texto)
+
+    if principal_cod.startswith(("46", "47", "45")):
+        score_revenda += 2
+    if principal_cod.startswith(("62", "63", "69", "70", "71", "74", "82", "86")):
+        score_consumo += 2
+
+    if score_revenda >= score_consumo + 2:
+        perfil = "revenda"
+    elif score_consumo >= score_revenda + 2:
+        perfil = "uso_consumo"
+    elif score_revenda > 0 or score_consumo > 0:
+        perfil = "misto"
+    else:
+        perfil = "indefinido"
+
+    return {
+        "perfil": perfil,
+        "score_revenda": score_revenda,
+        "score_uso_consumo": score_consumo,
+        "cnae_principal_codigo": principal_cod,
+        "cnae_principal_descricao": principal_desc,
+    }
+
+
+def _perfil_hint_for_item(item: dict, perfil: str) -> str:
+    cfop = str(item.get("cfop", ""))
+    desc = str(item.get("x_prod", "")).lower()
+
+    if cfop in {"1102", "2102", "1113", "2113", "1118", "2118"}:
+        return "revenda"
+    if cfop in {"1556", "2556", "1403", "2403"}:
+        return "uso_consumo"
+
+    kws_uso = ["limpeza", "escritorio", "consumo", "copa", "epi", "higiene", "material de expediente"]
+    kws_rev = ["revenda", "mercadoria", "estoque", "produto para venda", "venda"]
+
+    if any(k in desc for k in kws_uso):
+        return "uso_consumo"
+    if any(k in desc for k in kws_rev):
+        return "revenda"
+    return perfil or "indefinido"
+
+
 def _prompt_sugerir(
     itens: list,
     acum_ctx: str,
@@ -679,7 +786,7 @@ def _prompt_sugerir(
     )
 
 
-def _sugestoes_heuristicas(itens: list, regras: dict) -> list:
+def _sugestoes_heuristicas(itens: list, regras: dict, perfis_por_cnpj: dict[str, str] | None = None) -> list:
     """Rule-based fallback when Ollama is unavailable."""
     CFOP_HINT = {
         "1102": "mercadoria para revenda",  "2102": "mercadoria para revenda",
@@ -701,10 +808,13 @@ def _sugestoes_heuristicas(itens: list, regras: dict) -> list:
         cfop = it.get("cfop", "")
         acum = cfop_acum.get(cfop, padrao)
         hint = CFOP_HINT.get(cfop, "sem classificação conhecida")
+        cnpj_item = _only_digits(it.get("cnpj", ""))
+        perfil_base = (perfis_por_cnpj or {}).get(cnpj_item, "indefinido")
+        perfil_item = _perfil_hint_for_item(it, perfil_base)
         result.append({
             "item":       i,
             "acumulador": acum,
-            "motivo":     f"Heurística | CFOP {cfop}: {hint}",
+            "motivo":     f"Heurística | CFOP {cfop}: {hint} | perfil sugerido: {perfil_item}",
             "tipo_regra": "cfop",
             "cfops":      [cfop] if cfop else [],
             "ncms":       [it.get("ncm", "")] if it.get("ncm") else [],
@@ -715,6 +825,7 @@ def _sugestoes_heuristicas(itens: list, regras: dict) -> list:
 
 
 def _build_cliente_ia_context(cliente: dict, max_files: int = 60, max_samples: int = 12) -> dict:
+    perfil_info = _infer_profile_from_cnaes(cliente)
     pasta = str(cliente.get("pasta_destino", "")).strip()
     if not pasta or not Path(pasta).is_dir():
         return {
@@ -722,6 +833,7 @@ def _build_cliente_ia_context(cliente: dict, max_files: int = 60, max_samples: i
             "erro": "Pasta destino do cliente nao configurada ou inexistente.",
             "arquivos_xml": [],
             "amostras_itens": [],
+            "perfil": perfil_info,
             "contexto": "",
         }
 
@@ -748,6 +860,15 @@ def _build_cliente_ia_context(cliente: dict, max_files: int = 60, max_samples: i
     contexto_linhas = [
         f"Cliente: {cliente.get('cnpj','')} | {cliente.get('razao_social','')}",
         f"UF: {cliente.get('uf','')} | Municipio: {cliente.get('municipio','')}",
+        (
+            f"CNAE principal: {cliente.get('cnae_principal_codigo','')}"
+            f" - {cliente.get('cnae_principal_descricao','')}"
+        ),
+        f"Qtd. CNAEs secundarios: {len(cliente.get('cnaes_secundarios', []) or [])}",
+        (
+            f"Perfil sugerido (por CNAE): {perfil_info.get('perfil')} "
+            f"(revenda={perfil_info.get('score_revenda')}, uso/consumo={perfil_info.get('score_uso_consumo')})"
+        ),
         f"Ambiente: {cliente.get('tp_amb','1')} | Pasta XML: {pasta}",
         f"Total XML encontrado: {len(xml_files)}",
         "Arquivos (amostra):",
@@ -765,6 +886,7 @@ def _build_cliente_ia_context(cliente: dict, max_files: int = 60, max_samples: i
         "erro": "",
         "arquivos_xml": rel_files,
         "amostras_itens": samples,
+        "perfil": perfil_info,
         "contexto": "\n".join(contexto_linhas),
     }
 
@@ -845,7 +967,10 @@ def ia_contexto_cliente(cnpj: str):
             "municipio": cliente.get("municipio", ""),
             "tp_amb": cliente.get("tp_amb", "1"),
             "pasta_destino": cliente.get("pasta_destino", ""),
+            "cnae_principal_codigo": cliente.get("cnae_principal_codigo", ""),
+            "cnae_principal_descricao": cliente.get("cnae_principal_descricao", ""),
         },
+        "perfil": ctx.get("perfil", {}),
         "contexto": ctx.get("contexto", ""),
         "arquivos_xml": ctx.get("arquivos_xml", []),
         "amostras_itens": ctx.get("amostras_itens", []),
@@ -902,14 +1027,21 @@ def ia_sugerir():
 
     regras = _load_rules()
     ctx    = _acum_context(regras)
+    clientes_all = _load_clients()
+    clientes_map = {c.get("cnpj"): c for c in clientes_all}
+    perfis_por_cnpj = {
+        cnpj: _infer_profile_from_cnaes(c).get("perfil", "indefinido")
+        for cnpj, c in clientes_map.items() if cnpj
+    }
     clientes_ctx = ""
     if clientes_cnpj:
-        clientes_map = {c.get("cnpj"): c for c in _load_clients()}
         linhas_clientes = []
         for cnpj in clientes_cnpj:
             c = clientes_map.get(cnpj)
             if c:
+                perfil = _infer_profile_from_cnaes(c).get("perfil", "indefinido")
                 linhas_clientes.append(f"- {cnpj} | {c.get('razao_social', '')} | UF {c.get('uf', '')}")
+                linhas_clientes.append(f"  Perfil CNAE: {perfil} | CNAE {c.get('cnae_principal_codigo', '')}")
             else:
                 linhas_clientes.append(f"- {cnpj}")
         clientes_ctx = "\n".join(linhas_clientes)
@@ -945,7 +1077,7 @@ def ia_sugerir():
         return jsonify({"ok": True, "sugestoes": sugestoes, "modo": "ollama", "itens_analisados": len(itens)})
     except Exception as exc:
         # 3. Heurística pura
-        sugestoes = _sugestoes_heuristicas(itens, regras)
+        sugestoes = _sugestoes_heuristicas(itens, regras, perfis_por_cnpj=perfis_por_cnpj)
         return jsonify({"ok": True, "sugestoes": sugestoes,
                         "modo": "heuristica", "aviso": str(exc), "itens_analisados": len(itens)})
 
@@ -1082,6 +1214,39 @@ def _find_latest_certificate_file(company_dir: Path) -> tuple[Path | None, Path 
     return cert_dir, latest
 
 
+def _extract_password_from_cert_filename(cert_file: Path) -> str:
+    """Extrai senha do final do nome do arquivo de certificado.
+
+    Exemplos aceitos:
+      empresa_certificado_senha123.pfx
+      certificado - senha=Abc@123.p12
+      cliente pass-123456.pfx
+    """
+    stem = cert_file.stem.strip()
+    if not stem:
+        return ""
+
+    patterns = [
+        r"(?i)(?:senha|pass|pwd)\s*[:=_-]?\s*([A-Za-z0-9@#$%&*!?+=._-]{1,64})$",
+        r"(?:\s+|[_-])([A-Za-z0-9@#$%&*!?+=._-]{3,64})$",
+    ]
+    blocked = {
+        "cert", "certificado", "digital", "pfx", "p12", "arquivo", "novo", "latest",
+    }
+
+    for pat in patterns:
+        m = re.search(pat, stem)
+        if not m:
+            continue
+        pwd = (m.group(1) or "").strip(" .-_")
+        if not pwd:
+            continue
+        if pwd.lower() in blocked:
+            continue
+        return pwd
+    return ""
+
+
 def _extract_text_from_pdf(pdf_path: Path) -> str:
     try:
         from pypdf import PdfReader
@@ -1152,11 +1317,71 @@ def _parse_cnpj_card_text(text: str, fallback_name: str = "") -> dict:
     if m_mun:
         municipio = re.sub(r"\s+", " ", m_mun.group(1)).strip()
 
+    def _format_cnae(cnae_raw: str) -> str:
+        digits = re.sub(r"\D", "", cnae_raw or "")
+        if len(digits) == 7:
+            return f"{digits[:2]}.{digits[2:4]}-{digits[4]}/{digits[5:]}"
+        return re.sub(r"\s+", " ", str(cnae_raw or "")).strip()
+
+    def _parse_cnae_line(line: str) -> tuple[str, str] | None:
+        clean = re.sub(r"\s+", " ", str(line or "")).strip(" -\t")
+        if not clean:
+            return None
+        m_line = re.search(r"(\d{2}\.?\d{2}[-\.]?\d[\/-]?\d{2})\s*[-–—:]?\s*(.*)", clean)
+        if not m_line:
+            return None
+        codigo = _format_cnae(m_line.group(1))
+        descricao = re.sub(r"\s+", " ", m_line.group(2)).strip(" -\t")
+        return codigo, descricao
+
+    texto_norm = text.replace("\r", "")
+    cnae_principal_codigo = ""
+    cnae_principal_descricao = ""
+    cnaes_secundarios: list[dict] = []
+
+    m_pri = re.search(
+        r"ATIVIDADE\s+ECON[OÔ]MICA\s+PRINCIPAL\s*\n\s*([^\n]+)",
+        texto_norm,
+        flags=re.IGNORECASE,
+    )
+    if m_pri:
+        parsed = _parse_cnae_line(m_pri.group(1))
+        if parsed:
+            cnae_principal_codigo, cnae_principal_descricao = parsed
+
+    m_sec = re.search(
+        r"ATIVIDADES?\s+ECON[OÔ]MICAS?\s+SECUND[AÁ]RIAS\s*(.*?)"
+        r"(?:\n\s*(?:QUADRO\s+E\s+SOCIOS|NATUREZA\s+JURIDICA|LOGRADOURO|NUMERO|COMPLEMENTO|"
+        r"CEP|MUNICIPIO|UF|ENDERECO\s+ELETRONICO|TELEFONE)\b|$)",
+        texto_norm,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if m_sec:
+        for raw_line in m_sec.group(1).splitlines():
+            parsed = _parse_cnae_line(raw_line)
+            if not parsed:
+                continue
+            codigo, descricao = parsed
+            cnaes_secundarios.append({"codigo": codigo, "descricao": descricao})
+
+    # Remove duplicados por codigo+descricao preservando ordem
+    vistos_cnae: set[str] = set()
+    cnaes_sec_final: list[dict] = []
+    for c in cnaes_secundarios:
+        key = f"{c.get('codigo', '')}|{c.get('descricao', '')}".strip()
+        if key in vistos_cnae:
+            continue
+        vistos_cnae.add(key)
+        cnaes_sec_final.append(c)
+
     return {
         "cnpj": cnpj,
         "razao_social": razao,
         "uf": uf,
         "municipio": municipio,
+        "cnae_principal_codigo": cnae_principal_codigo,
+        "cnae_principal_descricao": cnae_principal_descricao,
+        "cnaes_secundarios": cnaes_sec_final,
     }
 
 
@@ -1186,7 +1411,11 @@ def create_client():
         "razao_social":  data.get("razao_social", ""),
         "uf":            data.get("uf", "SP").upper(),
         "municipio":     data.get("municipio", ""),
+        "cnae_principal_codigo": str(data.get("cnae_principal_codigo", "")).strip(),
+        "cnae_principal_descricao": str(data.get("cnae_principal_descricao", "")).strip(),
+        "cnaes_secundarios": data.get("cnaes_secundarios", []) if isinstance(data.get("cnaes_secundarios", []), list) else [],
         "cert_path":     None,
+        "cert_password_enc": "",
         "ult_nsu":       "0",
         "tp_amb":        data.get("tp_amb", "1"),
         "pasta_destino": data.get("pasta_destino", ""),
@@ -1210,9 +1439,14 @@ def update_client(cnpj: str):
         return jsonify({"ok": False, "erro": "Cliente não encontrado."}), 404
 
     data = request.get_json(force=True)
-    allow = {"razao_social", "uf", "municipio", "tp_amb", "pasta_destino", "ativo"}
+    allow = {
+        "razao_social", "uf", "municipio", "tp_amb", "pasta_destino", "ativo",
+        "cnae_principal_codigo", "cnae_principal_descricao", "cnaes_secundarios",
+    }
     for k, v in data.items():
         if k in allow:
+            if k == "cnaes_secundarios" and not isinstance(v, list):
+                continue
             clientes[idx][k] = v
     _save_clients(clientes)
     return jsonify({"ok": True, "cliente": clientes[idx]})
@@ -1226,6 +1460,17 @@ def delete_client(cnpj: str):
     clientes = [c for c in clientes if c["cnpj"] != cnpj]
     _save_clients(clientes)
     return jsonify({"ok": True})
+
+
+@app.route("/api/clientes/limpar", methods=["POST"])
+@require_permission("clientes.delete")
+def clear_clients():
+    data = request.get_json(silent=True) or {}
+    if data.get("confirmar") is not True:
+        return jsonify({"ok": False, "erro": "Confirmação obrigatória para limpar clientes."}), 400
+
+    _save_clients([])
+    return jsonify({"ok": True, "message": "Todos os clientes foram removidos."})
 
 
 @app.route("/api/clientes/importar/scan", methods=["POST"])
@@ -1289,11 +1534,15 @@ def scan_clients_from_folders():
             "razao_social": info.get("razao_social", "") or company_dir.name,
             "uf": info.get("uf", "SP"),
             "municipio": info.get("municipio", ""),
+            "cnae_principal_codigo": info.get("cnae_principal_codigo", ""),
+            "cnae_principal_descricao": info.get("cnae_principal_descricao", ""),
+            "cnaes_secundarios": info.get("cnaes_secundarios", []),
             "tp_amb": "1",
             "pasta_destino": str(company_dir),
             "fonte_pdf": str(pdf_path),
             "cert_encontrado": cert_file is not None,
             "cert_arquivo": str(cert_file) if cert_file else "",
+            "cert_senha": _extract_password_from_cert_filename(cert_file) if cert_file else "",
         })
 
     return jsonify({
@@ -1341,15 +1590,34 @@ def apply_imported_clients():
             continue
         vistos_lote.add(cnpj)
         if cnpj in existentes:
+            idx_exist = next((i for i, c in enumerate(clientes) if c.get("cnpj") == cnpj), None)
+            if idx_exist is not None:
+                clientes[idx_exist]["cnae_principal_codigo"] = str(item.get("cnae_principal_codigo", clientes[idx_exist].get("cnae_principal_codigo", ""))).strip()
+                clientes[idx_exist]["cnae_principal_descricao"] = str(item.get("cnae_principal_descricao", clientes[idx_exist].get("cnae_principal_descricao", ""))).strip()
+                cnaes_sec = item.get("cnaes_secundarios", clientes[idx_exist].get("cnaes_secundarios", []))
+                clientes[idx_exist]["cnaes_secundarios"] = cnaes_sec if isinstance(cnaes_sec, list) else clientes[idx_exist].get("cnaes_secundarios", [])
+
             if atualizar_certificados_existentes and importar_certificados:
                 cert_src = str(item.get("cert_arquivo", "")).strip()
+                cert_senha_item = str(item.get("cert_senha", "")).strip()
                 if cert_src:
+                    if not cert_senha_item:
+                        ignorados.append({"cnpj": cnpj, "motivo": "Certificado encontrado sem senha no nome do arquivo"})
+                        continue
                     cert_path_salvo, cert_erro = _import_cert_file_for_cnpj(cnpj, cert_src)
                     if cert_path_salvo:
-                        idx_exist = next((i for i, c in enumerate(clientes) if c.get("cnpj") == cnpj), None)
-                        if idx_exist is not None:
-                            clientes[idx_exist]["cert_path"] = cert_path_salvo
-                            cert_atualizados += 1
+                        info_cert = verificar_certificado(cert_path_salvo, cert_senha_item)
+                        if not info_cert.get("ok"):
+                            try:
+                                Path(cert_path_salvo).unlink(missing_ok=True)
+                            except OSError:
+                                pass
+                            cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": f"Senha inválida para o certificado: {info_cert.get('erro', 'erro desconhecido')}"})
+                        else:
+                            if idx_exist is not None:
+                                clientes[idx_exist]["cert_path"] = cert_path_salvo
+                                clientes[idx_exist]["cert_password_enc"] = _encrypt_cert_password(cert_senha_item)
+                                cert_atualizados += 1
                     else:
                         cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": cert_erro or "Erro desconhecido"})
                 else:
@@ -1363,12 +1631,28 @@ def apply_imported_clients():
             pasta_destino = str(Path(pasta_destino) / subpasta_destino)
 
         cert_path_salvo = None
+        cert_password_enc = ""
         if importar_certificados:
             cert_src = str(item.get("cert_arquivo", "")).strip()
+            cert_senha_item = str(item.get("cert_senha", "")).strip()
+            if cert_src:
+                if not cert_senha_item:
+                    ignorados.append({"cnpj": cnpj, "motivo": "Certificado encontrado sem senha no nome do arquivo"})
+                    cert_src = ""
             if cert_src:
                 cert_path_salvo, cert_erro = _import_cert_file_for_cnpj(cnpj, cert_src)
                 if cert_path_salvo:
-                    cert_importados += 1
+                    info_cert = verificar_certificado(cert_path_salvo, cert_senha_item)
+                    if not info_cert.get("ok"):
+                        try:
+                            Path(cert_path_salvo).unlink(missing_ok=True)
+                        except OSError:
+                            pass
+                        cert_path_salvo = None
+                        cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": f"Senha inválida para o certificado: {info_cert.get('erro', 'erro desconhecido')}"})
+                    else:
+                        cert_importados += 1
+                        cert_password_enc = _encrypt_cert_password(cert_senha_item)
                 else:
                     cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": cert_erro or "Erro desconhecido"})
 
@@ -1378,7 +1662,11 @@ def apply_imported_clients():
             "razao_social": str(item.get("razao_social", "")).strip(),
             "uf": str(item.get("uf", "SP")).upper()[:2] or "SP",
             "municipio": str(item.get("municipio", "")).strip(),
+            "cnae_principal_codigo": str(item.get("cnae_principal_codigo", "")).strip(),
+            "cnae_principal_descricao": str(item.get("cnae_principal_descricao", "")).strip(),
+            "cnaes_secundarios": item.get("cnaes_secundarios", []) if isinstance(item.get("cnaes_secundarios", []), list) else [],
             "cert_path": cert_path_salvo,
+            "cert_password_enc": cert_password_enc,
             "ult_nsu": "0",
             "tp_amb": str(item.get("tp_amb", "1")),
             "pasta_destino": pasta_destino,
@@ -1398,7 +1686,7 @@ def apply_imported_clients():
         "cert_importados": cert_importados,
         "cert_atualizados": cert_atualizados,
         "cert_falhas": cert_falhas,
-        "cert_obs": "Certificados importados sem validacao de senha.",
+        "cert_obs": "Certificados importados somente quando senha foi detectada no final do nome do arquivo; senha armazenada de forma criptografada.",
         "clientes": criados,
     })
 
@@ -1449,8 +1737,9 @@ def upload_cert(cnpj: str):
         cert_path.unlink(missing_ok=True)
         return jsonify({"ok": False, "erro": f"Certificado inválido: {info['erro']}"}), 400
 
-    # Atualizar path — senha NÃO é armazenada (LGPD: mínimo de dados sensíveis)
+    # Atualiza path e armazena senha criptografada para uso automatico posterior.
     clientes[idx]["cert_path"] = str(cert_path)
+    clientes[idx]["cert_password_enc"] = _encrypt_cert_password(str(senha))
     _save_clients(clientes)
 
     return jsonify({
@@ -1478,6 +1767,7 @@ def delete_cert(cnpj: str):
         except OSError:
             pass
     clientes[idx]["cert_path"] = None
+    clientes[idx]["cert_password_enc"] = ""
     _save_clients(clientes)
     return jsonify({"ok": True})
 
@@ -1501,7 +1791,11 @@ def baixar_xml(cnpj: str):
         return jsonify({"ok": False, "erro": "Certificado digital não cadastrado para este cliente."}), 400
 
     data     = request.get_json(force=True)
-    senha    = data.get("cert_senha", "")
+    senha    = str(data.get("cert_senha", "")).strip()
+    if not senha:
+        senha = _decrypt_cert_password(str(cliente.get("cert_password_enc", "")))
+    if not senha:
+        return jsonify({"ok": False, "erro": "Senha do certificado não informada e não cadastrada para este cliente."}), 400
     mes_ano  = data.get("mes_ano", "").strip()   # "YYYY-MM" ou ""
     ult_nsu  = cliente.get("ult_nsu", "0")
     tp_amb   = cliente.get("tp_amb", "1")
@@ -1533,6 +1827,119 @@ def baixar_xml(cnpj: str):
         _save_clients(clientes)
 
     return jsonify(result)
+
+
+@app.route("/api/clientes/baixar-lote", methods=["POST"])
+@require_permission("sefaz.download")
+def baixar_xml_lote():
+    data = request.get_json(force=True) or {}
+    senha_lote = str(data.get("cert_senha", "")).strip()
+    mes_ano    = str(data.get("mes_ano", "")).strip()   # "YYYY-MM" ou ""
+
+    apenas_ativos = bool(data.get("apenas_ativos", True))
+    clientes = _load_clients()
+
+    elegiveis_idx: list[int] = []
+    ignorados: list[dict] = []
+    for idx, c in enumerate(clientes):
+        cert_path = str(c.get("cert_path") or "")
+        if not cert_path:
+            ignorados.append({"cnpj": c.get("cnpj"), "motivo": "sem_certificado"})
+            continue
+        if not Path(cert_path).exists():
+            ignorados.append({"cnpj": c.get("cnpj"), "motivo": "certificado_nao_encontrado"})
+            continue
+        if apenas_ativos and c.get("ativo") is False:
+            ignorados.append({"cnpj": c.get("cnpj"), "motivo": "cliente_inativo"})
+            continue
+        elegiveis_idx.append(idx)
+
+    if not elegiveis_idx:
+        return jsonify({
+            "ok": False,
+            "erro": "Nenhum cliente elegível para download em lote.",
+            "processados": 0,
+            "ignorados": ignorados,
+        }), 400
+
+    resultados: list[dict] = []
+    total_notas = 0
+    sucessos = 0
+    falhas = 0
+
+    for idx in elegiveis_idx:
+        cliente = clientes[idx]
+        cnpj = cliente.get("cnpj", "")
+        pasta = cliente.get("pasta_destino", "")
+        if not pasta:
+            pasta = str(TMP_DIR / "xmls" / cnpj)
+        if mes_ano:
+            pasta = str(Path(pasta) / mes_ano)
+
+        senha_cliente = senha_lote or _decrypt_cert_password(str(cliente.get("cert_password_enc", "")))
+        if not senha_cliente:
+            falhas += 1
+            resultados.append({
+                "cnpj": cnpj,
+                "razao_social": cliente.get("razao_social", ""),
+                "pasta_destino": pasta,
+                "ok": False,
+                "cooldown": False,
+                "notas_baixadas": 0,
+                "ult_nsu": cliente.get("ult_nsu", "0"),
+                "erros": ["Senha do certificado nao cadastrada para este cliente."],
+                "avisos": [],
+                "arquivos": [],
+            })
+            continue
+
+        result = baixar_nfes(
+            cnpj=cnpj,
+            uf=cliente.get("uf", "SP"),
+            pfx_path=cliente["cert_path"],
+            pfx_password=senha_cliente,
+            output_dir=pasta,
+            ult_nsu=cliente.get("ult_nsu", "0"),
+            tp_amb=cliente.get("tp_amb", "1"),
+            mes_ano=mes_ano,
+        )
+
+        notas = int(result.get("notas_baixadas") or 0)
+        total_notas += notas
+
+        if not mes_ano and result.get("ult_nsu"):
+            clientes[idx]["ult_nsu"] = result["ult_nsu"]
+
+        ok_cliente = bool(result.get("ok"))
+        if ok_cliente:
+            sucessos += 1
+        else:
+            falhas += 1
+
+        resultados.append({
+            "cnpj": cnpj,
+            "razao_social": cliente.get("razao_social", ""),
+            "pasta_destino": pasta,
+            "ok": ok_cliente,
+            "cooldown": bool(result.get("cooldown")),
+            "notas_baixadas": notas,
+            "ult_nsu": result.get("ult_nsu", cliente.get("ult_nsu", "0")),
+            "erros": result.get("erros", []) or [],
+            "avisos": result.get("avisos", []) or [],
+            "arquivos": result.get("arquivos", []) or [],
+        })
+
+    _save_clients(clientes)
+
+    return jsonify({
+        "ok": falhas == 0,
+        "processados": len(elegiveis_idx),
+        "sucessos": sucessos,
+        "falhas": falhas,
+        "total_notas_baixadas": total_notas,
+        "ignorados": ignorados,
+        "resultados": resultados,
+    })
 
 
 # ── pick-folder (seletor nativo de pasta) ────────────────────────────────────

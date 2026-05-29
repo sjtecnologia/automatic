@@ -7,7 +7,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="/static/js/app.js?v=15"></script>
+  <script src="/static/js/app.js?v=23"></script>
   <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js" defer></script>
   <style>
     :root {
@@ -1011,8 +1011,11 @@
           <div class="card p-3 mb-3">
             <h6 class="fw-bold mb-3"><i class="bi bi-inbox me-1 text-primary"></i>Itens sem Regra</h6>
 
-            <div class="card border-0 p-2 mb-2" style="background:#eef2ff;">
-              <label class="form-label small fw-semibold mb-1">Cliente de referência para contexto e geração do TXT</label>
+            <div class="card p-2 mb-2 border border-primary border-2" style="background:#eef2ff;">
+              <div class="d-flex align-items-center justify-content-between mb-1">
+                <label class="form-label small fw-semibold mb-0">Cliente de referência para contexto e geração do TXT</label>
+                <span class="badge text-bg-primary">NOVO</span>
+              </div>
               <div class="input-group input-group-sm mb-2">
                 <select class="form-select" x-model="iaClienteContextCnpj">
                   <option value="">Selecione um cliente...</option>
@@ -1032,7 +1035,8 @@
               </div>
             </div>
 
-            <div class="card border-0 p-2 mb-2" style="background:#f8fafc;">
+            <div class="card p-2 mb-2 border border-primary border-2" style="background:#f8fafc;">
+              <div class="small text-primary fw-semibold mb-2">NOVO: contexto da empresa e instrucoes do prompt</div>
               <div class="form-check form-switch mb-2">
                 <input class="form-check-input" type="checkbox" id="iaFiltroClientes" x-model="iaFiltrarPorClientes">
                 <label class="form-check-label small" for="iaFiltroClientes">
@@ -1269,6 +1273,13 @@
           <span class="badge bg-dark-subtle text-dark ms-2" x-text="'Total: ' + clientes.length"></span>
         </h4>
         <div class="d-flex gap-2">
+          <button class="btn btn-success btn-sm" @click="baixarLoteModalAbrir()"
+                  title="Baixar XMLs de todos os clientes com certificado configurado">
+            <i class="bi bi-cloud-arrow-down me-1"></i>Baixar XML em Lote
+          </button>
+          <button class="btn btn-outline-danger btn-sm" @click="limparTodosClientes()" title="Temporario: limpar todos os clientes para reimportacao">
+            <i class="bi bi-exclamation-triangle me-1"></i>Limpar Tabela (temporario)
+          </button>
           <button class="btn btn-outline-primary btn-sm" @click="importModalAbrir()">
             <i class="bi bi-folder2-open me-1"></i>Importar por Pastas
           </button>
@@ -1287,6 +1298,7 @@
                 <tr>
                   <th>CNPJ</th>
                   <th>Razão Social</th>
+                  <th>CNAE Principal</th>
                   <th>UF</th>
                   <th>Ambiente</th>
                   <th>Certificado</th>
@@ -1297,12 +1309,13 @@
               </thead>
               <tbody>
                 <template x-if="clientes.length === 0">
-                  <tr><td colspan="8" class="text-center py-4 text-muted small">Nenhum cliente cadastrado.</td></tr>
+                  <tr><td colspan="9" class="text-center py-4 text-muted small">Nenhum cliente cadastrado.</td></tr>
                 </template>
                 <template x-for="c in clientes" :key="c.cnpj">
                   <tr>
                     <td class="font-monospace small" x-text="c.cnpj"></td>
                     <td x-text="c.razao_social || '—'"></td>
+                    <td class="small" x-text="c.cnae_principal_codigo ? (c.cnae_principal_codigo + ' - ' + (c.cnae_principal_descricao || '')) : '—'"></td>
                     <td x-text="c.uf"></td>
                     <td>
                       <span :class="c.tp_amb==='1' ? 'badge bg-success' : 'badge bg-warning text-dark'"
@@ -1401,6 +1414,10 @@
                   Atualizar certificado de clientes ja cadastrados quando encontrar arquivo mais novo
                 </label>
               </div>
+              <div class="alert alert-info small py-2" x-show="importCertificados">
+                A senha do certificado será lida do final do nome do arquivo (.pfx/.p12).
+                Se não houver senha detectada no nome, o cliente é importado sem certificado.
+              </div>
               <div class="form-check form-switch mb-2">
                 <input class="form-check-input" type="checkbox" id="swSubpastaImport" x-model="importUseSubfolder">
                 <label class="form-check-label small" for="swSubpastaImport">
@@ -1442,6 +1459,7 @@
                       <th style="width:40px"></th>
                       <th>CNPJ</th>
                       <th>Razão Social</th>
+                      <th>CNAE Principal</th>
                       <th>UF</th>
                       <th>Município</th>
                       <th>Certificado</th>
@@ -1458,11 +1476,14 @@
                         </td>
                         <td class="font-monospace" x-text="c.cnpj"></td>
                         <td x-text="c.razao_social"></td>
+                        <td class="small" x-text="c.cnae_principal_codigo ? (c.cnae_principal_codigo + ' - ' + (c.cnae_principal_descricao || '')) : '—'"></td>
                         <td x-text="c.uf"></td>
                         <td x-text="c.municipio || '—'"></td>
                         <td>
                           <span x-show="c.cert_encontrado" class="badge bg-info text-dark">Encontrado</span>
                           <span x-show="!c.cert_encontrado" class="badge bg-secondary">Não encontrado</span>
+                          <span x-show="c.cert_encontrado && c.cert_senha" class="badge bg-success ms-1">Senha detectada</span>
+                          <span x-show="c.cert_encontrado && !c.cert_senha" class="badge bg-warning text-dark ms-1">Sem senha no nome</span>
                         </td>
                         <td class="font-monospace small" style="max-width:260px; word-break:break-all" x-text="c.pasta_destino"></td>
                         <td>
@@ -1480,7 +1501,7 @@
           <div class="modal-footer">
             <button class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
             <button class="btn btn-success" @click="importAplicarClientes()"
-                    :disabled="importApplying || (!importCandidates.some(c => c.selecionado && !c.ja_cadastrado) && !(importUpdateExistingCerts && importCertificados && importCandidates.some(c => c.ja_cadastrado && c.cert_encontrado)))">
+                  :disabled="importApplying || (!importCandidates.some(c => c.selecionado && !c.ja_cadastrado) && !(importUpdateExistingCerts && importCertificados && importCandidates.some(c => c.ja_cadastrado && c.cert_encontrado)))">
               <span x-show="importApplying" class="spinner-border spinner-border-sm me-1"></span>
               <i x-show="!importApplying" class="bi bi-cloud-upload me-1"></i>
               Importar Selecionados
@@ -1527,6 +1548,21 @@
                 <label class="form-label small fw-semibold">Município</label>
                 <input type="text" class="form-control" x-model="clienteForm.municipio"
                        placeholder="São Paulo">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">CNAE principal</label>
+                <input type="text" class="form-control" x-model="clienteForm.cnae_principal_codigo"
+                       placeholder="00.00-0/00">
+              </div>
+              <div class="col-md-8">
+                <label class="form-label small fw-semibold">Descrição CNAE principal</label>
+                <input type="text" class="form-control" x-model="clienteForm.cnae_principal_descricao"
+                       placeholder="Descrição da atividade principal">
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold">CNAEs secundários (um por linha)</label>
+                <textarea class="form-control" rows="3" x-model="clienteForm.cnaes_secundarios_texto"
+                          placeholder="00.00-0/00 - Descrição"></textarea>
               </div>
               <div class="col-md-4">
                 <label class="form-label small fw-semibold">Ambiente SEFAZ</label>
@@ -1784,6 +1820,120 @@
               <span x-show="baixandoXml" class="spinner-border spinner-border-sm me-1"></span>
               <i x-show="!baixandoXml" class="bi bi-cloud-download me-1"></i>
               <span x-text="baixandoXml ? 'Baixando...' : 'Iniciar Download'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MODAL: Baixar XML em lote ───────────────────────────────────── -->
+    <div class="modal fade" id="modalBaixarLote" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="bi bi-cloud-arrow-down me-2"></i>Baixar XML em Lote</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <p class="small text-muted mb-3">
+              Executa o download de NF-e para <strong>todos os clientes ativos com certificado configurado</strong>,
+              salvando em pastas separadas no caminho padrão de cada cliente (<code>pasta_destino</code> ou fallback interno por CNPJ).
+            </p>
+
+            <!-- Modo de download -->
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Modo de download</label>
+              <div class="d-flex gap-3">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" id="rdLoteModoNovos" value="continuar" x-model="baixarLoteModo">
+                  <label class="form-check-label small" for="rdLoteModoNovos">
+                    Novos documentos <span class="text-muted">(desde último NSU de cada cliente)</span>
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" id="rdLoteModoMes" value="mes" x-model="baixarLoteModo">
+                  <label class="form-check-label small" for="rdLoteModoMes">
+                    Mês específico <span class="text-muted">(mesmo já manifestados)</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Seletor de mês (só no modo "mes") -->
+            <div class="mb-3" x-show="baixarLoteModo === 'mes'" x-transition>
+              <label class="form-label small fw-semibold">Mês de emissão</label>
+              <input type="month" class="form-control" x-model="baixarLoteMesAno">
+              <div class="form-text text-warning">
+                <i class="bi bi-info-circle me-1"></i>
+                O sistema percorre todos os documentos a partir do NSU 0 para cada empresa.
+                Pode levar mais tempo. O NSU salvo de cada cliente <strong>não será alterado</strong>.
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Senha do certificado (opcional)</label>
+              <input type="password" class="form-control" x-model="baixarLoteSenha"
+                     placeholder="Digite a senha do certificado" autocomplete="current-password">
+              <div class="form-text">Se não informar, o sistema usa a senha criptografada já salva em cada cliente.</div>
+            </div>
+
+            <div x-show="baixarLoteResult">
+              <div :class="'alert ' + ((baixarLoteResult && baixarLoteResult.ok) ? 'alert-success' : 'alert-danger') + ' small'">
+                <template x-if="baixarLoteResult && baixarLoteResult.ok">
+                  <span>
+                    <i class="bi bi-check-circle me-1"></i>
+                    Lote concluído: <strong x-text="baixarLoteResult.sucessos || 0"></strong> sucesso(s),
+                    <strong x-text="baixarLoteResult.falhas || 0"></strong> falha(s),
+                    <strong x-text="baixarLoteResult.total_notas_baixadas || 0"></strong> NF-e baixada(s).
+                  </span>
+                </template>
+                <template x-if="baixarLoteResult && !baixarLoteResult.ok">
+                  <span>
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    <span x-text="baixarLoteResult.erro || 'O lote finalizou com falhas. Verifique os detalhes abaixo.'"></span>
+                  </span>
+                </template>
+              </div>
+
+              <div class="alert alert-secondary small" x-show="baixarLoteResult && baixarLoteResult.ignorados && baixarLoteResult.ignorados.length">
+                <strong>Ignorados:</strong> <span x-text="baixarLoteResult.ignorados.length"></span>
+                (sem certificado, certificado ausente ou cliente inativo)
+              </div>
+
+              <div class="table-wrap border rounded" x-show="baixarLoteResult && baixarLoteResult.resultados && baixarLoteResult.resultados.length">
+                <table class="table table-sm mb-0 align-middle">
+                  <thead>
+                    <tr>
+                      <th>CNPJ</th>
+                      <th>Cliente</th>
+                      <th>Status</th>
+                      <th>NF-e</th>
+                      <th>Pasta destino</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="r in ((baixarLoteResult && baixarLoteResult.resultados) ? baixarLoteResult.resultados : [])" :key="r.cnpj">
+                      <tr>
+                        <td class="font-monospace small" x-text="r.cnpj"></td>
+                        <td class="small" x-text="r.razao_social || 'Sem razão social'"></td>
+                        <td>
+                          <span :class="r.ok ? 'badge bg-success' : 'badge bg-danger'" x-text="r.ok ? 'OK' : 'Falhou'"></span>
+                        </td>
+                        <td class="small" x-text="r.notas_baixadas || 0"></td>
+                        <td class="font-monospace small" style="word-break:break-all" x-text="r.pasta_destino"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+            <button class="btn btn-success" @click="baixarXmlLote()" :disabled="baixandoXmlLote || (baixarLoteModo === 'mes' && !baixarLoteMesAno)">
+              <span x-show="baixandoXmlLote" class="spinner-border spinner-border-sm me-1"></span>
+              <i x-show="!baixandoXmlLote" class="bi bi-cloud-download me-1"></i>
+              <span x-text="baixandoXmlLote ? 'Processando lote...' : 'Iniciar Lote'"></span>
             </button>
           </div>
         </div>
