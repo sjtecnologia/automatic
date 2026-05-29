@@ -9,6 +9,11 @@ CREATE TABLE IF NOT EXISTS clientes (
   razao_social TEXT NOT NULL DEFAULT '',
   uf CHAR(2) NOT NULL DEFAULT 'SP',
   municipio TEXT NOT NULL DEFAULT '',
+  -- CNAEs extraídos do Cartão CNPJ (Receita Federal)
+  cnae_principal_codigo VARCHAR(12) NOT NULL DEFAULT '',
+  cnae_principal_descricao TEXT NOT NULL DEFAULT '',
+  cnaes_secundarios JSONB NOT NULL DEFAULT '[]'::JSONB,
+  -- Certificado digital
   cert_path TEXT,
   cert_senha TEXT,
   ult_nsu VARCHAR(15) NOT NULL DEFAULT '0',
@@ -18,6 +23,25 @@ CREATE TABLE IF NOT EXISTS clientes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Índices para consulta por CNAE principal (ex: filtrar clientes por atividade)
+CREATE INDEX IF NOT EXISTS idx_clientes_cnae_principal ON clientes (cnae_principal_codigo)
+  WHERE cnae_principal_codigo <> '';
+
+-- Migration: adiciona colunas CNAEs em instalações existentes (seguro re-executar)
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'clientes' AND column_name = 'cnae_principal_codigo'
+  ) THEN
+    ALTER TABLE clientes ADD COLUMN cnae_principal_codigo VARCHAR(12) NOT NULL DEFAULT '';
+    ALTER TABLE clientes ADD COLUMN cnae_principal_descricao TEXT NOT NULL DEFAULT '';
+    ALTER TABLE clientes ADD COLUMN cnaes_secundarios JSONB NOT NULL DEFAULT '[]'::JSONB;
+    CREATE INDEX IF NOT EXISTS idx_clientes_cnae_principal ON clientes (cnae_principal_codigo)
+      WHERE cnae_principal_codigo <> '';
+  END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_clientes_ativo ON clientes (ativo);
 CREATE INDEX IF NOT EXISTS idx_clientes_tp_amb ON clientes (tp_amb);
