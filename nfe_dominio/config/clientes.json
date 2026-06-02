@@ -2640,11 +2640,11 @@
           "descricao": "Outras atividades de serviços prestados principalmente às empresas não especificadas anteriormente"
         }
       ],
-      "cert_path": null,
-      "cert_password_enc": "",
+      "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/52087749000111/cert.pfx",
+      "cert_password_enc": "gAAAAABqHxG6bTDvCZZriqZWt8azomV4fIpTphMLUlqS-koYIqurwDYNw2dxmtmvjHZ5QXndymlAWXSD-hd8j7rHGV-Rg6QTjg==",
       "ult_nsu": "0",
       "tp_amb": "1",
-      "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (01)/XML/NF-e",
+      "pasta_destino": "/Users/renato/Documents/52087749000111/",
       "ativo": true
     },
     {

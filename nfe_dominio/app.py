@@ -10,6 +10,7 @@ Uso:
 """
 
 import json
+import copy
 import os
 import re
 import shutil
@@ -32,7 +33,8 @@ from src.nfe_parser import ItemNFe, NotaFiscal, parse_nfe_xml
 from src.rules_engine import RulesEngine
 from src.dominio_generator import gerar_txt
 from src.sefaz_downloader import baixar_nfes, verificar_certificado
-from datetime import datetime
+from src.ia_feedback_store import IAFeedbackStore
+from datetime import datetime, timedelta
 import urllib.request
 import urllib.error
 
@@ -55,6 +57,7 @@ except OSError:
     pass
 
 _recent: list = []   # in-memory recent results (last 20)
+_feedback_store = IAFeedbackStore(str(TMP_DIR / "ia_feedback.jsonl"))
 
 # ── .env loader ─────────────────────────────────────────────────────────────
 def _load_dotenv(path: Path) -> None:
@@ -84,6 +87,52 @@ GH_TIMEOUT: int = int(os.environ.get("GITHUB_MODELS_TIMEOUT_SECONDS", "60"))
 
 def _only_digits(s: str) -> str:
     return re.sub(r"\D", "", str(s or ""))
+
+
+def _sefaz_cooldown_minutes() -> int:
+    try:
+        v = int(os.environ.get("NFE_SEFAZ_COOLDOWN_MINUTES", "60"))
+        return max(5, min(v, 720))
+    except Exception:
+        return 60
+
+
+def _parse_iso_dt(value: str) -> datetime | None:
+    s = str(value or "").strip()
+    if not s:
+        return None
+    try:
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is not None:
+            dt = dt.astimezone().replace(tzinfo=None)
+        return dt
+    except Exception:
+        return None
+
+
+def _get_cliente_cooldown_state(cliente: dict) -> tuple[bool, datetime | None, int]:
+    until = _parse_iso_dt(cliente.get("sefaz_cooldown_until", ""))
+    if until is None:
+        return False, None, 0
+    now = datetime.utcnow()
+    if now >= until:
+        return False, None, 0
+    remaining = int((until - now).total_seconds() // 60) + 1
+    return True, until, max(1, remaining)
+
+
+def _set_cliente_cooldown(cliente: dict, minutes: int) -> tuple[str, int]:
+    mins = max(1, int(minutes))
+    until = datetime.utcnow() + timedelta(minutes=mins)
+    iso = until.replace(microsecond=0).isoformat() + "Z"
+    cliente["sefaz_cooldown_until"] = iso
+    return iso, mins
+
+
+def _clear_cliente_cooldown(cliente: dict) -> None:
+    cliente["sefaz_cooldown_until"] = ""
 
 
 def _build_cert_password_cipher() -> Fernet:
@@ -253,8 +302,9 @@ def _save_rules(data: dict) -> None:
         json.dump(data, fh, ensure_ascii=False, indent=2)
 
 
-def _run_processing(xml_files: list, encoding: str) -> dict:
+def _run_processing(xml_files: list, encoding: str, cliente_cnpj: str = "") -> dict:
     engine = RulesEngine(str(RULES_PATH))
+    engine.set_context(cliente_cnpj)
     notas, erros = [], []
 
     for xml_file in sorted(xml_files):
@@ -536,6 +586,7 @@ def api_processar():
     data = request.get_json(force=True)
     pasta = (data.get("pasta_xml") or "").strip()
     encoding = data.get("encoding", "cp1252")
+    cliente_cnpj = _only_digits(data.get("cliente_cnpj", ""))
 
     if not pasta:
         return jsonify({"ok": False, "message": "Informe o caminho da pasta."}), 400
@@ -549,7 +600,7 @@ def api_processar():
         return jsonify({"ok": False, "message": "Nenhum XML encontrado na pasta."}), 400
 
     try:
-        result = _run_processing(xml_files, encoding)
+        result = _run_processing(xml_files, encoding, cliente_cnpj=cliente_cnpj)
     except ValueError as exc:
         return jsonify({"ok": False, "message": str(exc)}), 400
     except Exception as exc:
@@ -565,6 +616,7 @@ def api_processar():
 @require_permission("processar.execute")
 def api_processar_upload():
     encoding = request.form.get("encoding", "cp1252")
+    cliente_cnpj = _only_digits(request.form.get("cliente_cnpj", ""))
     files = request.files.getlist("xmls")
 
     if not files or all(not f.filename for f in files):
@@ -583,7 +635,7 @@ def api_processar_upload():
             return jsonify({"ok": False, "message": "Nenhum XML nos arquivos enviados."}), 400
 
         try:
-            result = _run_processing(xml_files, encoding)
+            result = _run_processing(xml_files, encoding, cliente_cnpj=cliente_cnpj)
         except ValueError as exc:
             return jsonify({"ok": False, "message": str(exc)}), 400
 
@@ -902,10 +954,255 @@ def _build_cliente_ia_context(cliente: dict, max_files: int = 60, max_samples: i
     }
 
 
-def _apply_ai_suggestions_to_rules(regras: dict, sugestoes: list) -> int:
+def _get_rules_scope(regras: dict, cliente_cnpj: str = "") -> tuple[dict, str]:
+    """
+    Retorna o escopo onde novas regras devem ser gravadas.
+    - Sem CNPJ: escopo global
+    - Com CNPJ: escopo cliente em regras_por_cliente[CNPJ]
+    """
+    cnpj = _only_digits(cliente_cnpj)
+    if not cnpj:
+        return regras, "global"
+
+    por_cliente = regras.setdefault("regras_por_cliente", {})
+    if not isinstance(por_cliente, dict):
+        regras["regras_por_cliente"] = {}
+        por_cliente = regras["regras_por_cliente"]
+
+    scope = por_cliente.setdefault(cnpj, {})
+    for key in (
+        "regras_especificas",
+        "regras_por_fornecedor_cfop",
+        "regras_por_fornecedor_ncm",
+        "regras_por_fornecedor",
+        "regras_por_cfop_ncm",
+        "regras_por_descricao",
+        "regras_por_cfop",
+    ):
+        if key not in scope or not isinstance(scope.get(key), list):
+            scope[key] = []
+
+    return scope, cnpj
+
+
+def _effective_rules_for_client(regras: dict, cliente_cnpj: str = "") -> dict:
+    """Monta visão efetiva das regras para um cliente (cliente + global)."""
+    cnpj = _only_digits(cliente_cnpj)
+    if not cnpj:
+        return regras
+
+    por_cliente = regras.get("regras_por_cliente", {})
+    if not isinstance(por_cliente, dict):
+        return regras
+
+    cfg_cli = por_cliente.get(cnpj)
+    if not isinstance(cfg_cli, dict):
+        return regras
+
+    regras_ctx = copy.deepcopy(regras)
+    for key in (
+        "regras_especificas",
+        "regras_por_fornecedor_cfop",
+        "regras_por_fornecedor_ncm",
+        "regras_por_fornecedor",
+        "regras_por_cfop_ncm",
+        "regras_por_descricao",
+        "regras_por_cfop",
+    ):
+        base = regras.get(key, []) if isinstance(regras.get(key, []), list) else []
+        cli = cfg_cli.get(key, []) if isinstance(cfg_cli.get(key, []), list) else []
+        regras_ctx[key] = cli + base
+
+    if "acumulador_padrao" in cfg_cli:
+        regras_ctx["acumulador_padrao"] = cfg_cli.get("acumulador_padrao", regras.get("acumulador_padrao", 0))
+
+    return regras_ctx
+
+
+def _normalize_ia_feedback_decisao(value: str) -> str:
+    v = str(value or "").strip().lower()
+    if v in ("aceito", "accepted", "accept", "aprovado"):
+        return "aceito"
+    if v in ("rejeitado", "rejected", "reject"):
+        return "rejeitado"
+    return "pendente"
+
+
+def _build_feedback_records(
+    cnpj: str,
+    origem: str,
+    decisoes: list,
+    user: dict | None,
+    contexto: dict | None,
+) -> list[dict]:
+    records: list[dict] = []
+    user = user or {}
+    contexto = contexto or {}
+
+    for d in decisoes:
+        if not isinstance(d, dict):
+            continue
+
+        item_idx = d.get("item")
+        try:
+            item_idx = int(item_idx) if item_idx is not None else None
+        except Exception:
+            item_idx = None
+
+        acumulador = d.get("acumulador")
+        try:
+            acumulador = int(acumulador) if acumulador is not None else None
+        except Exception:
+            acumulador = None
+
+        cfop = ""
+        if isinstance(d.get("cfops"), list) and d.get("cfops"):
+            cfop = str(d.get("cfops")[0]).strip()
+        elif d.get("cfop"):
+            cfop = str(d.get("cfop")).strip()
+
+        ncm = ""
+        if isinstance(d.get("ncms"), list) and d.get("ncms"):
+            ncm = str(d.get("ncms")[0]).strip()
+        elif d.get("ncm"):
+            ncm = str(d.get("ncm")).strip()
+
+        records.append({
+            "id": str(uuid.uuid4()),
+            "created_at": datetime.utcnow().isoformat() + "Z",
+            "cliente_cnpj": _only_digits(cnpj),
+            "origem": str(origem or "ui")[:40],
+            "decisao": _normalize_ia_feedback_decisao(d.get("decisao", "")),
+            "usuario_id": str(user.get("id", ""))[:64] or None,
+            "usuario_nome": str(user.get("username", ""))[:255] or None,
+            "item_indice": item_idx,
+            "acumulador_sugerido": acumulador,
+            "tipo_regra": str(d.get("tipo_regra", ""))[:40] or None,
+            "confianca": str(d.get("confianca", ""))[:20] or None,
+            "cfop": cfop[:10] or None,
+            "ncm": ncm[:20] or None,
+            "fornecedor_cnpj": _only_digits(d.get("cnpj", ""))[:14] or None,
+            "fornecedor_razao": str(d.get("razao_social", ""))[:500] or None,
+            "produto": str(d.get("x_prod", ""))[:1500] or None,
+            "motivo": str(d.get("motivo", ""))[:2000] or None,
+            "payload": {
+                "suggestion": d,
+                "contexto": contexto,
+            },
+        })
+
+    return records
+
+
+def _parse_feedback_dt(value: str) -> datetime | None:
+    s = str(value or "").strip()
+    if not s:
+        return None
+    try:
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        return datetime.fromisoformat(s)
+    except Exception:
+        return None
+
+
+def _feedback_metrics(rows: list[dict], days: int = 30, cnpj: str = "") -> dict:
+    days = max(1, min(int(days or 30), 365))
+    cnpj = _only_digits(cnpj)
+    cutoff = datetime.utcnow() - timedelta(days=days)
+
+    aceitos = 0
+    rejeitados = 0
+    pendentes = 0
+    total = 0
+    por_cfop: dict[str, dict] = {}
+    por_cliente: dict[str, dict] = {}
+    serie_dias: dict[str, dict] = {}
+
+    for row in rows:
+        rc = _only_digits(row.get("cliente_cnpj", ""))
+        if cnpj and rc != cnpj:
+            continue
+
+        dt = _parse_feedback_dt(row.get("created_at", ""))
+        if dt is None:
+            continue
+        dt_utc = dt.replace(tzinfo=None) if dt.tzinfo is None else dt.astimezone().replace(tzinfo=None)
+        if dt_utc < cutoff:
+            continue
+
+        decisao = _normalize_ia_feedback_decisao(row.get("decisao", ""))
+        total += 1
+        if decisao == "aceito":
+            aceitos += 1
+        elif decisao == "rejeitado":
+            rejeitados += 1
+        else:
+            pendentes += 1
+
+        cfop = str(row.get("cfop", "")).strip()
+        if cfop:
+            stat = por_cfop.setdefault(cfop, {"cfop": cfop, "total": 0, "aceitos": 0, "rejeitados": 0})
+            stat["total"] += 1
+            if decisao == "aceito":
+                stat["aceitos"] += 1
+            elif decisao == "rejeitado":
+                stat["rejeitados"] += 1
+
+        if rc:
+            cl = por_cliente.setdefault(rc, {"cnpj": rc, "total": 0, "aceitos": 0, "rejeitados": 0})
+            cl["total"] += 1
+            if decisao == "aceito":
+                cl["aceitos"] += 1
+            elif decisao == "rejeitado":
+                cl["rejeitados"] += 1
+
+        dia = dt_utc.strftime("%Y-%m-%d")
+        sd = serie_dias.setdefault(dia, {"dia": dia, "aceitos": 0, "rejeitados": 0, "pendentes": 0, "total": 0})
+        sd["total"] += 1
+        if decisao == "aceito":
+            sd["aceitos"] += 1
+        elif decisao == "rejeitado":
+            sd["rejeitados"] += 1
+        else:
+            sd["pendentes"] += 1
+
+    decididas = aceitos + rejeitados
+    taxa_aceite = round((aceitos / decididas) * 100.0, 2) if decididas else 0.0
+
+    top_cfop = sorted(por_cfop.values(), key=lambda x: x["total"], reverse=True)[:10]
+    for item in top_cfop:
+        d = item["aceitos"] + item["rejeitados"]
+        item["taxa_aceite"] = round((item["aceitos"] / d) * 100.0, 2) if d else 0.0
+
+    top_clientes = sorted(por_cliente.values(), key=lambda x: x["total"], reverse=True)[:10]
+    for item in top_clientes:
+        d = item["aceitos"] + item["rejeitados"]
+        item["taxa_aceite"] = round((item["aceitos"] / d) * 100.0, 2) if d else 0.0
+
+    serie = sorted(serie_dias.values(), key=lambda x: x["dia"])
+
+    return {
+        "periodo_dias": days,
+        "cliente_cnpj": cnpj,
+        "total": total,
+        "aceitos": aceitos,
+        "rejeitados": rejeitados,
+        "pendentes": pendentes,
+        "decididas": decididas,
+        "taxa_aceite": taxa_aceite,
+        "top_cfop": top_cfop,
+        "top_clientes": top_clientes,
+        "serie": serie,
+    }
+
+
+def _apply_ai_suggestions_to_rules(regras: dict, sugestoes: list, cliente_cnpj: str = "") -> int:
     adicionadas = 0
     if not isinstance(sugestoes, list):
         return adicionadas
+
+    scope, _ = _get_rules_scope(regras, cliente_cnpj)
 
     for s in sugestoes:
         if not isinstance(s, dict):
@@ -922,10 +1219,10 @@ def _apply_ai_suggestions_to_rules(regras: dict, sugestoes: list) -> int:
                 continue
             cfops_novos = [
                 c for c in cfops
-                if not any(c in r.get("cfop", []) for r in regras.get("regras_por_cfop", []))
+                if not any(c in r.get("cfop", []) for r in scope.get("regras_por_cfop", []))
             ]
             if cfops_novos:
-                regras["regras_por_cfop"].append({
+                scope["regras_por_cfop"].append({
                     "descricao": s.get("motivo", "Regra sugerida pela IA"),
                     "cfop": cfops_novos,
                     "acumulador": acum,
@@ -933,7 +1230,7 @@ def _apply_ai_suggestions_to_rules(regras: dict, sugestoes: list) -> int:
                 adicionadas += 1
 
         elif tipo == "cfop_ncm" and s.get("cfops") and s.get("ncms"):
-            regras["regras_por_cfop_ncm"].append({
+            scope["regras_por_cfop_ncm"].append({
                 "descricao": s.get("motivo", "Regra sugerida pela IA"),
                 "cfop": [str(c).strip() for c in s.get("cfops", []) if str(c).strip()],
                 "ncm": [str(n).strip() for n in s.get("ncms", []) if str(n).strip()],
@@ -945,7 +1242,7 @@ def _apply_ai_suggestions_to_rules(regras: dict, sugestoes: list) -> int:
             cnpj = _only_digits(s.get("cnpj", ""))
             if not cnpj:
                 continue
-            regras["regras_por_fornecedor_cfop"].append({
+            scope["regras_por_fornecedor_cfop"].append({
                 "descricao": s.get("motivo", "Regra sugerida pela IA"),
                 "cnpj": cnpj,
                 "cfop": [str(c).strip() for c in s.get("cfops", []) if str(c).strip()],
@@ -1037,7 +1334,9 @@ def ia_sugerir():
             return jsonify({"ok": False, "message": "Nenhum item corresponde aos clientes selecionados."}), 400
 
     regras = _load_rules()
-    ctx    = _acum_context(regras)
+    regras_ctx = _effective_rules_for_client(regras, clientes_cnpj[0] if len(clientes_cnpj) == 1 else "")
+
+    ctx = _acum_context(regras_ctx)
     clientes_all = _load_clients()
     clientes_map = {c.get("cnpj"): c for c in clientes_all}
     perfis_por_cnpj = {
@@ -1114,7 +1413,7 @@ def ia_aplicar_gerar_txt():
         return jsonify({"ok": False, "erro": "Pasta de XML do cliente nao configurada ou inexistente."}), 400
 
     regras = _load_rules()
-    adicionadas = _apply_ai_suggestions_to_rules(regras, sugestoes)
+    adicionadas = _apply_ai_suggestions_to_rules(regras, sugestoes, cliente_cnpj=cnpj)
     if adicionadas > 0:
         _save_rules(regras)
 
@@ -1123,7 +1422,7 @@ def ia_aplicar_gerar_txt():
         return jsonify({"ok": False, "erro": "Nenhum XML encontrado na pasta do cliente."}), 400
 
     try:
-        result = _run_processing(xml_files, encoding)
+        result = _run_processing(xml_files, encoding, cliente_cnpj=cnpj)
     except ValueError as exc:
         return jsonify({"ok": False, "erro": str(exc)}), 400
     except Exception as exc:
@@ -1361,7 +1660,7 @@ def ia_gerar_regras_contexto():
         cfops = cfops_por_perfil.get(perfil.get("perfil", "indefinido"), ["1556", "1407"])
         itens = [{"cfop": c, "ncm": "", "x_prod": "", "cnpj": "", "razao_social": ""} for c in cfops]
 
-    regras = _load_rules()
+    regras = _effective_rules_for_client(_load_rules(), cnpj)
     acum_ctx = _acum_context(regras)
     contexto_auto = ctx.get("contexto", "")
     perfil_info = _infer_profile_from_cnaes(cliente)
@@ -1406,6 +1705,68 @@ def ia_gerar_regras_contexto():
         sugestoes = _sugestoes_heuristicas(itens, regras)
         return jsonify({"ok": True, "sugestoes": sugestoes, "modo": "heuristica",
                         "aviso": aviso or str(exc), "itens_analisados": len(amostras)})
+
+
+@app.post("/api/ia/feedback")
+@require_permission("ia.use")
+def ia_feedback():
+    data = request.get_json(force=True) or {}
+    cnpj = _only_digits(data.get("cnpj", ""))
+    origem = str(data.get("origem", "ui"))
+    decisoes = data.get("decisoes", [])
+    contexto = data.get("contexto", {})
+
+    if not _validate_cnpj(cnpj):
+        return jsonify({"ok": False, "erro": "CNPJ invalido."}), 400
+    if not isinstance(decisoes, list) or not decisoes:
+        return jsonify({"ok": False, "erro": "Nenhuma decisao informada."}), 400
+
+    records = _build_feedback_records(
+        cnpj=cnpj,
+        origem=origem,
+        decisoes=decisoes,
+        user=getattr(g, "current_user", None),
+        contexto=contexto if isinstance(contexto, dict) else {},
+    )
+    if not records:
+        return jsonify({"ok": False, "erro": "Nenhum registro valido para salvar."}), 400
+
+    result = _feedback_store.save_many(records)
+    status = 200 if result.get("ok") else 500
+    return jsonify({
+        "ok": bool(result.get("ok")),
+        "salvos": int(result.get("saved", 0)),
+        "backend": result.get("backend", "none"),
+        "erros": result.get("errors", []),
+    }), status
+
+
+@app.get("/api/ia/feedback/recent")
+@require_permission("ia.use")
+def ia_feedback_recent():
+    cnpj = _only_digits(request.args.get("cnpj", ""))
+    try:
+        limit = int(request.args.get("limit", "100"))
+    except Exception:
+        limit = 100
+
+    rows = _feedback_store.recent(limit=limit, cliente_cnpj=cnpj)
+    return jsonify({"ok": True, "rows": rows})
+
+
+@app.get("/api/ia/metricas")
+@require_permission("dashboard.view")
+def ia_metricas():
+    cnpj = _only_digits(request.args.get("cnpj", ""))
+    try:
+        days = int(request.args.get("days", "30"))
+    except Exception:
+        days = 30
+
+    # Busca janela ampla e filtra localmente para funcionar tanto com DB quanto JSONL.
+    rows = _feedback_store.recent(limit=10000, cliente_cnpj=cnpj)
+    metrics = _feedback_metrics(rows, days=days, cnpj=cnpj)
+    return jsonify({"ok": True, "metricas": metrics})
 
 
 # ── helpers clientes ─────────────────────────────────────────────────────────
@@ -1788,6 +2149,7 @@ def create_client():
         "cnaes_secundarios": data.get("cnaes_secundarios", []) if isinstance(data.get("cnaes_secundarios", []), list) else [],
         "cert_path":     None,
         "cert_password_enc": "",
+        "sefaz_cooldown_until": "",
         "ult_nsu":       "0",
         "tp_amb":        data.get("tp_amb", "1"),
         "pasta_destino": data.get("pasta_destino", ""),
@@ -2046,6 +2408,7 @@ def apply_imported_clients():
             "cnaes_secundarios": item.get("cnaes_secundarios", []) if isinstance(item.get("cnaes_secundarios", []), list) else [],
             "cert_path": cert_path_salvo,
             "cert_password_enc": cert_password_enc,
+            "sefaz_cooldown_until": "",
             "ult_nsu": "0",
             "tp_amb": str(item.get("tp_amb", "1")),
             "pasta_destino": pasta_destino,
@@ -2337,6 +2700,30 @@ def baixar_xml(cnpj: str):
         return jsonify({"ok": False, "erro": "Cliente não encontrado."}), 404
 
     cliente = clientes[idx]
+
+    # Evita novas consultas durante janela de cooldown (cStat 656).
+    em_cooldown, cooldown_until_dt, cooldown_restante = _get_cliente_cooldown_state(cliente)
+    if em_cooldown:
+        cooldown_until_iso = cooldown_until_dt.replace(microsecond=0).isoformat() + "Z"
+        return jsonify({
+            "ok": False,
+            "cooldown": True,
+            "cooldown_until": cooldown_until_iso,
+            "cooldown_remaining_minutes": cooldown_restante,
+            "notas_baixadas": 0,
+            "ult_nsu": cliente.get("ult_nsu", "0"),
+            "erros": [
+                (
+                    "Consulta temporariamente bloqueada para este CNPJ (SEFAZ cStat=656 recente). "
+                    f"Tente novamente em aproximadamente {cooldown_restante} minuto(s)."
+                )
+            ],
+            "avisos": [
+                f"Cooldown ativo ate {cooldown_until_iso}.",
+            ],
+            "arquivos": [],
+        }), 429
+
     if not cliente.get("cert_path") or not Path(cliente["cert_path"]).exists():
         return jsonify({"ok": False, "erro": "Certificado digital não cadastrado para este cliente."}), 400
 
@@ -2370,10 +2757,27 @@ def baixar_xml(cnpj: str):
         mes_ano=mes_ano,
     )
 
+    alterou_cliente = False
+
+    # Persistir janela de cooldown quando SEFAZ retorna 656.
+    if result.get("cooldown"):
+        cooldown_until_iso, cooldown_minutes = _set_cliente_cooldown(cliente, _sefaz_cooldown_minutes())
+        result["cooldown_until"] = cooldown_until_iso
+        result["cooldown_remaining_minutes"] = cooldown_minutes
+        alterou_cliente = True
+    else:
+        # Se houve consulta normal, limpa cooldown vencido/antigo.
+        if cliente.get("sefaz_cooldown_until"):
+            _clear_cliente_cooldown(cliente)
+            alterou_cliente = True
+
     # Só persiste NSU quando NÃO está filtrando por mês
     # (filtro por mês faz scan desde 0, não queremos sobrescrever a posição)
     if not mes_ano and result.get("ult_nsu"):
         clientes[idx]["ult_nsu"] = result["ult_nsu"]
+        alterou_cliente = True
+
+    if alterou_cliente:
         _save_clients(clientes)
 
     return jsonify(result)
@@ -2420,6 +2824,27 @@ def baixar_xml_lote():
     for idx in elegiveis_idx:
         cliente = clientes[idx]
         cnpj = cliente.get("cnpj", "")
+
+        em_cooldown, cooldown_until_dt, cooldown_restante = _get_cliente_cooldown_state(cliente)
+        if em_cooldown:
+            falhas += 1
+            cooldown_until_iso = cooldown_until_dt.replace(microsecond=0).isoformat() + "Z"
+            resultados.append({
+                "cnpj": cnpj,
+                "razao_social": cliente.get("razao_social", ""),
+                "pasta_destino": cliente.get("pasta_destino", ""),
+                "ok": False,
+                "cooldown": True,
+                "cooldown_until": cooldown_until_iso,
+                "cooldown_remaining_minutes": cooldown_restante,
+                "notas_baixadas": 0,
+                "ult_nsu": cliente.get("ult_nsu", "0"),
+                "erros": [f"Cooldown ativo para este CNPJ. Tente novamente em aproximadamente {cooldown_restante} minuto(s)."],
+                "avisos": [f"Cooldown ativo ate {cooldown_until_iso}."],
+                "arquivos": [],
+            })
+            continue
+
         pasta = cliente.get("pasta_destino", "")
         if not pasta:
             pasta = str(TMP_DIR / "xmls" / cnpj)
@@ -2457,6 +2882,14 @@ def baixar_xml_lote():
         notas = int(result.get("notas_baixadas") or 0)
         total_notas += notas
 
+        if result.get("cooldown"):
+            cooldown_until_iso, cooldown_minutes = _set_cliente_cooldown(cliente, _sefaz_cooldown_minutes())
+            result["cooldown_until"] = cooldown_until_iso
+            result["cooldown_remaining_minutes"] = cooldown_minutes
+        else:
+            if cliente.get("sefaz_cooldown_until"):
+                _clear_cliente_cooldown(cliente)
+
         if not mes_ano and result.get("ult_nsu"):
             clientes[idx]["ult_nsu"] = result["ult_nsu"]
 
@@ -2472,6 +2905,8 @@ def baixar_xml_lote():
             "pasta_destino": pasta,
             "ok": ok_cliente,
             "cooldown": bool(result.get("cooldown")),
+            "cooldown_until": result.get("cooldown_until", ""),
+            "cooldown_remaining_minutes": int(result.get("cooldown_remaining_minutes") or 0),
             "notas_baixadas": notas,
             "ult_nsu": result.get("ult_nsu", cliente.get("ult_nsu", "0")),
             "erros": result.get("erros", []) or [],

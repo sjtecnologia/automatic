@@ -7,7 +7,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="/static/js/app.js?v=23"></script>
+  <script src="/static/js/app.js?v=29"></script>
   <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js" defer></script>
   <style>
     :root {
@@ -228,6 +228,206 @@
             <div class="value" x-text="stats.padrao">–</div>
           </div>
         </div>
+      </div>
+
+      <!-- IA quality metrics -->
+      <div class="card p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <h6 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>Qualidade da IA</h6>
+          <div class="d-flex align-items-center gap-2">
+            <select class="form-select form-select-sm" style="width: 110px"
+                    x-model.number="iaMetricasDays" @change="loadIaMetricas()">
+              <option value="7">7 dias</option>
+              <option value="30">30 dias</option>
+              <option value="90">90 dias</option>
+              <option value="180">180 dias</option>
+            </select>
+            <select class="form-select form-select-sm" style="min-width: 220px"
+                    x-model="iaMetricasCnpj" @change="loadIaMetricas()">
+              <option value="">Todos os clientes</option>
+              <template x-for="c in clientes" :key="c.cnpj">
+                <option :value="c.cnpj" x-text="`${c.cnpj} - ${c.razao_social || ''}`"></option>
+              </template>
+            </select>
+            <button class="btn btn-sm btn-outline-secondary" @click="loadIaMetricas()">
+              <i class="bi bi-arrow-clockwise"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-dark" @click="resetUiPrefs()">
+              <i class="bi bi-slash-circle me-1"></i>Restaurar padrão
+            </button>
+          </div>
+        </div>
+
+        <template x-if="iaMetricasLoading">
+          <div class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></div>
+        </template>
+
+        <template x-if="!iaMetricasLoading">
+          <div>
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6 col-xl-2">
+                <div class="border rounded p-2 text-center bg-light">
+                  <div class="small text-secondary">Decisões</div>
+                  <div class="fw-bold fs-5" x-text="iaMetricas.total || 0"></div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-xl-2">
+                <div class="border rounded p-2 text-center bg-light">
+                  <div class="small text-secondary">Decididas</div>
+                  <div class="fw-bold fs-5" x-text="iaMetricas.decididas || 0"></div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-xl-2">
+                <div class="border rounded p-2 text-center bg-light">
+                  <div class="small text-secondary">Aceitos</div>
+                  <div class="fw-bold fs-5 text-success" x-text="iaMetricas.aceitos || 0"></div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-xl-2">
+                <div class="border rounded p-2 text-center bg-light">
+                  <div class="small text-secondary">Rejeitados</div>
+                  <div class="fw-bold fs-5 text-danger" x-text="iaMetricas.rejeitados || 0"></div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-xl-2">
+                <div class="border rounded p-2 text-center bg-light">
+                  <div class="small text-secondary">Pendentes</div>
+                  <div class="fw-bold fs-5 text-warning" x-text="iaMetricas.pendentes || 0"></div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-xl-2">
+                <div class="border rounded p-2 text-center bg-light">
+                  <div class="small text-secondary">Taxa de Aceite</div>
+                  <div class="fw-bold fs-5" x-text="`${iaMetricas.taxa_aceite || 0}%`"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="border rounded p-3 mb-3" style="background:#fcfcfd;">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="fw-semibold">Tendência Diária (Aceitos x Rejeitados x Pendentes)</div>
+                <div class="small text-secondary" x-text="`${iaChartLabelStart()} → ${iaChartLabelEnd()}`"></div>
+              </div>
+
+              <div class="d-flex flex-wrap gap-3 align-items-center mb-2 small">
+                <label class="form-check-label d-flex align-items-center gap-1">
+                  <input class="form-check-input mt-0" type="checkbox" x-model="iaChartSeries.aceitos" @change="saveUiPrefs()">
+                  <span><i class="bi bi-dot" style="color:#16a34a"></i>Aceitos</span>
+                </label>
+                <label class="form-check-label d-flex align-items-center gap-1">
+                  <input class="form-check-input mt-0" type="checkbox" x-model="iaChartSeries.rejeitados" @change="saveUiPrefs()">
+                  <span><i class="bi bi-dot" style="color:#dc2626"></i>Rejeitados</span>
+                </label>
+                <label class="form-check-label d-flex align-items-center gap-1">
+                  <input class="form-check-input mt-0" type="checkbox" x-model="iaChartSeries.pendentes" @change="saveUiPrefs()">
+                  <span><i class="bi bi-dot" style="color:#f59e0b"></i>Pendentes</span>
+                </label>
+              </div>
+
+              <template x-if="!iaMetricas.serie || iaMetricas.serie.length === 0">
+                <div class="small text-secondary">Sem dados suficientes para desenhar a tendência no período.</div>
+              </template>
+
+              <template x-if="iaMetricas.serie && iaMetricas.serie.length > 0 && iaChartActiveFields().length === 0">
+                <div class="small text-secondary">Selecione ao menos uma série para visualizar o gráfico.</div>
+              </template>
+
+              <template x-if="iaMetricas.serie && iaMetricas.serie.length > 0 && iaChartActiveFields().length > 0">
+                <div>
+                  <svg viewBox="0 0 1000 220" style="width:100%; height:220px; display:block;">
+                    <line x1="40" y1="195" x2="980" y2="195" stroke="#cbd5e1" stroke-width="1" />
+                    <line x1="40" y1="15" x2="40" y2="195" stroke="#cbd5e1" stroke-width="1" />
+
+                    <path :d="iaChartPath('aceitos')" fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" />
+                    <path :d="iaChartPath('rejeitados')" fill="none" stroke="#dc2626" stroke-width="3" stroke-linecap="round" />
+                    <path :d="iaChartPath('pendentes')" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" />
+
+                    <template x-for="p in iaChartPoints('aceitos')" :key="`a-${p.dia}`">
+                      <circle :cx="p.x" :cy="p.y" r="3" fill="#16a34a">
+                        <title x-text="`${p.dia} | Aceitos: ${p.valor}`"></title>
+                      </circle>
+                    </template>
+
+                    <template x-for="p in iaChartPoints('rejeitados')" :key="`r-${p.dia}`">
+                      <circle :cx="p.x" :cy="p.y" r="3" fill="#dc2626">
+                        <title x-text="`${p.dia} | Rejeitados: ${p.valor}`"></title>
+                      </circle>
+                    </template>
+
+                    <template x-for="p in iaChartPoints('pendentes')" :key="`p-${p.dia}`">
+                      <circle :cx="p.x" :cy="p.y" r="3" fill="#f59e0b">
+                        <title x-text="`${p.dia} | Pendentes: ${p.valor}`"></title>
+                      </circle>
+                    </template>
+
+                    <text x="44" y="22" fill="#64748b" font-size="12" x-text="iaChartMaxY()"></text>
+                    <text x="44" y="194" fill="#64748b" font-size="12">0</text>
+                  </svg>
+                </div>
+              </template>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-lg-6">
+                <div class="border rounded p-3 h-100">
+                  <div class="fw-semibold mb-2">Top CFOPs (qualidade)</div>
+                  <template x-if="!iaMetricas.top_cfop || iaMetricas.top_cfop.length === 0">
+                    <div class="small text-secondary">Sem dados para o período selecionado.</div>
+                  </template>
+                  <template x-if="iaMetricas.top_cfop && iaMetricas.top_cfop.length > 0">
+                    <div class="table-responsive">
+                      <table class="table table-sm mb-0">
+                        <thead>
+                          <tr><th>CFOP</th><th>Total</th><th>Aceitos</th><th>Rejeitados</th><th>Aceite</th></tr>
+                        </thead>
+                        <tbody>
+                          <template x-for="row in iaMetricas.top_cfop" :key="row.cfop">
+                            <tr>
+                              <td><span class="b-cfop" x-text="row.cfop"></span></td>
+                              <td x-text="row.total"></td>
+                              <td class="text-success" x-text="row.aceitos"></td>
+                              <td class="text-danger" x-text="row.rejeitados"></td>
+                              <td x-text="`${row.taxa_aceite || 0}%`"></td>
+                            </tr>
+                          </template>
+                        </tbody>
+                      </table>
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+              <div class="col-lg-6" x-show="!iaMetricasCnpj">
+                <div class="border rounded p-3 h-100">
+                  <div class="fw-semibold mb-2">Top Clientes (volume de decisões)</div>
+                  <template x-if="!iaMetricas.top_clientes || iaMetricas.top_clientes.length === 0">
+                    <div class="small text-secondary">Sem dados para o período selecionado.</div>
+                  </template>
+                  <template x-if="iaMetricas.top_clientes && iaMetricas.top_clientes.length > 0">
+                    <div class="table-responsive">
+                      <table class="table table-sm mb-0">
+                        <thead>
+                          <tr><th>CNPJ</th><th>Total</th><th>Aceitos</th><th>Rejeitados</th><th>Aceite</th></tr>
+                        </thead>
+                        <tbody>
+                          <template x-for="row in iaMetricas.top_clientes" :key="row.cnpj">
+                            <tr>
+                              <td><span class="b-cnpj" x-text="row.cnpj"></span></td>
+                              <td x-text="row.total"></td>
+                              <td class="text-success" x-text="row.aceitos"></td>
+                              <td class="text-danger" x-text="row.rejeitados"></td>
+                              <td x-text="`${row.taxa_aceite || 0}%`"></td>
+                            </tr>
+                          </template>
+                        </tbody>
+                      </table>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
       </div>
 
       <!-- Recent runs -->
@@ -1754,8 +1954,17 @@
               <div class="alert alert-warning small" x-show="baixarResult && baixarResult.cooldown">
                 <i class="bi bi-clock-history me-2"></i>
                 <strong>Limite de consultas atingido (SEFAZ cStat=656)</strong><br>
-                O SEFAZ bloqueou temporariamente as consultas para este CNPJ porque não há documentos novos desde a última verificação.
-                <br><strong>Aguarde pelo menos 1 hora</strong> e tente novamente.
+                O SEFAZ bloqueou temporariamente as consultas para este CNPJ.
+                <template x-if="baixarResult && cooldownRemainingText(baixarResult)">
+                  <span class="d-block mt-1">
+                    Tente novamente em aproximadamente <strong x-text="cooldownRemainingText(baixarResult)"></strong>.
+                  </span>
+                </template>
+                <template x-if="baixarResult && baixarResult.cooldown_until">
+                  <span class="d-block">
+                    Liberação prevista para <strong x-text="formatCooldownUntil(baixarResult.cooldown_until)"></strong>.
+                  </span>
+                </template>
                 <template x-if="baixarResult && baixarResult.notas_baixadas > 0">
                   <span class="d-block mt-1 text-success">
                     <i class="bi bi-check-circle me-1"></i>Antes do bloqueio foram baixadas <strong x-text="baixarResult.notas_baixadas"></strong> NF-e.

@@ -94,3 +94,30 @@ CREATE TABLE IF NOT EXISTS downloads_xml_lote_item (
 
 CREATE INDEX IF NOT EXISTS idx_download_lote_item_lote ON downloads_xml_lote_item (lote_id);
 CREATE INDEX IF NOT EXISTS idx_download_lote_item_cnpj ON downloads_xml_lote_item (cnpj);
+
+CREATE TABLE IF NOT EXISTS ia_feedback_decisoes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  cliente_cnpj VARCHAR(14) NOT NULL,
+  origem VARCHAR(40) NOT NULL DEFAULT 'ui',
+  decisao VARCHAR(20) NOT NULL,
+  usuario_id VARCHAR(64),
+  usuario_nome TEXT,
+  item_indice INTEGER,
+  acumulador_sugerido INTEGER,
+  tipo_regra VARCHAR(40),
+  confianca VARCHAR(20),
+  cfop VARCHAR(10),
+  ncm VARCHAR(20),
+  fornecedor_cnpj VARCHAR(14),
+  fornecedor_razao TEXT,
+  produto TEXT,
+  motivo TEXT,
+  payload JSONB NOT NULL DEFAULT '{}'::JSONB
+);
+
+CREATE INDEX IF NOT EXISTS idx_ia_feedback_cnpj_created
+  ON ia_feedback_decisoes (cliente_cnpj, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_ia_feedback_created
+  ON ia_feedback_decisoes (created_at DESC);

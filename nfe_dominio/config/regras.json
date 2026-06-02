@@ -1,6 +1,8 @@
 {
   "_instrucoes": [
     "Este arquivo define as regras de acumuladores para importação de NF-e no Domínio.",
+    "As regras podem ser globais ou por cliente em 'regras_por_cliente.{CNPJ}'.",
+    "Quando houver regras por cliente, elas têm prioridade sobre as globais.",
     "PRIORIDADE (da mais específica para a mais geral):",
     "  1. regras_especificas    → CNPJ + CFOP + NCM",
     "  2. regras_por_fornecedor_cfop → CNPJ + CFOP",
@@ -17,6 +19,8 @@
   ],
 
   "acumulador_padrao": 0,
+
+  "regras_por_cliente": {},
 
   "regras_por_cfop": [
     {

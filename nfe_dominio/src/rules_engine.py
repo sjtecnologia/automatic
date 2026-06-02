@@ -39,6 +39,7 @@ class RulesEngine:
     def __init__(self, rules_path: str):
         self.rules_path = rules_path
         self.config = self._load(rules_path)
+        self._context_cliente_cnpj = ""
 
     def _load(self, path: str) -> dict:
         with open(path, "r", encoding="utf-8") as fh:
@@ -47,6 +48,54 @@ class RulesEngine:
     def reload(self):
         """Recarrega as regras do arquivo (útil para reprocessamento sem reiniciar)."""
         self.config = self._load(self.rules_path)
+
+    def set_context(self, cliente_cnpj: str = ""):
+        """
+        Define o CNPJ do cliente (destinatário do processamento) para aplicar
+        regras por cliente com fallback para regras globais.
+        """
+        self._context_cliente_cnpj = _apenas_digitos(cliente_cnpj)
+
+    def _effective_config(self) -> dict:
+        """
+        Retorna configuração efetiva combinando regras globais + regras do cliente.
+        Regras do cliente têm prioridade por entrarem antes das globais nas listas.
+        """
+        cliente_cnpj = self._context_cliente_cnpj
+        if not cliente_cnpj:
+            return self.config
+
+        por_cliente = self.config.get("regras_por_cliente", {})
+        if not isinstance(por_cliente, dict):
+            return self.config
+
+        cfg_cliente = por_cliente.get(cliente_cnpj)
+        if not isinstance(cfg_cliente, dict):
+            return self.config
+
+        keys_lista = (
+            "regras_especificas",
+            "regras_por_fornecedor_cfop",
+            "regras_por_fornecedor_ncm",
+            "regras_por_fornecedor",
+            "regras_por_cfop_ncm",
+            "regras_por_descricao",
+            "regras_por_cfop",
+        )
+
+        merged = dict(self.config)
+        for key in keys_lista:
+            base = self.config.get(key, [])
+            cli = cfg_cliente.get(key, [])
+            base_list = base if isinstance(base, list) else []
+            cli_list = cli if isinstance(cli, list) else []
+            merged[key] = cli_list + base_list
+
+        # Permite sobrescrever acumulador padrão no escopo do cliente
+        if "acumulador_padrao" in cfg_cliente:
+            merged["acumulador_padrao"] = cfg_cliente.get("acumulador_padrao", self.config.get("acumulador_padrao", 0))
+
+        return merged
 
     # ------------------------------------------------------------------
     # API pública
@@ -61,12 +110,13 @@ class RulesEngine:
         """
         Retorna (acumulador, motivo) para fins de log/debug.
         """
+        cfg = self._effective_config()
         cnpj = _apenas_digitos(nf.cnpj_emit)
         cfop = str(item.cfop).strip()
         ncm  = str(item.ncm).strip()
 
         # 1. CNPJ + CFOP + NCM
-        for rule in self.config.get("regras_especificas", []):
+        for rule in cfg.get("regras_especificas", []):
             if (
                 _apenas_digitos(rule.get("cnpj", "")) == cnpj
                 and cfop in [str(c) for c in rule.get("cfop", [])]
@@ -75,7 +125,7 @@ class RulesEngine:
                 return rule["acumulador"], f"[Regra específica CNPJ+CFOP+NCM] {rule.get('descricao', '')}"
 
         # 2. CNPJ + CFOP
-        for rule in self.config.get("regras_por_fornecedor_cfop", []):
+        for rule in cfg.get("regras_por_fornecedor_cfop", []):
             if (
                 _apenas_digitos(rule.get("cnpj", "")) == cnpj
                 and cfop in [str(c) for c in rule.get("cfop", [])]
@@ -83,7 +133,7 @@ class RulesEngine:
                 return rule["acumulador"], f"[Regra CNPJ+CFOP] {rule.get('descricao', '')}"
 
         # 3. CNPJ + NCM
-        for rule in self.config.get("regras_por_fornecedor_ncm", []):
+        for rule in cfg.get("regras_por_fornecedor_ncm", []):
             if (
                 _apenas_digitos(rule.get("cnpj", "")) == cnpj
                 and ncm in [str(n) for n in rule.get("ncm", [])]
@@ -91,12 +141,12 @@ class RulesEngine:
                 return rule["acumulador"], f"[Regra CNPJ+NCM] {rule.get('descricao', '')}"
 
         # 4. CNPJ
-        for rule in self.config.get("regras_por_fornecedor", []):
+        for rule in cfg.get("regras_por_fornecedor", []):
             if _apenas_digitos(rule.get("cnpj", "")) == cnpj:
                 return rule["acumulador"], f"[Regra CNPJ] {rule.get('descricao', '')}"
 
         # 5. CFOP + NCM
-        for rule in self.config.get("regras_por_cfop_ncm", []):
+        for rule in cfg.get("regras_por_cfop_ncm", []):
             if (
                 cfop in [str(c) for c in rule.get("cfop", [])]
                 and ncm in [str(n) for n in rule.get("ncm", [])]
@@ -105,7 +155,7 @@ class RulesEngine:
 
         # 6. CFOP + Descrição do produto (palavras-chave em x_prod)
         x_norm = _normalizar(item.x_prod)
-        for rule in self.config.get("regras_por_descricao", []):
+        for rule in cfg.get("regras_por_descricao", []):
             if "_instrucao" in rule:
                 continue
             cfops_regra = rule.get("cfop", [])
@@ -114,10 +164,10 @@ class RulesEngine:
                 return rule["acumulador"], f"[Regra Descrição] {rule.get('descricao', '')}"
 
         # 7. CFOP
-        for rule in self.config.get("regras_por_cfop", []):
+        for rule in cfg.get("regras_por_cfop", []):
             if cfop in [str(c) for c in rule.get("cfop", [])]:
                 return rule["acumulador"], f"[Regra CFOP] {rule.get('descricao', '')}"
 
         # 8. Padrão
-        padrao = int(self.config.get("acumulador_padrao", 0))
+        padrao = int(cfg.get("acumulador_padrao", 0))
         return padrao, f"[Padrão] acumulador_padrao={padrao}"

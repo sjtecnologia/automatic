@@ -3,3 +3,4 @@ openpyxl>=3.1.0
 requests>=2.31.0
 cryptography>=41.0.0
 pypdf>=4.2.0
+psycopg[binary]>=3.2.0

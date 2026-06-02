@@ -20,6 +20,25 @@ function app() {
     // ── Dashboard ──────────────────────────────────────────────
     stats:  { cfop: '…', forn: '…', esp: '…', padrao: '…' },
     recent: [],
+    iaMetricasLoading: false,
+    iaMetricasDays: 30,
+    iaMetricasCnpj: '',
+    iaMetricas: {
+      total: 0,
+      decididas: 0,
+      aceitos: 0,
+      rejeitados: 0,
+      pendentes: 0,
+      taxa_aceite: 0,
+      top_cfop: [],
+      top_clientes: [],
+      serie: [],
+    },
+    iaChartSeries: {
+      aceitos: true,
+      rejeitados: true,
+      pendentes: false,
+    },
 
     // ── Rules ──────────────────────────────────────────────────
     rules:       null,
@@ -145,8 +164,10 @@ function app() {
     async init() {
       await this.authCheck();
       if (!this.authUser) return;
+      this.loadUiPrefs();
       await this.loadStats();
       this.loadIaStatus();   // non-blocking
+      this.loadClientes();   // non-blocking
     },
 
     async authCheck() {
@@ -174,6 +195,7 @@ function app() {
         }
         this.authUser = r.user || null;
         this.authPassword = '';
+        this.loadUiPrefs();
         await this.loadStats();
         this.loadIaStatus();
         this.loadClientes();
@@ -191,6 +213,92 @@ function app() {
       this.authErr = '';
     },
 
+    uiPrefsStorageKey() {
+      const user = (this.authUser && this.authUser.username) ? String(this.authUser.username) : 'anon';
+      return `nfe_dominio_ui_prefs_${user}`;
+    },
+
+    loadUiPrefs() {
+      const key = this.uiPrefsStorageKey();
+      let raw = '';
+      try {
+        raw = localStorage.getItem(key) || '';
+      } catch (e) {
+        // fallback silencioso para sessionStorage
+      }
+      if (!raw) {
+        try {
+          raw = sessionStorage.getItem(key) || '';
+        } catch (e) {
+          raw = '';
+        }
+      }
+      if (!raw) return;
+
+      try {
+        const prefs = JSON.parse(raw);
+        if (prefs && typeof prefs === 'object') {
+          const s = prefs.iaChartSeries || {};
+          this.iaChartSeries.aceitos = s.aceitos !== undefined ? !!s.aceitos : this.iaChartSeries.aceitos;
+          this.iaChartSeries.rejeitados = s.rejeitados !== undefined ? !!s.rejeitados : this.iaChartSeries.rejeitados;
+          this.iaChartSeries.pendentes = s.pendentes !== undefined ? !!s.pendentes : this.iaChartSeries.pendentes;
+
+          if (prefs.iaMetricasDays !== undefined) {
+            const d = parseInt(prefs.iaMetricasDays, 10);
+            if ([7, 30, 90, 180].includes(d)) this.iaMetricasDays = d;
+          }
+        }
+      } catch (e) {
+        // ignora preferências inválidas
+      }
+    },
+
+    saveUiPrefs() {
+      const key = this.uiPrefsStorageKey();
+      const payload = {
+        iaChartSeries: {
+          aceitos: !!this.iaChartSeries.aceitos,
+          rejeitados: !!this.iaChartSeries.rejeitados,
+          pendentes: !!this.iaChartSeries.pendentes,
+        },
+        iaMetricasDays: this.iaMetricasDays,
+      };
+      const raw = JSON.stringify(payload);
+      try {
+        localStorage.setItem(key, raw);
+      } catch (e) {
+        // fallback silencioso
+      }
+      try {
+        sessionStorage.setItem(key, raw);
+      } catch (e) {
+        // sem storage disponível
+      }
+    },
+
+    resetUiPrefs() {
+      const key = this.uiPrefsStorageKey();
+
+      this.iaMetricasDays = 30;
+      this.iaChartSeries.aceitos = true;
+      this.iaChartSeries.rejeitados = true;
+      this.iaChartSeries.pendentes = false;
+
+      try {
+        localStorage.removeItem(key);
+      } catch (e) {
+        // ignora
+      }
+      try {
+        sessionStorage.removeItem(key);
+      } catch (e) {
+        // ignora
+      }
+
+      this.saveUiPrefs();
+      this.loadIaMetricas();
+    },
+
 
     // ══════════════════════════════════════════════════════════
     // Dashboard
@@ -204,9 +312,115 @@ function app() {
         ]);
         this.stats  = s;
         this.recent = r;
+        this.loadIaMetricas();
       } catch (e) {
         console.error('loadStats:', e);
       }
+    },
+
+    async loadIaMetricas() {
+      this.iaMetricasLoading = true;
+      try {
+        const params = new URLSearchParams();
+        params.set('days', String(this.iaMetricasDays || 30));
+        if (this.iaMetricasCnpj) params.set('cnpj', this.iaMetricasCnpj);
+        const r = await fetch(`/api/ia/metricas?${params.toString()}`).then(x => x.json());
+        if (r.ok && r.metricas) {
+          this.iaMetricas = r.metricas;
+        }
+        this.saveUiPrefs();
+      } catch (e) {
+        console.error('loadIaMetricas:', e);
+      } finally {
+        this.iaMetricasLoading = false;
+      }
+    },
+
+    iaSerieDias() {
+      return Array.isArray(this.iaMetricas?.serie) ? this.iaMetricas.serie : [];
+    },
+
+    iaChartActiveFields() {
+      const fields = [];
+      if (this.iaChartSeries.aceitos) fields.push('aceitos');
+      if (this.iaChartSeries.rejeitados) fields.push('rejeitados');
+      if (this.iaChartSeries.pendentes) fields.push('pendentes');
+      return fields;
+    },
+
+    iaChartMaxY() {
+      const serie = this.iaSerieDias();
+      if (!serie.length) return 1;
+      const fields = this.iaChartActiveFields();
+      if (!fields.length) return 1;
+      const maxVal = Math.max(...serie.map((d) => Math.max(...fields.map((f) => Number(d[f] || 0)))));
+      return Math.max(1, maxVal);
+    },
+
+    iaChartPath(field) {
+      if (!this.iaChartSeries[field]) return '';
+      const serie = this.iaSerieDias();
+      if (!serie.length) return '';
+
+      const w = 1000;
+      const h = 220;
+      const left = 40;
+      const right = 20;
+      const top = 15;
+      const bottom = 25;
+      const plotW = w - left - right;
+      const plotH = h - top - bottom;
+      const maxY = this.iaChartMaxY();
+
+      const step = serie.length > 1 ? (plotW / (serie.length - 1)) : 0;
+      const points = serie.map((d, i) => {
+        const x = left + (step * i);
+        const raw = Number(d[field] || 0);
+        const y = top + (plotH - ((raw / maxY) * plotH));
+        return `${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`;
+      });
+      return points.join(' ');
+    },
+
+    iaChartPoints(field) {
+      if (!this.iaChartSeries[field]) return [];
+      const serie = this.iaSerieDias();
+      if (!serie.length) return [];
+
+      const w = 1000;
+      const h = 220;
+      const left = 40;
+      const right = 20;
+      const top = 15;
+      const bottom = 25;
+      const plotW = w - left - right;
+      const plotH = h - top - bottom;
+      const maxY = this.iaChartMaxY();
+
+      const step = serie.length > 1 ? (plotW / (serie.length - 1)) : 0;
+      return serie.map((d, i) => {
+        const x = left + (step * i);
+        const raw = Number(d[field] || 0);
+        const y = top + (plotH - ((raw / maxY) * plotH));
+        return {
+          x: x.toFixed(2),
+          y: y.toFixed(2),
+          valor: raw,
+          dia: d.dia,
+        };
+      });
+    },
+
+    iaChartLabelStart() {
+      const serie = this.iaSerieDias();
+      if (!serie.length) return '';
+      return String(serie[0].dia || '');
+    },
+
+    iaChartLabelEnd() {
+      const serie = this.iaSerieDias();
+      if (!serie.length) return '';
+      return String(serie[serie.length - 1].dia || '');
     },
 
 
@@ -378,7 +592,11 @@ function app() {
         this.result = await fetch('/api/processar', {
           method:  'POST',
           headers: { 'Content-Type': 'application/json' },
-          body:    JSON.stringify({ pasta_xml: this.pastaXml, encoding: this.encoding }),
+          body:    JSON.stringify({
+            pasta_xml: this.pastaXml,
+            encoding: this.encoding,
+            cliente_cnpj: this.processClienteCnpj || '',
+          }),
         }).then(r => r.json());
         if (this.result.ok) await this.loadStats();
       } catch (e) {
@@ -432,6 +650,7 @@ function app() {
       const fd = new FormData();
       for (const f of files) fd.append('xmls', f);
       fd.append('encoding', this.encoding);
+      fd.append('cliente_cnpj', this.processClienteCnpj || '');
       try {
         this.result = await fetch('/api/processar/upload', { method: 'POST', body: fd }).then(r => r.json());
         if (this.result.ok) await this.loadStats();
@@ -614,6 +833,7 @@ function app() {
       }
 
       await this.saveRules();
+      await this.iaRegistrarFeedback('ia_salvar_regras_ui');
       this.iaSalvoMsg = `${aceitas.length} regra(s) adicionada(s) e salvas!`;
       setTimeout(() => this.iaSalvoMsg = '', 4000);
       // Clear accepted suggestions
@@ -669,6 +889,7 @@ function app() {
         }
 
         this.iaPipelineResult = r.resultado || null;
+        await this.iaRegistrarFeedback('ia_aplicar_gerar');
         this.iaSalvoMsg = `${r.regras_adicionadas || 0} regra(s) aplicada(s). TXT gerado com sucesso.`;
         setTimeout(() => this.iaSalvoMsg = '', 5000);
         await this.loadStats();
@@ -769,6 +990,37 @@ function app() {
       if (!this.iaGerarPromptTexto) return '#';
       const blob = new Blob([this.iaGerarPromptTexto], { type: 'text/plain;charset=utf-8' });
       return URL.createObjectURL(blob);
+    },
+
+    async iaRegistrarFeedback(origem = 'ui') {
+      const cnpj = this.iaClienteContextCnpj || this.processClienteCnpj || '';
+      if (!cnpj || !this.iaSugestoes.length) return;
+
+      const decisoes = this.iaSugestoes.map(s => ({
+        ...s,
+        decisao: s._aceito ? 'aceito' : (s._rejeitado ? 'rejeitado' : 'pendente'),
+      }));
+
+      try {
+        await fetch('/api/ia/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cnpj,
+            origem,
+            decisoes,
+            contexto: {
+              modo_ia: this.iaModo,
+              model: this.iaModel,
+              itens_total: this.iaItens.length,
+              sugestoes_total: this.iaSugestoes.length,
+              timestamp: new Date().toISOString(),
+            },
+          }),
+        });
+      } catch (e) {
+        // Nao interrompe fluxo principal quando feedback falha.
+      }
     },
 
 
@@ -1120,6 +1372,20 @@ function app() {
       } finally {
         this.baixandoXml = false;
       }
+    },
+
+    formatCooldownUntil(isoValue) {
+      const raw = String(isoValue || '').trim();
+      if (!raw) return '';
+      const dt = new Date(raw);
+      if (Number.isNaN(dt.getTime())) return raw;
+      return dt.toLocaleString('pt-BR');
+    },
+
+    cooldownRemainingText(result) {
+      const minutos = Number((result && result.cooldown_remaining_minutes) || 0);
+      if (!Number.isFinite(minutos) || minutos <= 0) return '';
+      return `${minutos} minuto(s)`;
     },
 
     baixarLoteModalAbrir() {
