@@ -148,6 +148,7 @@ function app() {
     baixarSenha:  '',
     baixarModo:   'continuar',  // 'continuar' | 'mes'
     baixarMesAno: '',           // "YYYY-MM"
+    baixarCooldownUntil: '',
     baixandoXml:  false,
     baixarResult: null,
     baixandoXmlLote: false,
@@ -596,6 +597,7 @@ function app() {
             pasta_xml: this.pastaXml,
             encoding: this.encoding,
             cliente_cnpj: this.processClienteCnpj || '',
+            auto_ai_rules: true,
           }),
         }).then(r => r.json());
         if (this.result.ok) await this.loadStats();
@@ -651,6 +653,7 @@ function app() {
       for (const f of files) fd.append('xmls', f);
       fd.append('encoding', this.encoding);
       fd.append('cliente_cnpj', this.processClienteCnpj || '');
+      fd.append('auto_ai_rules', 'true');
       try {
         this.result = await fetch('/api/processar/upload', { method: 'POST', body: fd }).then(r => r.json());
         if (this.result.ok) await this.loadStats();
@@ -1346,7 +1349,12 @@ function app() {
       this.baixarSenha  = '';
       this.baixarModo   = 'continuar';
       this.baixarMesAno = '';
+      this.baixarCooldownUntil = String((c && c.sefaz_cooldown_until) || '').trim();
       this.baixarResult = null;
+      const pre = this.selectedCooldownPreview();
+      if (pre) {
+        this.baixarResult = pre;
+      }
       this.baixandoXml  = false;
       const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalBaixar'));
       modal.show();
@@ -1366,12 +1374,55 @@ function app() {
           body:    JSON.stringify(payload),
         });
         this.baixarResult = await r.json();
+        if (this.baixarResult && this.baixarResult.cooldown_until) {
+          this.baixarCooldownUntil = String(this.baixarResult.cooldown_until || '').trim();
+        } else {
+          this.baixarCooldownUntil = '';
+        }
         await this.loadClientes();
       } catch (e) {
         this.baixarResult = { ok: false, erros: [String(e)] };
       } finally {
         this.baixandoXml = false;
       }
+    },
+
+    _cooldownInfoFromIso(isoValue) {
+      const raw = String(isoValue || '').trim();
+      if (!raw) return { active: false, iso: '', remaining: 0 };
+      const dt = new Date(raw);
+      if (Number.isNaN(dt.getTime())) return { active: false, iso: raw, remaining: 0 };
+      const diffMs = dt.getTime() - Date.now();
+      if (diffMs <= 0) return { active: false, iso: raw, remaining: 0 };
+      const remaining = Math.max(1, Math.ceil(diffMs / 60000));
+      return { active: true, iso: raw, remaining };
+    },
+
+    selectedCooldownPreview() {
+      const info = this._cooldownInfoFromIso(this.baixarCooldownUntil);
+      if (!info.active) return null;
+      return {
+        ok: false,
+        cooldown: true,
+        cooldown_until: info.iso,
+        cooldown_remaining_minutes: info.remaining,
+        notas_baixadas: 0,
+        erros: [
+          `Consulta temporariamente bloqueada para este CNPJ. Tente novamente em aproximadamente ${info.remaining} minuto(s).`,
+        ],
+        avisos: [],
+        arquivos: [],
+      };
+    },
+
+    selectedCooldownActive() {
+      return this._cooldownInfoFromIso(this.baixarCooldownUntil).active;
+    },
+
+    selectedCooldownRemainingText() {
+      const info = this._cooldownInfoFromIso(this.baixarCooldownUntil);
+      if (!info.active) return '';
+      return `${info.remaining} minuto(s)`;
     },
 
     formatCooldownUntil(isoValue) {

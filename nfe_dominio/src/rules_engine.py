@@ -40,6 +40,7 @@ class RulesEngine:
         self.rules_path = rules_path
         self.config = self._load(rules_path)
         self._context_cliente_cnpj = ""
+        self._context_perfil_atividade = ""
 
     def _load(self, path: str) -> dict:
         with open(path, "r", encoding="utf-8") as fh:
@@ -49,12 +50,13 @@ class RulesEngine:
         """Recarrega as regras do arquivo (útil para reprocessamento sem reiniciar)."""
         self.config = self._load(self.rules_path)
 
-    def set_context(self, cliente_cnpj: str = ""):
+    def set_context(self, cliente_cnpj: str = "", perfil_atividade: str = ""):
         """
         Define o CNPJ do cliente (destinatário do processamento) para aplicar
-        regras por cliente com fallback para regras globais.
+        regras por cliente/atividade com fallback para regras globais.
         """
         self._context_cliente_cnpj = _apenas_digitos(cliente_cnpj)
+        self._context_perfil_atividade = str(perfil_atividade or "").strip().lower()
 
     def _effective_config(self) -> dict:
         """
@@ -62,15 +64,19 @@ class RulesEngine:
         Regras do cliente têm prioridade por entrarem antes das globais nas listas.
         """
         cliente_cnpj = self._context_cliente_cnpj
-        if not cliente_cnpj:
-            return self.config
+        perfil = self._context_perfil_atividade
+
+        por_atividade = self.config.get("regras_por_atividade", {})
+        cfg_atividade = por_atividade.get(perfil, {}) if isinstance(por_atividade, dict) and perfil else {}
+        if not isinstance(cfg_atividade, dict):
+            cfg_atividade = {}
 
         por_cliente = self.config.get("regras_por_cliente", {})
-        if not isinstance(por_cliente, dict):
-            return self.config
-
-        cfg_cliente = por_cliente.get(cliente_cnpj)
+        cfg_cliente = por_cliente.get(cliente_cnpj, {}) if isinstance(por_cliente, dict) and cliente_cnpj else {}
         if not isinstance(cfg_cliente, dict):
+            cfg_cliente = {}
+
+        if not cfg_atividade and not cfg_cliente:
             return self.config
 
         keys_lista = (
@@ -86,10 +92,18 @@ class RulesEngine:
         merged = dict(self.config)
         for key in keys_lista:
             base = self.config.get(key, [])
+            act = cfg_atividade.get(key, [])
             cli = cfg_cliente.get(key, [])
             base_list = base if isinstance(base, list) else []
+            act_list = act if isinstance(act, list) else []
             cli_list = cli if isinstance(cli, list) else []
-            merged[key] = cli_list + base_list
+            merged[key] = cli_list + act_list + base_list
+
+        if "acumulador_padrao" in cfg_atividade:
+            merged["acumulador_padrao"] = cfg_atividade.get(
+                "acumulador_padrao",
+                self.config.get("acumulador_padrao", 0),
+            )
 
         # Permite sobrescrever acumulador padrão no escopo do cliente
         if "acumulador_padrao" in cfg_cliente:

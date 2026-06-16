@@ -135,6 +135,30 @@ def _clear_cliente_cooldown(cliente: dict) -> None:
     cliente["sefaz_cooldown_until"] = ""
 
 
+def _normalizar_nsu(valor: str) -> str:
+    return str(valor or "0").strip().zfill(15)
+
+
+def _build_month_scan_state(mes_ano: str, ult_nsu: str) -> dict:
+    return {
+        "mes_ano": str(mes_ano or "").strip(),
+        "ult_nsu": _normalizar_nsu(ult_nsu),
+        "updated_at": datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+    }
+
+
+def _resolve_month_scan_nsu(cliente: dict, mes_ano: str) -> str:
+    state = cliente.get("month_scan_state")
+    if not isinstance(state, dict):
+        return "0"
+
+    mes = str(state.get("mes_ano") or "").strip()
+    if mes != str(mes_ano or "").strip():
+        return "0"
+
+    return _normalizar_nsu(str(state.get("ult_nsu") or "0"))
+
+
 def _build_cert_password_cipher() -> Fernet:
     key_env = str(os.environ.get("NFE_CERT_PASSWORD_KEY", "")).strip()
     if key_env:
@@ -302,9 +326,106 @@ def _save_rules(data: dict) -> None:
         json.dump(data, fh, ensure_ascii=False, indent=2)
 
 
-def _run_processing(xml_files: list, encoding: str, cliente_cnpj: str = "") -> dict:
+def _resolve_txt_output_dir(source_dir: str) -> Path:
+    """Resolve pasta de saída do TXT a partir da pasta de XML.
+
+    Regra principal:
+      .../nfe  -> .../txt
+    Fallback:
+      .../<origem> -> .../<origem>/txt
+    """
+    base = Path(str(source_dir or "")).expanduser()
+    if not str(base).strip():
+        return TMP_DIR
+
+    try:
+        base = base.resolve()
+    except Exception:
+        base = base
+
+    if base.name.lower() == "nfe":
+        return base.parent / "txt"
+
+    return base / "txt"
+
+
+def _build_txt_filename(source_dir: str, cliente_cnpj: str, uid: str) -> str:
+    """Monta um nome legível para o TXT salvo.
+
+    Preferência:
+      importacao_<YYYY-MM>_<CNPJ>.txt
+    Fallbacks:
+      importacao_<pasta>_<CNPJ>.txt
+      importacao_<uid>.txt
+    """
+    cnpj = _only_digits(cliente_cnpj)
+    uid = "".join(c for c in str(uid or "") if c.isalnum())[:10] or uuid.uuid4().hex[:10]
+
+    base = Path(str(source_dir or "")).expanduser()
+    if not str(base).strip():
+        return f"importacao_{uid}.txt"
+
+    try:
+        base = base.resolve()
+    except Exception:
+        pass
+
+    # Ex.: .../2026-06/nfe -> usa o mês do diretório pai.
+    month_hint = ""
+    if base.name.lower() == "nfe" and base.parent.name:
+        month_hint = base.parent.name.strip()
+    elif base.name:
+        month_hint = base.name.strip()
+
+    month_hint = re.sub(r"[^0-9A-Za-z._-]", "-", month_hint).strip("-._")
+    if month_hint and cnpj:
+        return f"importacao_{month_hint}_{cnpj}.txt"
+    if month_hint:
+        return f"importacao_{month_hint}.txt"
+    if cnpj:
+        return f"importacao_{cnpj}_{uid}.txt"
+    return f"importacao_{uid}.txt"
+
+
+def _find_output_file_by_uid(uid: str) -> Path | None:
+    uid = "".join(c for c in str(uid or "") if c.isalnum())[:10]
+    if not uid:
+        return None
+
+    # Preferência: caminho persistido no histórico recente.
+    for item in reversed(_recent):
+        if str(item.get("uid", "")) != uid:
+            continue
+        p = str(item.get("arquivo_path", "")).strip()
+        if p and Path(p).exists():
+            return Path(p)
+        break
+
+    # Compatibilidade: formato antigo em .tmp
+    legacy_candidates = [
+        TMP_DIR / f"importacao_{uid}.txt",
+    ]
+    legacy_candidates.extend(sorted(TMP_DIR.rglob(f"importacao_*{uid}*.txt")))
+    for legacy in legacy_candidates:
+        if legacy.exists():
+            return legacy
+    return None
+
+
+def _run_processing(
+    xml_files: list,
+    encoding: str,
+    cliente_cnpj: str = "",
+    auto_ai_rules: bool = False,
+    source_dir: str = "",
+) -> dict:
     engine = RulesEngine(str(RULES_PATH))
-    engine.set_context(cliente_cnpj)
+    perfil_atividade = ""
+    if cliente_cnpj:
+        cliente_ctx = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == _only_digits(cliente_cnpj)), None)
+        if cliente_ctx:
+            perfil_atividade = _infer_profile_from_cnaes(cliente_ctx).get("perfil", "")
+    engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil_atividade)
     notas, erros = [], []
 
     for xml_file in sorted(xml_files):
@@ -318,7 +439,10 @@ def _run_processing(xml_files: list, encoding: str, cliente_cnpj: str = "") -> d
         raise ValueError("Nenhuma nota fiscal válida encontrada nos arquivos XML.")
 
     uid = uuid.uuid4().hex[:10]
-    out = TMP_DIR / f"importacao_{uid}.txt"
+    out_dir = _resolve_txt_output_dir(source_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    arquivo_nome = _build_txt_filename(source_dir, cliente_cnpj, uid)
+    out = out_dir / arquivo_nome
 
     stats = gerar_txt(
         notas=notas,
@@ -329,37 +453,179 @@ def _run_processing(xml_files: list, encoding: str, cliente_cnpj: str = "") -> d
         verbose=False,
     )
 
-    # Collect unique unmatched item combos for AI rule suggestion
-    _rules   = _load_rules()
-    _padrao  = int(_rules.get("acumulador_padrao", 0))
-    _seen: set = set()
+    # Collect unmatched items for AI rule suggestion
+    _rules = _load_rules()
+    _padrao = int(_rules.get("acumulador_padrao", 0))
     itens_sem_regra: list = []
     for _nf in notas:
         if _nf.situacao != 0:
             continue
         for _it in _nf.itens:
             if engine.get_accumulator(_nf, _it) == _padrao:
-                _key = (_it.cfop, _it.ncm)
-                if _key not in _seen:
-                    _seen.add(_key)
-                    itens_sem_regra.append({
-                        "cfop":         _it.cfop,
-                        "ncm":          _it.ncm,
-                        "x_prod":       _it.x_prod,
-                        "cnpj":         _nf.cnpj_emit,
-                        "razao_social": _nf.razao_social_emit,
-                    })
+                itens_sem_regra.append({
+                    "cfop": _it.cfop,
+                    "ncm": _it.ncm,
+                    "x_prod": _it.x_prod,
+                    "cnpj": _nf.cnpj_emit,
+                    "razao_social": _nf.razao_social_emit,
+                })
+
+    # Dedup para diminuir custo de inferência e manter diversidade (fornecedor+cfop+ncm).
+    _seen: set[tuple[str, str, str]] = set()
+    itens_sem_regra_unicos: list = []
+    for it in itens_sem_regra:
+        key = (
+            str(it.get("cnpj", "")).strip(),
+            str(it.get("cfop", "")).strip(),
+            str(it.get("ncm", "")).strip(),
+        )
+        if key in _seen:
+            continue
+        _seen.add(key)
+        itens_sem_regra_unicos.append(it)
+
+    ia_auto = {
+        "ativado": bool(auto_ai_rules and cliente_cnpj),
+        "executado": False,
+        "modo": "",
+        "regras_adicionadas": 0,
+        "itens_analisados": 0,
+        "cliente_perfil": "",
+        "aviso": "",
+    }
+
+    # Pipeline automático: sugere regras com IA (cliente+CNAE+fornecedor+CFOP+NCM),
+    # aplica regras no escopo do cliente e regenera o TXT no mesmo processamento.
+    if auto_ai_rules and cliente_cnpj and itens_sem_regra_unicos:
+        cliente = next((c for c in _load_clients() if c.get("cnpj") == _only_digits(cliente_cnpj)), None)
+        if cliente:
+            ia_auto["executado"] = True
+            perfil_info = _infer_profile_from_cnaes(cliente)
+            ia_auto["cliente_perfil"] = perfil_info.get("perfil", "")
+
+            contexto_auto = _build_cliente_ia_context(cliente).get("contexto", "")
+            cliente_ctx = (
+                f"- {cliente.get('cnpj', '')} | {cliente.get('razao_social', '')} | UF {cliente.get('uf', '')}\n"
+                f"  Perfil CNAE: {perfil_info.get('perfil', 'indefinido')} | "
+                f"CNAE {cliente.get('cnae_principal_codigo', '')}"
+            )
+
+            regras_ctx = _effective_rules_for_client(
+                _rules,
+                cliente_cnpj,
+                perfil_info.get("perfil", ""),
+            )
+            prompt = _prompt_sugerir(
+                itens_sem_regra_unicos[:120],
+                _acum_context(regras_ctx),
+                prompt_usuario=(
+                    "Crie regras priorizando tipo_regra fornecedor_cfop e cfop_ncm quando houver evidência "
+                    "por fornecedor/NCM; use cfop apenas quando for genérico."
+                ),
+                contexto_usuario="Classificação automática durante geração do TXT.",
+                clientes_ctx=cliente_ctx,
+                contexto_cliente_auto=contexto_auto,
+            )
+
+            sugestoes = []
+            modo = ""
+            erro_ia = ""
+
+            if _github_available():
+                try:
+                    raw = _github_generate(prompt, GH_MODEL)
+                    match = re.search(r"\[.*\]", raw, re.DOTALL)
+                    if not match:
+                        raise ValueError("GitHub Models não retornou JSON array válido")
+                    sugestoes = json.loads(match.group())
+                    modo = "github"
+                except Exception as exc:
+                    erro_ia = str(exc)
+
+            if not sugestoes:
+                try:
+                    model_ollama = (_ollama_models() or ["llama3.1:8b"])[0]
+                    raw = _ollama_generate(prompt, model_ollama)
+                    match = re.search(r"\[.*\]", raw, re.DOTALL)
+                    if not match:
+                        raise ValueError("Ollama não retornou JSON array válido")
+                    sugestoes = json.loads(match.group())
+                    modo = "ollama"
+                except Exception as exc:
+                    erro_ia = erro_ia or str(exc)
+
+            if not sugestoes:
+                sugestoes = _sugestoes_heuristicas(itens_sem_regra_unicos[:120], regras_ctx)
+                modo = "heuristica"
+
+            ia_auto["modo"] = modo
+            ia_auto["itens_analisados"] = min(len(itens_sem_regra_unicos), 120)
+            if erro_ia and modo == "heuristica":
+                ia_auto["aviso"] = erro_ia
+
+            adicionadas = _apply_ai_suggestions_to_rules(
+                _rules,
+                sugestoes,
+                perfil_atividade=perfil_info.get("perfil", ""),
+            )
+            ia_auto["regras_adicionadas"] = int(adicionadas)
+
+            if adicionadas > 0:
+                _save_rules(_rules)
+
+                # Regenera com as novas regras já aplicadas.
+                engine = RulesEngine(str(RULES_PATH))
+                engine.set_context(
+                    cliente_cnpj=cliente_cnpj,
+                    perfil_atividade=perfil_info.get("perfil", ""),
+                )
+                stats = gerar_txt(
+                    notas=notas,
+                    rules_engine=engine,
+                    output_path=str(out),
+                    encoding=encoding,
+                    incluir_cabecalho=True,
+                    verbose=False,
+                )
+
+                # Recalcula pendências após auto-aprendizado.
+                itens_sem_regra_final: list = []
+                seen_final: set[tuple[str, str, str]] = set()
+                for _nf in notas:
+                    if _nf.situacao != 0:
+                        continue
+                    for _it in _nf.itens:
+                        if engine.get_accumulator(_nf, _it) == _padrao:
+                            it = {
+                                "cfop": _it.cfop,
+                                "ncm": _it.ncm,
+                                "x_prod": _it.x_prod,
+                                "cnpj": _nf.cnpj_emit,
+                                "razao_social": _nf.razao_social_emit,
+                            }
+                            key = (
+                                str(it.get("cnpj", "")).strip(),
+                                str(it.get("cfop", "")).strip(),
+                                str(it.get("ncm", "")).strip(),
+                            )
+                            if key in seen_final:
+                                continue
+                            seen_final.add(key)
+                            itens_sem_regra_final.append(it)
+                itens_sem_regra_unicos = itens_sem_regra_final
 
     return {
         "ok": True,
         "uid": uid,
+        "arquivo":        arquivo_nome,
         "notas":          stats["notas_processadas"],
         "itens":          stats["itens_gerados"],
         "canceladas":     stats["notas_canceladas"],
         "alertas":        stats["alertas"],
         "erros":          erros,
-        "arquivo":        f"importacao_{uid}.txt",
-        "itens_sem_regra": itens_sem_regra[:60],
+        "arquivo_path":   str(out),
+        "itens_sem_regra": itens_sem_regra_unicos[:60],
+        "ia_auto":        ia_auto,
     }
 
 
@@ -587,6 +853,7 @@ def api_processar():
     pasta = (data.get("pasta_xml") or "").strip()
     encoding = data.get("encoding", "cp1252")
     cliente_cnpj = _only_digits(data.get("cliente_cnpj", ""))
+    auto_ai_rules = bool(data.get("auto_ai_rules", True))
 
     if not pasta:
         return jsonify({"ok": False, "message": "Informe o caminho da pasta."}), 400
@@ -600,7 +867,13 @@ def api_processar():
         return jsonify({"ok": False, "message": "Nenhum XML encontrado na pasta."}), 400
 
     try:
-        result = _run_processing(xml_files, encoding, cliente_cnpj=cliente_cnpj)
+        result = _run_processing(
+            xml_files,
+            encoding,
+            cliente_cnpj=cliente_cnpj,
+            auto_ai_rules=auto_ai_rules,
+            source_dir=pasta,
+        )
     except ValueError as exc:
         return jsonify({"ok": False, "message": str(exc)}), 400
     except Exception as exc:
@@ -617,6 +890,7 @@ def api_processar():
 def api_processar_upload():
     encoding = request.form.get("encoding", "cp1252")
     cliente_cnpj = _only_digits(request.form.get("cliente_cnpj", ""))
+    auto_ai_rules = str(request.form.get("auto_ai_rules", "true")).strip().lower() not in {"0", "false", "no", "off"}
     files = request.files.getlist("xmls")
 
     if not files or all(not f.filename for f in files):
@@ -635,7 +909,13 @@ def api_processar_upload():
             return jsonify({"ok": False, "message": "Nenhum XML nos arquivos enviados."}), 400
 
         try:
-            result = _run_processing(xml_files, encoding, cliente_cnpj=cliente_cnpj)
+            result = _run_processing(
+                xml_files,
+                encoding,
+                cliente_cnpj=cliente_cnpj,
+                auto_ai_rules=auto_ai_rules,
+                source_dir=upload_dir,
+            )
         except ValueError as exc:
             return jsonify({"ok": False, "message": str(exc)}), 400
 
@@ -651,8 +931,8 @@ def api_processar_upload():
 @require_permission("processar.execute")
 def api_download(uid):
     uid = "".join(c for c in uid if c.isalnum())[:10]
-    filepath = TMP_DIR / f"importacao_{uid}.txt"
-    if not filepath.exists():
+    filepath = _find_output_file_by_uid(uid)
+    if filepath is None or not filepath.exists():
         return "Arquivo não encontrado ou expirado. Gere o TXT novamente.", 404
     return send_file(
         str(filepath),
@@ -830,11 +1110,15 @@ def _prompt_sugerir(
         "GUIA DE CFOPs: 1102/2102=mercadoria revenda, 1101/2101=matéria-prima, "
         "1551/2551=ativo imobilizado, 1556/2556/1403/2403=uso e consumo, "
         "1201/2201=devolução, 3xxx=importação.\n\n"
+        "Use OBRIGATORIAMENTE estes sinais para decidir:"
+        " perfil do cliente (CNAE), CFOP do item, NCM do item e fornecedor (CNPJ/razao social).\n"
+        "Prefira regras mais específicas quando possível. Tipos permitidos para tipo_regra:"
+        " fornecedor_cfop_ncm, fornecedor_cfop, fornecedor_ncm, fornecedor, cfop_ncm, cfop.\n\n"
         f"{bloco_prompt}"
         "ITENS A CLASSIFICAR:\n" + "\n".join(linhas) + "\n\n"
         "Responda SOMENTE com JSON array válido (sem texto adicional):\n"
         '[{"item":1,"acumulador":1,"motivo":"explicação",'
-        '"tipo_regra":"cfop","cfops":["1102"],"ncms":[],"cnpj":""}]'
+        '"tipo_regra":"fornecedor_cfop_ncm","cfops":["1102"],"ncms":["33049990"],"cnpj":"12345678000199"}]'
     )
 
 
@@ -954,15 +1238,46 @@ def _build_cliente_ia_context(cliente: dict, max_files: int = 60, max_samples: i
     }
 
 
-def _get_rules_scope(regras: dict, cliente_cnpj: str = "") -> tuple[dict, str]:
+def _get_rules_scope(
+    regras: dict,
+    cliente_cnpj: str = "",
+    perfil_atividade: str = "",
+) -> tuple[dict, str]:
     """
     Retorna o escopo onde novas regras devem ser gravadas.
     - Sem CNPJ: escopo global
     - Com CNPJ: escopo cliente em regras_por_cliente[CNPJ]
     """
     cnpj = _only_digits(cliente_cnpj)
-    if not cnpj:
+    perfil = str(perfil_atividade or "").strip().lower()
+    if not cnpj and not perfil:
         return regras, "global"
+
+    if perfil:
+        por_atividade = regras.setdefault("regras_por_atividade", {})
+        if not isinstance(por_atividade, dict):
+            regras["regras_por_atividade"] = {}
+            por_atividade = regras["regras_por_atividade"]
+
+        scope = por_atividade.setdefault(perfil, {})
+        if not isinstance(scope, dict):
+            por_atividade[perfil] = {}
+            scope = por_atividade[perfil]
+
+        for key in (
+            "regras_especificas",
+            "regras_por_fornecedor_cfop",
+            "regras_por_fornecedor_ncm",
+            "regras_por_fornecedor",
+            "regras_por_cfop_ncm",
+            "regras_por_descricao",
+            "regras_por_cfop",
+        ):
+            if key not in scope or not isinstance(scope.get(key), list):
+                scope[key] = []
+
+        if not cnpj:
+            return scope, f"atividade:{perfil}"
 
     por_cliente = regras.setdefault("regras_por_cliente", {})
     if not isinstance(por_cliente, dict):
@@ -985,18 +1300,22 @@ def _get_rules_scope(regras: dict, cliente_cnpj: str = "") -> tuple[dict, str]:
     return scope, cnpj
 
 
-def _effective_rules_for_client(regras: dict, cliente_cnpj: str = "") -> dict:
-    """Monta visão efetiva das regras para um cliente (cliente + global)."""
+def _effective_rules_for_client(regras: dict, cliente_cnpj: str = "", perfil_atividade: str = "") -> dict:
+    """Monta visão efetiva das regras para um cliente (cliente + atividade + global)."""
     cnpj = _only_digits(cliente_cnpj)
-    if not cnpj:
-        return regras
+    perfil = str(perfil_atividade or "").strip().lower()
+
+    por_atividade = regras.get("regras_por_atividade", {})
+    cfg_act = por_atividade.get(perfil) if isinstance(por_atividade, dict) and perfil else None
+    if not isinstance(cfg_act, dict):
+        cfg_act = {}
 
     por_cliente = regras.get("regras_por_cliente", {})
-    if not isinstance(por_cliente, dict):
-        return regras
-
-    cfg_cli = por_cliente.get(cnpj)
+    cfg_cli = por_cliente.get(cnpj) if isinstance(por_cliente, dict) and cnpj else None
     if not isinstance(cfg_cli, dict):
+        cfg_cli = {}
+
+    if not cfg_act and not cfg_cli:
         return regras
 
     regras_ctx = copy.deepcopy(regras)
@@ -1010,8 +1329,12 @@ def _effective_rules_for_client(regras: dict, cliente_cnpj: str = "") -> dict:
         "regras_por_cfop",
     ):
         base = regras.get(key, []) if isinstance(regras.get(key, []), list) else []
+        act = cfg_act.get(key, []) if isinstance(cfg_act.get(key, []), list) else []
         cli = cfg_cli.get(key, []) if isinstance(cfg_cli.get(key, []), list) else []
-        regras_ctx[key] = cli + base
+        regras_ctx[key] = cli + act + base
+
+    if "acumulador_padrao" in cfg_act:
+        regras_ctx["acumulador_padrao"] = cfg_act.get("acumulador_padrao", regras.get("acumulador_padrao", 0))
 
     if "acumulador_padrao" in cfg_cli:
         regras_ctx["acumulador_padrao"] = cfg_cli.get("acumulador_padrao", regras.get("acumulador_padrao", 0))
@@ -1197,12 +1520,17 @@ def _feedback_metrics(rows: list[dict], days: int = 30, cnpj: str = "") -> dict:
     }
 
 
-def _apply_ai_suggestions_to_rules(regras: dict, sugestoes: list, cliente_cnpj: str = "") -> int:
+def _apply_ai_suggestions_to_rules(
+    regras: dict,
+    sugestoes: list,
+    cliente_cnpj: str = "",
+    perfil_atividade: str = "",
+) -> int:
     adicionadas = 0
     if not isinstance(sugestoes, list):
         return adicionadas
 
-    scope, _ = _get_rules_scope(regras, cliente_cnpj)
+    scope, _ = _get_rules_scope(regras, cliente_cnpj=cliente_cnpj, perfil_atividade=perfil_atividade)
 
     for s in sugestoes:
         if not isinstance(s, dict):
@@ -1230,27 +1558,293 @@ def _apply_ai_suggestions_to_rules(regras: dict, sugestoes: list, cliente_cnpj: 
                 adicionadas += 1
 
         elif tipo == "cfop_ncm" and s.get("cfops") and s.get("ncms"):
+            cfops = [str(c).strip() for c in s.get("cfops", []) if str(c).strip()]
+            ncms = [str(n).strip() for n in s.get("ncms", []) if str(n).strip()]
+            if not cfops or not ncms:
+                continue
+            existe = any(
+                sorted([str(c) for c in r.get("cfop", [])]) == sorted(cfops)
+                and sorted([str(n) for n in r.get("ncm", [])]) == sorted(ncms)
+                for r in scope.get("regras_por_cfop_ncm", [])
+            )
+            if existe:
+                continue
             scope["regras_por_cfop_ncm"].append({
                 "descricao": s.get("motivo", "Regra sugerida pela IA"),
-                "cfop": [str(c).strip() for c in s.get("cfops", []) if str(c).strip()],
-                "ncm": [str(n).strip() for n in s.get("ncms", []) if str(n).strip()],
+                "cfop": cfops,
+                "ncm": ncms,
                 "acumulador": acum,
             })
             adicionadas += 1
 
         elif tipo in ("fornecedor_cfop", "forn_cfop") and s.get("cnpj") and s.get("cfops"):
             cnpj = _only_digits(s.get("cnpj", ""))
+            cfops = [str(c).strip() for c in s.get("cfops", []) if str(c).strip()]
             if not cnpj:
+                continue
+            if not cfops:
+                continue
+            existe = any(
+                _only_digits(r.get("cnpj", "")) == cnpj
+                and sorted([str(c) for c in r.get("cfop", [])]) == sorted(cfops)
+                for r in scope.get("regras_por_fornecedor_cfop", [])
+            )
+            if existe:
                 continue
             scope["regras_por_fornecedor_cfop"].append({
                 "descricao": s.get("motivo", "Regra sugerida pela IA"),
                 "cnpj": cnpj,
-                "cfop": [str(c).strip() for c in s.get("cfops", []) if str(c).strip()],
+                "cfop": cfops,
+                "acumulador": acum,
+            })
+            adicionadas += 1
+
+        elif tipo in ("fornecedor_ncm", "forn_ncm") and s.get("cnpj") and s.get("ncms"):
+            cnpj = _only_digits(s.get("cnpj", ""))
+            ncms = [str(n).strip() for n in s.get("ncms", []) if str(n).strip()]
+            if not cnpj or not ncms:
+                continue
+            existe = any(
+                _only_digits(r.get("cnpj", "")) == cnpj
+                and sorted([str(n) for n in r.get("ncm", [])]) == sorted(ncms)
+                for r in scope.get("regras_por_fornecedor_ncm", [])
+            )
+            if existe:
+                continue
+            scope["regras_por_fornecedor_ncm"].append({
+                "descricao": s.get("motivo", "Regra sugerida pela IA"),
+                "cnpj": cnpj,
+                "ncm": ncms,
+                "acumulador": acum,
+            })
+            adicionadas += 1
+
+        elif tipo in ("fornecedor", "forn") and s.get("cnpj"):
+            cnpj = _only_digits(s.get("cnpj", ""))
+            if not cnpj:
+                continue
+            existe = any(_only_digits(r.get("cnpj", "")) == cnpj for r in scope.get("regras_por_fornecedor", []))
+            if existe:
+                continue
+            scope["regras_por_fornecedor"].append({
+                "descricao": s.get("motivo", "Regra sugerida pela IA"),
+                "cnpj": cnpj,
+                "acumulador": acum,
+            })
+            adicionadas += 1
+
+        elif tipo in ("fornecedor_cfop_ncm", "especifica", "especifica_forn") and s.get("cnpj") and s.get("cfops") and s.get("ncms"):
+            cnpj = _only_digits(s.get("cnpj", ""))
+            cfops = [str(c).strip() for c in s.get("cfops", []) if str(c).strip()]
+            ncms = [str(n).strip() for n in s.get("ncms", []) if str(n).strip()]
+            if not cnpj or not cfops or not ncms:
+                continue
+            existe = any(
+                _only_digits(r.get("cnpj", "")) == cnpj
+                and sorted([str(c) for c in r.get("cfop", [])]) == sorted(cfops)
+                and sorted([str(n) for n in r.get("ncm", [])]) == sorted(ncms)
+                for r in scope.get("regras_especificas", [])
+            )
+            if existe:
+                continue
+            scope["regras_especificas"].append({
+                "descricao": s.get("motivo", "Regra sugerida pela IA"),
+                "cnpj": cnpj,
+                "cfop": cfops,
+                "ncm": ncms,
                 "acumulador": acum,
             })
             adicionadas += 1
 
     return adicionadas
+
+
+def _normalizar_sugestoes_ia(sugestoes: list, itens: list) -> list:
+    """Normaliza e enriquece sugestões de IA para aplicação de regras."""
+    if not isinstance(sugestoes, list):
+        return []
+
+    itens_idx = {i + 1: it for i, it in enumerate(itens if isinstance(itens, list) else [])}
+    saida: list = []
+    tipo_map = {
+        "cfop": "cfop",
+        "cfop_ncm": "cfop_ncm",
+        "fornecedor_cfop": "fornecedor_cfop",
+        "forn_cfop": "fornecedor_cfop",
+        "fornecedor_ncm": "fornecedor_ncm",
+        "forn_ncm": "fornecedor_ncm",
+        "fornecedor": "fornecedor",
+        "forn": "fornecedor",
+        "fornecedor_cfop_ncm": "fornecedor_cfop_ncm",
+        "especifica": "fornecedor_cfop_ncm",
+        "especifica_forn": "fornecedor_cfop_ncm",
+    }
+
+    for raw in sugestoes:
+        if not isinstance(raw, dict):
+            continue
+
+        item_idx = raw.get("item")
+        try:
+            item_idx = int(item_idx) if item_idx is not None else None
+        except Exception:
+            item_idx = None
+        item_ref = itens_idx.get(item_idx) if item_idx is not None else None
+
+        try:
+            acumulador = int(raw.get("acumulador"))
+        except Exception:
+            continue
+
+        tipo = tipo_map.get(str(raw.get("tipo_regra", "cfop")).strip().lower(), "cfop")
+
+        cfops = raw.get("cfops") if isinstance(raw.get("cfops"), list) else []
+        if not cfops and raw.get("cfop"):
+            cfops = [raw.get("cfop")]
+        if not cfops and item_ref and item_ref.get("cfop"):
+            cfops = [item_ref.get("cfop")]
+        cfops = [str(c).strip() for c in cfops if str(c).strip()]
+
+        ncms = raw.get("ncms") if isinstance(raw.get("ncms"), list) else []
+        if not ncms and raw.get("ncm"):
+            ncms = [raw.get("ncm")]
+        if not ncms and item_ref and item_ref.get("ncm"):
+            ncms = [item_ref.get("ncm")]
+        ncms = [str(n).strip() for n in ncms if str(n).strip()]
+
+        cnpj = _only_digits(raw.get("cnpj", ""))
+        if not cnpj and item_ref:
+            cnpj = _only_digits(item_ref.get("cnpj", ""))
+
+        sugestao = {
+            "item": item_idx,
+            "acumulador": acumulador,
+            "motivo": str(raw.get("motivo", "Regra sugerida pela IA")).strip()[:500],
+            "tipo_regra": tipo,
+            "cfops": cfops,
+            "ncms": ncms,
+            "cnpj": cnpj,
+            "confianca": str(raw.get("confianca", "")).strip().lower(),
+        }
+
+        # Validação mínima por tipo para evitar regras inválidas.
+        if tipo == "cfop" and not sugestao["cfops"]:
+            continue
+        if tipo == "cfop_ncm" and (not sugestao["cfops"] or not sugestao["ncms"]):
+            continue
+        if tipo == "fornecedor" and not sugestao["cnpj"]:
+            continue
+        if tipo == "fornecedor_cfop" and (not sugestao["cnpj"] or not sugestao["cfops"]):
+            continue
+        if tipo == "fornecedor_ncm" and (not sugestao["cnpj"] or not sugestao["ncms"]):
+            continue
+        if tipo == "fornecedor_cfop_ncm" and (not sugestao["cnpj"] or not sugestao["cfops"] or not sugestao["ncms"]):
+            continue
+
+        saida.append(sugestao)
+
+    return saida
+
+
+def _sugerir_regras_ia_para_itens(cliente: dict, itens_sem_regra: list, model: str = "") -> tuple[list, str, str]:
+    """Gera sugestões de regras (IA/GitHub/Ollama/heurística) para itens sem regra."""
+    cnpj_cliente = _only_digits(cliente.get("cnpj", ""))
+    perfil_info = _infer_profile_from_cnaes(cliente)
+    perfil = perfil_info.get("perfil", "")
+    regras = _effective_rules_for_client(_load_rules(), cnpj_cliente, perfil)
+    acum_ctx = _acum_context(regras)
+    cnaes_sec = cliente.get("cnaes_secundarios") or []
+    cnaes_sec_linhas = []
+    for cs in cnaes_sec:
+        if isinstance(cs, dict):
+            cnaes_sec_linhas.append(f"{cs.get('codigo', '')} - {cs.get('descricao', '')}")
+
+    contexto_cliente_auto = "\n".join([
+        f"Cliente: {cliente.get('cnpj', '')} | {cliente.get('razao_social', '')}",
+        f"CNAE principal: {cliente.get('cnae_principal_codigo', '')} - {cliente.get('cnae_principal_descricao', '')}",
+        f"CNAEs secundarios: {'; '.join(cnaes_sec_linhas) if cnaes_sec_linhas else 'nao informados'}",
+        f"Perfil inferido por CNAE: {perfil_info.get('perfil', 'indefinido')}",
+        "Objetivo: criar regras para reduzir acumulador_padrao (0) com seguranca.",
+    ])
+    clientes_ctx = (
+        f"- {cnpj_cliente} | {cliente.get('razao_social', '')} | UF {cliente.get('uf', '')}\n"
+        f"  Perfil CNAE: {perfil_info.get('perfil', 'indefinido')} | CNAE {cliente.get('cnae_principal_codigo', '')}"
+    )
+
+    prompt = _prompt_sugerir(
+        itens_sem_regra,
+        acum_ctx,
+        prompt_usuario="Prefira regras específicas por fornecedor+CFOP+NCM quando os itens apontarem padrao recorrente.",
+        contexto_usuario="Resposta estritamente em JSON, sem comentários.",
+        clientes_ctx=clientes_ctx,
+        contexto_cliente_auto=contexto_cliente_auto,
+    )
+
+    # 1) GitHub Models preferencial
+    if _github_available():
+        try:
+            raw = _github_generate(prompt, model if model and model.startswith("openai/") else GH_MODEL)
+            match = re.search(r"\[.*\]", raw, re.DOTALL)
+            if match:
+                sugestoes = json.loads(match.group())
+                return _normalizar_sugestoes_ia(sugestoes, itens_sem_regra), "github", ""
+        except Exception as exc:
+            github_error = str(exc)
+        else:
+            github_error = "GitHub Models nao retornou JSON array valido"
+    else:
+        github_error = ""
+
+    # 2) Ollama fallback
+    try:
+        raw = _ollama_generate(prompt, model or GH_MODEL)
+        match = re.search(r"\[.*\]", raw, re.DOTALL)
+        if not match:
+            raise ValueError("Ollama nao retornou JSON array valido")
+        sugestoes = json.loads(match.group())
+        return _normalizar_sugestoes_ia(sugestoes, itens_sem_regra), "ollama", github_error
+    except Exception as exc:
+        # 3) Heurística final
+        perfis = {cnpj_cliente: perfil_info.get("perfil", "indefinido")}
+        regras_base = _load_rules()
+        sugestoes = _sugestoes_heuristicas(itens_sem_regra, regras_base, perfis_por_cnpj=perfis)
+        aviso = str(exc) if str(exc) else github_error
+        return _normalizar_sugestoes_ia(sugestoes, itens_sem_regra), "heuristica", aviso
+
+
+def _aplicar_regras_ia_automatico(cliente_cnpj: str, itens_sem_regra: list, model: str = "") -> dict:
+    """Aplica regras sugeridas por IA para itens sem regra e retorna resumo da operação."""
+    cnpj = _only_digits(cliente_cnpj)
+    if not _validate_cnpj(cnpj):
+        return {"ok": False, "erro": "CNPJ invalido para automacao IA."}
+
+    cliente = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == cnpj), None)
+    if not cliente:
+        return {"ok": False, "erro": "Cliente nao encontrado para automacao IA."}
+
+    sugestoes, modo, aviso = _sugerir_regras_ia_para_itens(cliente, itens_sem_regra, model=model)
+    if not sugestoes:
+        return {
+            "ok": True,
+            "modo": modo,
+            "aviso": aviso,
+            "sugestoes_total": 0,
+            "regras_adicionadas": 0,
+        }
+
+    regras = _load_rules()
+    perfil = _infer_profile_from_cnaes(cliente).get("perfil", "")
+    adicionadas = _apply_ai_suggestions_to_rules(regras, sugestoes, perfil_atividade=perfil)
+    if adicionadas > 0:
+        _save_rules(regras)
+
+    return {
+        "ok": True,
+        "modo": modo,
+        "aviso": aviso,
+        "sugestoes_total": len(sugestoes),
+        "regras_adicionadas": adicionadas,
+    }
 
 
 @app.get("/api/ia/contexto-cliente/<cnpj>")
@@ -1334,7 +1928,12 @@ def ia_sugerir():
             return jsonify({"ok": False, "message": "Nenhum item corresponde aos clientes selecionados."}), 400
 
     regras = _load_rules()
-    regras_ctx = _effective_rules_for_client(regras, clientes_cnpj[0] if len(clientes_cnpj) == 1 else "")
+    perfil_ctx = ""
+    if len(clientes_cnpj) == 1:
+        c = next((cli for cli in _load_clients() if _only_digits(cli.get("cnpj", "")) == clientes_cnpj[0]), None)
+        if c:
+            perfil_ctx = _infer_profile_from_cnaes(c).get("perfil", "")
+    regras_ctx = _effective_rules_for_client(regras, clientes_cnpj[0] if len(clientes_cnpj) == 1 else "", perfil_ctx)
 
     ctx = _acum_context(regras_ctx)
     clientes_all = _load_clients()
@@ -1413,7 +2012,8 @@ def ia_aplicar_gerar_txt():
         return jsonify({"ok": False, "erro": "Pasta de XML do cliente nao configurada ou inexistente."}), 400
 
     regras = _load_rules()
-    adicionadas = _apply_ai_suggestions_to_rules(regras, sugestoes, cliente_cnpj=cnpj)
+    perfil = _infer_profile_from_cnaes(cliente).get("perfil", "")
+    adicionadas = _apply_ai_suggestions_to_rules(regras, sugestoes, perfil_atividade=perfil)
     if adicionadas > 0:
         _save_rules(regras)
 
@@ -1422,7 +2022,7 @@ def ia_aplicar_gerar_txt():
         return jsonify({"ok": False, "erro": "Nenhum XML encontrado na pasta do cliente."}), 400
 
     try:
-        result = _run_processing(xml_files, encoding, cliente_cnpj=cnpj)
+        result = _run_processing(xml_files, encoding, cliente_cnpj=cnpj, source_dir=pasta)
     except ValueError as exc:
         return jsonify({"ok": False, "erro": str(exc)}), 400
     except Exception as exc:
@@ -1660,7 +2260,7 @@ def ia_gerar_regras_contexto():
         cfops = cfops_por_perfil.get(perfil.get("perfil", "indefinido"), ["1556", "1407"])
         itens = [{"cfop": c, "ncm": "", "x_prod": "", "cnpj": "", "razao_social": ""} for c in cfops]
 
-    regras = _effective_rules_for_client(_load_rules(), cnpj)
+    regras = _effective_rules_for_client(_load_rules(), cnpj, _infer_profile_from_cnaes(cliente).get("perfil", ""))
     acum_ctx = _acum_context(regras)
     contexto_auto = ctx.get("contexto", "")
     perfil_info = _infer_profile_from_cnaes(cliente)
@@ -2734,7 +3334,7 @@ def baixar_xml(cnpj: str):
     if not senha:
         return jsonify({"ok": False, "erro": "Senha do certificado não informada e não cadastrada para este cliente."}), 400
     mes_ano  = data.get("mes_ano", "").strip()   # "YYYY-MM" ou ""
-    ult_nsu  = cliente.get("ult_nsu", "0")
+    ult_nsu  = _resolve_month_scan_nsu(cliente, mes_ano) if mes_ano else cliente.get("ult_nsu", "0")
     tp_amb   = cliente.get("tp_amb", "1")
 
     # Pasta de destino: usa a cadastrada, senão cria uma padrão
@@ -2771,11 +3371,20 @@ def baixar_xml(cnpj: str):
             _clear_cliente_cooldown(cliente)
             alterou_cliente = True
 
-    # Só persiste NSU quando NÃO está filtrando por mês
-    # (filtro por mês faz scan desde 0, não queremos sobrescrever a posição)
-    if not mes_ano and result.get("ult_nsu"):
-        clientes[idx]["ult_nsu"] = result["ult_nsu"]
+    # Sempre atualiza NSU para permitir continuidade automática.
+    if result.get("ult_nsu"):
+        novo_ult_nsu = _normalizar_nsu(result["ult_nsu"])
+        if _normalizar_nsu(cliente.get("ult_nsu", "0")) != novo_ult_nsu:
+            clientes[idx]["ult_nsu"] = novo_ult_nsu
+            alterou_cliente = True
+
+    # No modo mensal, salva cursor para retomada sem reiniciar em NSU 0.
+    if mes_ano and result.get("ult_nsu"):
+        cliente["month_scan_state"] = _build_month_scan_state(mes_ano, result["ult_nsu"])
         alterou_cliente = True
+        if result.get("scan_completo") and not result.get("cooldown"):
+            cliente["month_scan_state"] = {}
+            alterou_cliente = True
 
     if alterou_cliente:
         _save_clients(clientes)
@@ -2868,13 +3477,15 @@ def baixar_xml_lote():
             })
             continue
 
+        ult_nsu_base = _resolve_month_scan_nsu(cliente, mes_ano) if mes_ano else cliente.get("ult_nsu", "0")
+
         result = baixar_nfes(
             cnpj=cnpj,
             uf=cliente.get("uf", "SP"),
             pfx_path=cliente["cert_path"],
             pfx_password=senha_cliente,
             output_dir=pasta,
-            ult_nsu=cliente.get("ult_nsu", "0"),
+            ult_nsu=ult_nsu_base,
             tp_amb=cliente.get("tp_amb", "1"),
             mes_ano=mes_ano,
         )
@@ -2890,8 +3501,15 @@ def baixar_xml_lote():
             if cliente.get("sefaz_cooldown_until"):
                 _clear_cliente_cooldown(cliente)
 
-        if not mes_ano and result.get("ult_nsu"):
-            clientes[idx]["ult_nsu"] = result["ult_nsu"]
+        if result.get("ult_nsu"):
+            novo_ult_nsu = _normalizar_nsu(result["ult_nsu"])
+            if _normalizar_nsu(cliente.get("ult_nsu", "0")) != novo_ult_nsu:
+                clientes[idx]["ult_nsu"] = novo_ult_nsu
+
+        if mes_ano and result.get("ult_nsu"):
+            cliente["month_scan_state"] = _build_month_scan_state(mes_ano, result["ult_nsu"])
+            if result.get("scan_completo") and not result.get("cooldown"):
+                cliente["month_scan_state"] = {}
 
         ok_cliente = bool(result.get("ok"))
         if ok_cliente:

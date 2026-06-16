@@ -26,7 +26,7 @@
       "cert_password_enc": "gAAAAABqGcnuyLtmjdEiLnCFc_lSMxRY-YSe1sIiuyr7HPXGuPFBpbvGMDYAaLR5FW63gWsBFmILyOW6Pz1Ksanx_1FG2ifjBQ==",
       "ult_nsu": "0",
       "tp_amb": "1",
-      "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/34.482.371 ADMILSON ADAO PEREIRA/XML/NF-e",
+      "pasta_destino": "/Users/renato/Documents/XML",
       "ativo": true
     },
     {
@@ -2642,10 +2642,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/52087749000111/cert.pfx",
       "cert_password_enc": "gAAAAABqHxG6bTDvCZZriqZWt8azomV4fIpTphMLUlqS-koYIqurwDYNw2dxmtmvjHZ5QXndymlAWXSD-hd8j7rHGV-Rg6QTjg==",
-      "ult_nsu": "0",
+      "ult_nsu": "000000000015169",
       "tp_amb": "1",
       "pasta_destino": "/Users/renato/Documents/52087749000111/",
-      "ativo": true
+      "ativo": true,
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "5f9e0dbd-706f-4122-9d99-adb29267e8de",

@@ -17,316 +17,1592 @@
     "CFOP pode ser string '1102' ou número 1102.",
     "NCM pode ser '01012100' ou qualquer código sem pontos."
   ],
-
   "acumulador_padrao": 0,
-
-  "regras_por_cliente": {},
-
+  "regras_por_cliente": {
+    "52087749000111": {
+      "regras_especificas": [],
+      "regras_por_fornecedor_cfop": [],
+      "regras_por_fornecedor_ncm": [],
+      "regras_por_fornecedor": [],
+      "regras_por_cfop_ncm": [
+        {
+          "descricao": "CFOP 5102, NCM de produto de higiene, perfil revenda, fornecedor de produtos de limpeza.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "34052000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5101, NCM de produto de limpeza, perfil revenda, fornecedor de produtos de limpeza.",
+          "cfop": [
+            "5101"
+          ],
+          "ncm": [
+            "34029090"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de detergente, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34025000"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5101, NCM de álcool perfumado, perfil revenda, fornecedor de produtos de limpeza.",
+          "cfop": [
+            "5101"
+          ],
+          "ncm": [
+            "22072019"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de esponja, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "68053090"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de papel higiênico, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "48181000"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5102, NCM de papel toalha, perfil revenda, fornecedor de produtos de limpeza.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "48182000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5101, NCM de sabonete, perfil revenda, fornecedor de produtos de limpeza.",
+          "cfop": [
+            "5101"
+          ],
+          "ncm": [
+            "34012010"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de sacos para lixo, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "39232110"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5102, NCM de vassoura, perfil revenda, fornecedor de produtos de limpeza.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "96039000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de luva, perfil revenda, fornecedor de produtos de limpeza.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "40151900"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de água sanitária, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "28289011"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5102, NCM de copo descartável, perfil revenda, fornecedor de produtos de limpeza.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "39241000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de sabonete, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34012010"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5102, NCM de pano multiuso, perfil revenda, fornecedor de produtos de limpeza.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "56039240"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de pano microfibra, perfil revenda, fornecedor de produtos de limpeza.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "63029300"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de teclado, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84716052"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5102, NCM de MDF, perfil revenda, fornecedor de madeiras.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "44111399"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de pulsador magnético, perfil revenda, fornecedor de madeiras.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "39263000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de fita PVC, perfil revenda, fornecedor de madeiras.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "39204900"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de corrediça telescópica, perfil revenda, fornecedor de madeiras.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "83024200"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de fita PVC, perfil revenda, fornecedor de madeiras.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "39162000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de MDF, perfil revenda, fornecedor de madeiras.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "44111490"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de dobradiça, perfil revenda, fornecedor de madeiras.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "83021000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de câmera, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "85258913"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5102, NCM de injetor POE, perfil revenda, fornecedor de segurança.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "85044021"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de cabo LAN, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "85444900"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de produto automotivo, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38119090"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de óleo automotivo, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "27101932"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de filtro de óleo, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84219999"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de filtro de ar, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213100"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de filtro combustível, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84212300"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de filtro ar cabine, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213990"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de aditivo automotivo, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38249941"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5102, NCM de pão, perfil revenda, fornecedor padaria.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "19059090"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de batata palha, perfil revenda, fornecedor alimentos.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "20052000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de gelo, perfil revenda, fornecedor alimentos.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "22019000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5101, NCM de calha, perfil revenda, fornecedor siderúrgico.",
+          "cfop": [
+            "5101"
+          ],
+          "ncm": [
+            "73089010"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de carregador, perfil revenda, fornecedor eletrônicos.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "85044010"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de biscoito, perfil revenda, fornecedor alimentos.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "19053100"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de aromatizante, perfil revenda, fornecedor posto.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "33074900"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de fita dupla face, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "39191090"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5102, NCM de escada, perfil revenda, fornecedor ferragens.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "76169900"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de água mineral, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "22011000"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 5102, NCM de papel sulfite, perfil revenda, fornecedor de escritório.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "48025610"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de pincel atômico, perfil revenda, fornecedor de escritório.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "96082000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de etiqueta adesiva, perfil revenda, fornecedor de escritório.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "48211000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de grampo, perfil revenda, fornecedor de escritório.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "83052000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de lápis, perfil revenda, fornecedor de escritório.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "96091000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de grampeador, perfil revenda, fornecedor de escritório.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "84729040"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de calculadora, perfil revenda, fornecedor de escritório.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "84701000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de caneta, perfil revenda, fornecedor de escritório.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "96081000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de estilete, perfil revenda, fornecedor de escritório.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "82119390"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5102, NCM de fita adesiva, perfil revenda, fornecedor de escritório.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "39191090"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de caderno brochura, perfil revenda.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "48202000"
+          ],
+          "acumulador": 3
+        },
+        {
+          "descricao": "CFOP 6101, NCM de calça, perfil revenda, fornecedor de confecções.",
+          "cfop": [
+            "6101"
+          ],
+          "ncm": [
+            "62034200"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 6101, NCM de blusa, perfil revenda, fornecedor de confecções.",
+          "cfop": [
+            "6101"
+          ],
+          "ncm": [
+            "61069000"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 6101, NCM de calça, perfil revenda, fornecedor de confecções.",
+          "cfop": [
+            "6101"
+          ],
+          "ncm": [
+            "61034900"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 6102, NCM de bolsa, perfil revenda, fornecedor de confecções.",
+          "cfop": [
+            "6102"
+          ],
+          "ncm": [
+            "42022220"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5656 (compra para uso e consumo de combustíveis), perfil revenda não comercializa combustíveis, regra cfop_ncm prioritária.",
+          "cfop": [
+            "5656"
+          ],
+          "ncm": [
+            "27101259"
+          ],
+          "acumulador": 2115
+        },
+        {
+          "descricao": "CFOP 5106 (compra de ativo imobilizado), NCM de impressora, regra cfop_ncm.",
+          "cfop": [
+            "5106"
+          ],
+          "ncm": [
+            "84433299"
+          ],
+          "acumulador": 2114
+        },
+        {
+          "descricao": "CFOP 5656 (compra para uso e consumo de combustíveis), perfil revenda não comercializa combustíveis, regra cfop_ncm.",
+          "cfop": [
+            "5656"
+          ],
+          "ncm": [
+            "27101921"
+          ],
+          "acumulador": 2115
+        },
+        {
+          "descricao": "CFOP 5656 (compra para uso e consumo de combustíveis), perfil revenda não comercializa combustíveis, regra cfop_ncm.",
+          "cfop": [
+            "5656"
+          ],
+          "ncm": [
+            "22071090"
+          ],
+          "acumulador": 2115
+        },
+        {
+          "descricao": "CFOP 6403 (compra de ativo imobilizado), NCM de teclado, regra cfop_ncm.",
+          "cfop": [
+            "6403"
+          ],
+          "ncm": [
+            "84716052"
+          ],
+          "acumulador": 2114
+        },
+        {
+          "descricao": "CFOP 6106 (compra de ativo imobilizado), NCM de impressora, regra cfop_ncm.",
+          "cfop": [
+            "6106"
+          ],
+          "ncm": [
+            "84433111"
+          ],
+          "acumulador": 2114
+        },
+        {
+          "descricao": "CFOP 6102 (compra de ativo imobilizado), NCM de impressora, regra cfop_ncm.",
+          "cfop": [
+            "6102"
+          ],
+          "ncm": [
+            "84433111"
+          ],
+          "acumulador": 2114
+        },
+        {
+          "descricao": "CFOP 1909 (compra de ativo imobilizado), NCM de impressora multifuncional, regra cfop_ncm.",
+          "cfop": [
+            "1909"
+          ],
+          "ncm": [
+            "84433114"
+          ],
+          "acumulador": 2114
+        },
+        {
+          "descricao": "CFOP 1949 (compra de ativo imobilizado), NCM de impressora multifuncional, regra cfop_ncm.",
+          "cfop": [
+            "1949"
+          ],
+          "ncm": [
+            "84433113"
+          ],
+          "acumulador": 2114
+        },
+        {
+          "descricao": "CFOP 5929 (compra para uso e consumo de combustíveis), perfil revenda não comercializa combustíveis, regra cfop_ncm.",
+          "cfop": [
+            "5929"
+          ],
+          "ncm": [
+            "27101259"
+          ],
+          "acumulador": 2115
+        },
+        {
+          "descricao": "CFOP 5656 (compra para uso e consumo de lubrificantes), perfil revenda não comercializa combustíveis/lubrificantes, regra cfop_ncm.",
+          "cfop": [
+            "5656"
+          ],
+          "ncm": [
+            "27101932"
+          ],
+          "acumulador": 2115
+        },
+        {
+          "descricao": "CFOP 5102 (compra para comercialização), mas NCM de computador portátil, regra cfop_ncm para ativo imobilizado.",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "84713019"
+          ],
+          "acumulador": 2114
+        },
+        {
+          "descricao": "CFOP 6102 (compra de ativo imobilizado), NCM de memória RAM, regra cfop_ncm.",
+          "cfop": [
+            "6102"
+          ],
+          "ncm": [
+            "84733042"
+          ],
+          "acumulador": 2114
+        },
+        {
+          "descricao": "CFOP 6102 (compra de ativo imobilizado), NCM de mouse, regra cfop_ncm.",
+          "cfop": [
+            "6102"
+          ],
+          "ncm": [
+            "84716053"
+          ],
+          "acumulador": 2114
+        }
+      ],
+      "regras_por_descricao": [],
+      "regras_por_cfop": [
+        {
+          "descricao": "CFOP 5102 (compra para comercialização), perfil revenda, regra cfop.",
+          "cfop": [
+            "5102"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5910 (compra para uso e consumo), perfil revenda, regra cfop.",
+          "cfop": [
+            "5910"
+          ],
+          "acumulador": 2115
+        },
+        {
+          "descricao": "CFOP 5908 (compra para uso e consumo), perfil revenda, regra cfop.",
+          "cfop": [
+            "5908"
+          ],
+          "acumulador": 2115
+        },
+        {
+          "descricao": "CFOP 5106 (compra para comercialização), perfil revenda, regra cfop.",
+          "cfop": [
+            "5106"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5405 (compra para comercialização), perfil revenda, regra cfop.",
+          "cfop": [
+            "5405"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 5104 (compra para comercialização), perfil revenda, regra cfop.",
+          "cfop": [
+            "5104"
+          ],
+          "acumulador": 1
+        },
+        {
+          "descricao": "CFOP 6101 (compra para uso e consumo), perfil revenda, regra cfop.",
+          "cfop": [
+            "6101"
+          ],
+          "acumulador": 2115
+        }
+      ]
+    }
+  },
   "regras_por_cfop": [
     {
       "descricao": "Compra de mercadorias para comercialização (dentro do estado)",
-      "cfop": ["1102", "1113", "1118"],
+      "cfop": [
+        "1102",
+        "1113",
+        "1118"
+      ],
       "acumulador": 1
     },
     {
       "descricao": "Compra de mercadorias para comercialização (fora do estado)",
-      "cfop": ["2102", "2113", "2118"],
+      "cfop": [
+        "2102",
+        "2113",
+        "2118"
+      ],
       "acumulador": 1
     },
     {
       "descricao": "Compra de mercadorias para industrialização (dentro do estado)",
-      "cfop": ["1101", "1111"],
+      "cfop": [
+        "1101",
+        "1111"
+      ],
       "acumulador": 2
     },
     {
       "descricao": "Compra de mercadorias para industrialização (fora do estado)",
-      "cfop": ["2101", "2111"],
+      "cfop": [
+        "2101",
+        "2111"
+      ],
       "acumulador": 2
     },
     {
       "descricao": "Compra com substituição tributária (dentro do estado)",
-      "cfop": ["1403"],
+      "cfop": [
+        "1403"
+      ],
       "acumulador": 3
     },
     {
       "descricao": "Compra com substituição tributária (fora do estado)",
-      "cfop": ["2403"],
+      "cfop": [
+        "2403"
+      ],
       "acumulador": 3
     },
     {
       "descricao": "Compra de ativo imobilizado",
-      "cfop": ["1551", "2551", "1406", "2406"],
+      "cfop": [
+        "1551",
+        "2551",
+        "1406",
+        "2406"
+      ],
       "acumulador": 2114
     },
     {
       "descricao": "Compra para uso e consumo / Despesas",
-      "cfop": ["1556", "2556", "1407", "2407"],
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
       "acumulador": 2115
     },
     {
       "descricao": "Devolução de venda de mercadorias",
-      "cfop": ["1201", "2201", "1202", "2202", "1411", "2411"],
+      "cfop": [
+        "1201",
+        "2201",
+        "1202",
+        "2202",
+        "1411",
+        "2411"
+      ],
       "acumulador": 6
     },
     {
       "descricao": "Retorno de mercadorias remetidas para industrialização",
-      "cfop": ["1901", "2901"],
+      "cfop": [
+        "1901",
+        "2901"
+      ],
       "acumulador": 7
     },
     {
       "descricao": "Transferência de mercadorias entre estabelecimentos",
-      "cfop": ["1152", "2152"],
+      "cfop": [
+        "1152",
+        "2152"
+      ],
       "acumulador": 8
     },
     {
       "descricao": "Serviços tomados (CFOP 1.933/2.933 com ISS/INSS)",
-      "cfop": ["1933", "2933"],
+      "cfop": [
+        "1933",
+        "2933"
+      ],
       "acumulador": 2123
     },
     {
       "descricao": "Serviços de comunicação e outros serviços",
-      "cfop": ["1352", "1353", "2352", "2353", "1932", "2932"],
+      "cfop": [
+        "1352",
+        "1353",
+        "2352",
+        "2353",
+        "1932",
+        "2932"
+      ],
       "acumulador": 2123
     }
   ],
-
   "regras_por_descricao": [
     {
       "_instrucao": "Regras de prioridade 6 (entre CFOP+NCM e CFOP-apenas). Busca por palavras-chave no campo x_prod (descrição do item). A comparação ignora acentos e maiúsculas/minúsculas. Se 'cfop' for informado, a regra só aplica quando o CFOP do item estiver na lista."
     },
-
-    { "descricao": "Combustível",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["COMBUST", "GASOLINA", "DIESEL", "ETANOL", "GLP", "ABASTEC"],
-      "acumulador": 1603 },
-
-    { "descricao": "Energia elétrica",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["ENERGIA", "ELETRIC", "KWH"],
-      "acumulador": 2119 },
-
-    { "descricao": "Telefone / Telecom / Internet",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["TELEFONE", "TELECOM", "TELEFONIA", "CELULAR", "INTERNET", "BANDA LARG"],
-      "acumulador": 2120 },
-
-    { "descricao": "Uniforme / EPI",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["UNIFORME", "EPI", "VESTIM", "ROUPA DE TRAB"],
-      "acumulador": 2121 },
-
-    { "descricao": "Embalagens",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["EMBALA", "SACOLA", "SACO PLAST", "CAIXA PAPELAO"],
-      "acumulador": 2122 },
-
-    { "descricao": "Frete (despesa)",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["FRETE"],
-      "acumulador": 2143 },
-
-    { "descricao": "Despesas com veículos (peças/lubrificantes)",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["AUTOPECA", "AUTO PECA", "PNEU", "LUBRIFICANTE", "OLEO MOTOR"],
-      "acumulador": 2137 },
-
-    { "descricao": "Higiene e limpeza",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["HIGIENE", "LIMPEZA", "DESINF", "SABAO", "DETERG", "ALVEJ"],
-      "acumulador": 1512 },
-
-    { "descricao": "Impressos e material de expediente",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["IMPRESSO", "EXPEDIENTE", "PAPEL SULFITE", "MAT ESCRIT", "CANETA", "ENVELOPE"],
-      "acumulador": 2113 },
-
-    { "descricao": "Conservação de bens/imóveis (despesa)",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["MANUT PREDIAL", "PREDIAL", "HIDRAUL", "ELETRIC PREDIAL"],
-      "acumulador": 2138 },
-
-    { "descricao": "Propaganda e publicidade (despesa)",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["PROPAGANDA", "PUBLICIDADE", "MARKETING", "BANNER", "PANFLETO"],
-      "acumulador": 2139 },
-
-    { "descricao": "Cesta básica",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["CESTA BASICA", "CESTA BASI"],
-      "acumulador": 2140 },
-
-    { "descricao": "Copa e cozinha",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["COPA", "COZINHA", "CAFE", "AGUA MINERAL", "GALAO D"],
-      "acumulador": 3034 },
-
-    { "descricao": "Farmácia / Medicamentos",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["FARMACIA", "MEDICAMENTO", "REMEDIO"],
-      "acumulador": 3033 },
-
-    { "descricao": "Aluguel / Locação de imóvel",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["ALUGUEL", "LOCACAO IMOVEL", "LOCACAO DE IMOVEL"],
-      "acumulador": 3045 },
-
-    { "descricao": "Taxas diversas (despesa)",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["TAXA ", "TARIFA"],
-      "acumulador": 3050 },
-
-    { "descricao": "Confraternização",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["CONFRATER", "FESTA COMEMORATIV"],
-      "acumulador": 3048 },
-
-    { "descricao": "Manutenção de computadores / TI (despesa)",
-      "cfop": ["1556", "2556", "1407", "2407"],
-      "palavras_chave": ["MANUT COMPUT", "REPARO COMPUT", "SUPORTE TI", "SUPORTE INFORM"],
-      "acumulador": 2142 },
-
-    { "descricao": "Móveis e utensílios (ativo)",
-      "cfop": ["1551", "2551", "1406", "2406"],
-      "palavras_chave": ["MOVEL", "MOVEI", "UTENSILIO", "CADEIRA", "MESA ESCRIT", "ARMARIO", "SOFA"],
-      "acumulador": 2125 },
-
-    { "descricao": "Computadores e acessórios (ativo)",
-      "cfop": ["1551", "2551", "1406", "2406"],
-      "palavras_chave": ["COMPUTAD", "NOTEBOOK", "MONITOR", "IMPRESSORA", "SCANNER", "NO-BREAK", "NOBREAK"],
-      "acumulador": 2126 },
-
-    { "descricao": "Veículos (ativo)",
-      "cfop": ["1551", "2551", "1406", "2406"],
-      "palavras_chave": ["VEICULO", "AUTOMOVEL", "CAMINHAO", "MOTOCICLETA", "ONIBUS"],
-      "acumulador": 2127 },
-
-    { "descricao": "Máquinas, equipamentos e ferramentas (ativo)",
-      "cfop": ["1551", "2551", "1406", "2406"],
-      "palavras_chave": ["MAQUINA", "EQUIPAMENTO", "FERRAMENTA", "GERADOR", "COMPRESSOR"],
-      "acumulador": 2128 },
-
-    { "descricao": "Instalações (ativo)",
-      "cfop": ["1551", "2551", "1406", "2406"],
-      "palavras_chave": ["INSTALACAO", "AR CONDICIONADO", "CFTV", "CAMERA DE SEGUR", "ALARME", "ELEVADOR"],
-      "acumulador": 2129 },
-
-    { "descricao": "Construção em andamento (ativo)",
-      "cfop": ["1551", "2551", "1406", "2406"],
-      "palavras_chave": ["CONSTRUCAO EM ANDAMENTO", "OBRA EM ANDAMENTO"],
-      "acumulador": 2131 },
-
-    { "descricao": "Construção / Obra (ativo)",
-      "cfop": ["1551", "2551", "1406", "2406"],
-      "palavras_chave": ["CONSTRUCAO", "OBRA", "MAT DE CONSTRU"],
-      "acumulador": 2130 },
-
-    { "descricao": "Benfeitoria em imóvel de terceiro (ativo)",
-      "cfop": ["1551", "2551", "1406", "2406"],
-      "palavras_chave": ["BENFEITORIA"],
-      "acumulador": 3032 },
-
-    { "descricao": "Honorários contábeis (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["CONTAB", "HONORARIO CONTAB"],
-      "acumulador": 2106 },
-
-    { "descricao": "Honorários profissionais (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["HONORARIO", "ADVOCATICIO", "JURIDICO", "PROFISSIONAL LIBERAL"],
-      "acumulador": 2104 },
-
-    { "descricao": "Frete (serviço tomado)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["FRETE", "TRANSPORTADORA", "TRANSP CARGA", "LOGISTICA"],
-      "acumulador": 2112 },
-
-    { "descricao": "Despesas com viagem (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["VIAGEM", "HOSPEDAGEM", "HOTEL", "PASSAGEM AEREA", "PASSAGEM AEREO"],
-      "acumulador": 2110 },
-
-    { "descricao": "Vale transporte (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["VALE TRANSP", "VALE-TRANSP"],
-      "acumulador": 2111 },
-
-    { "descricao": "Assistência médica / Plano de saúde (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["ASSIST MED", "PLANO SAUDE", "UNIMED", "CONVENIO MED", "ODONTO", "DENTAL"],
-      "acumulador": 2124 },
-
-    { "descricao": "Propaganda e publicidade (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["PROPAGANDA", "PUBLICIDADE", "MARKETING", "MIDIA"],
-      "acumulador": 2105 },
-
-    { "descricao": "Eventos e treinamentos (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["EVENTO", "TREINAMENTO", "CAPACITACAO", "SEMINARIO", "PALESTRA", "CURSO "],
-      "acumulador": 2116 },
-
-    { "descricao": "Royalties / Franquias (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["ROYALT", "FRANQUIA", "LICENCA DE USO", "LICENCIAMENTO"],
-      "acumulador": 2117 },
-
-    { "descricao": "Assinaturas / Periódicos (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["ASSINATURA", "REVISTA", "JORNAL", "PERIODICO"],
-      "acumulador": 2118 },
-
-    { "descricao": "Processamento de dados / Sistemas / TI (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["PROCESSAMENTO DE DADO", "SOFTWARE", "SISTEMA", "LICENCA TI", "SUPORTE SISTEM"],
-      "acumulador": 2107 },
-
-    { "descricao": "Manutenção de computadores com retenção (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["MANUT COMPUT", "SUPORTE TI", "ASSISTENCIA TECNICA", "SUPORTE INFORM"],
-      "acumulador": 2134 },
-
-    { "descricao": "Despesas com veículos (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["VEICULO", "REBOQUE", "GUINCHO", "FUNILARIA", "LAVAGEM"],
-      "acumulador": 2133 },
-
-    { "descricao": "Conservação de bens/imóveis com ISS e INSS (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["CONSERV", "MANUT PREDIAL", "PINTURA PREDIAL", "PREDIAL", "REFORMA"],
-      "acumulador": 2103 },
-
-    { "descricao": "Cesta básica (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["CESTA BASICA", "CESTA BASI"],
-      "acumulador": 2109 },
-
-    { "descricao": "Serviços digitais com retenção",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["SERVICO DIGITAL", "STREAMING", "PLATAFORMA DIGITAL"],
-      "acumulador": 3060 },
-
-    { "descricao": "Taxas diversas (serviço)",
-      "cfop": ["1933", "2933"],
-      "palavras_chave": ["TAXA ", "TARIFA"],
-      "acumulador": 3062 }
+    {
+      "descricao": "Combustível",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "COMBUST",
+        "GASOLINA",
+        "DIESEL",
+        "ETANOL",
+        "GLP",
+        "ABASTEC"
+      ],
+      "acumulador": 1603
+    },
+    {
+      "descricao": "Energia elétrica",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "ENERGIA",
+        "ELETRIC",
+        "KWH"
+      ],
+      "acumulador": 2119
+    },
+    {
+      "descricao": "Telefone / Telecom / Internet",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "TELEFONE",
+        "TELECOM",
+        "TELEFONIA",
+        "CELULAR",
+        "INTERNET",
+        "BANDA LARG"
+      ],
+      "acumulador": 2120
+    },
+    {
+      "descricao": "Uniforme / EPI",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "UNIFORME",
+        "EPI",
+        "VESTIM",
+        "ROUPA DE TRAB"
+      ],
+      "acumulador": 2121
+    },
+    {
+      "descricao": "Embalagens",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "EMBALA",
+        "SACOLA",
+        "SACO PLAST",
+        "CAIXA PAPELAO"
+      ],
+      "acumulador": 2122
+    },
+    {
+      "descricao": "Frete (despesa)",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "FRETE"
+      ],
+      "acumulador": 2143
+    },
+    {
+      "descricao": "Despesas com veículos (peças/lubrificantes)",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "AUTOPECA",
+        "AUTO PECA",
+        "PNEU",
+        "LUBRIFICANTE",
+        "OLEO MOTOR"
+      ],
+      "acumulador": 2137
+    },
+    {
+      "descricao": "Higiene e limpeza",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "HIGIENE",
+        "LIMPEZA",
+        "DESINF",
+        "SABAO",
+        "DETERG",
+        "ALVEJ"
+      ],
+      "acumulador": 1512
+    },
+    {
+      "descricao": "Impressos e material de expediente",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "IMPRESSO",
+        "EXPEDIENTE",
+        "PAPEL SULFITE",
+        "MAT ESCRIT",
+        "CANETA",
+        "ENVELOPE"
+      ],
+      "acumulador": 2113
+    },
+    {
+      "descricao": "Conservação de bens/imóveis (despesa)",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "MANUT PREDIAL",
+        "PREDIAL",
+        "HIDRAUL",
+        "ELETRIC PREDIAL"
+      ],
+      "acumulador": 2138
+    },
+    {
+      "descricao": "Propaganda e publicidade (despesa)",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "PROPAGANDA",
+        "PUBLICIDADE",
+        "MARKETING",
+        "BANNER",
+        "PANFLETO"
+      ],
+      "acumulador": 2139
+    },
+    {
+      "descricao": "Cesta básica",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "CESTA BASICA",
+        "CESTA BASI"
+      ],
+      "acumulador": 2140
+    },
+    {
+      "descricao": "Copa e cozinha",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "COPA",
+        "COZINHA",
+        "CAFE",
+        "AGUA MINERAL",
+        "GALAO D"
+      ],
+      "acumulador": 3034
+    },
+    {
+      "descricao": "Farmácia / Medicamentos",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "FARMACIA",
+        "MEDICAMENTO",
+        "REMEDIO"
+      ],
+      "acumulador": 3033
+    },
+    {
+      "descricao": "Aluguel / Locação de imóvel",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "ALUGUEL",
+        "LOCACAO IMOVEL",
+        "LOCACAO DE IMOVEL"
+      ],
+      "acumulador": 3045
+    },
+    {
+      "descricao": "Taxas diversas (despesa)",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "TAXA ",
+        "TARIFA"
+      ],
+      "acumulador": 3050
+    },
+    {
+      "descricao": "Confraternização",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "CONFRATER",
+        "FESTA COMEMORATIV"
+      ],
+      "acumulador": 3048
+    },
+    {
+      "descricao": "Manutenção de computadores / TI (despesa)",
+      "cfop": [
+        "1556",
+        "2556",
+        "1407",
+        "2407"
+      ],
+      "palavras_chave": [
+        "MANUT COMPUT",
+        "REPARO COMPUT",
+        "SUPORTE TI",
+        "SUPORTE INFORM"
+      ],
+      "acumulador": 2142
+    },
+    {
+      "descricao": "Móveis e utensílios (ativo)",
+      "cfop": [
+        "1551",
+        "2551",
+        "1406",
+        "2406"
+      ],
+      "palavras_chave": [
+        "MOVEL",
+        "MOVEI",
+        "UTENSILIO",
+        "CADEIRA",
+        "MESA ESCRIT",
+        "ARMARIO",
+        "SOFA"
+      ],
+      "acumulador": 2125
+    },
+    {
+      "descricao": "Computadores e acessórios (ativo)",
+      "cfop": [
+        "1551",
+        "2551",
+        "1406",
+        "2406"
+      ],
+      "palavras_chave": [
+        "COMPUTAD",
+        "NOTEBOOK",
+        "MONITOR",
+        "IMPRESSORA",
+        "SCANNER",
+        "NO-BREAK",
+        "NOBREAK"
+      ],
+      "acumulador": 2126
+    },
+    {
+      "descricao": "Veículos (ativo)",
+      "cfop": [
+        "1551",
+        "2551",
+        "1406",
+        "2406"
+      ],
+      "palavras_chave": [
+        "VEICULO",
+        "AUTOMOVEL",
+        "CAMINHAO",
+        "MOTOCICLETA",
+        "ONIBUS"
+      ],
+      "acumulador": 2127
+    },
+    {
+      "descricao": "Máquinas, equipamentos e ferramentas (ativo)",
+      "cfop": [
+        "1551",
+        "2551",
+        "1406",
+        "2406"
+      ],
+      "palavras_chave": [
+        "MAQUINA",
+        "EQUIPAMENTO",
+        "FERRAMENTA",
+        "GERADOR",
+        "COMPRESSOR"
+      ],
+      "acumulador": 2128
+    },
+    {
+      "descricao": "Instalações (ativo)",
+      "cfop": [
+        "1551",
+        "2551",
+        "1406",
+        "2406"
+      ],
+      "palavras_chave": [
+        "INSTALACAO",
+        "AR CONDICIONADO",
+        "CFTV",
+        "CAMERA DE SEGUR",
+        "ALARME",
+        "ELEVADOR"
+      ],
+      "acumulador": 2129
+    },
+    {
+      "descricao": "Construção em andamento (ativo)",
+      "cfop": [
+        "1551",
+        "2551",
+        "1406",
+        "2406"
+      ],
+      "palavras_chave": [
+        "CONSTRUCAO EM ANDAMENTO",
+        "OBRA EM ANDAMENTO"
+      ],
+      "acumulador": 2131
+    },
+    {
+      "descricao": "Construção / Obra (ativo)",
+      "cfop": [
+        "1551",
+        "2551",
+        "1406",
+        "2406"
+      ],
+      "palavras_chave": [
+        "CONSTRUCAO",
+        "OBRA",
+        "MAT DE CONSTRU"
+      ],
+      "acumulador": 2130
+    },
+    {
+      "descricao": "Benfeitoria em imóvel de terceiro (ativo)",
+      "cfop": [
+        "1551",
+        "2551",
+        "1406",
+        "2406"
+      ],
+      "palavras_chave": [
+        "BENFEITORIA"
+      ],
+      "acumulador": 3032
+    },
+    {
+      "descricao": "Honorários contábeis (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "CONTAB",
+        "HONORARIO CONTAB"
+      ],
+      "acumulador": 2106
+    },
+    {
+      "descricao": "Honorários profissionais (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "HONORARIO",
+        "ADVOCATICIO",
+        "JURIDICO",
+        "PROFISSIONAL LIBERAL"
+      ],
+      "acumulador": 2104
+    },
+    {
+      "descricao": "Frete (serviço tomado)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "FRETE",
+        "TRANSPORTADORA",
+        "TRANSP CARGA",
+        "LOGISTICA"
+      ],
+      "acumulador": 2112
+    },
+    {
+      "descricao": "Despesas com viagem (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "VIAGEM",
+        "HOSPEDAGEM",
+        "HOTEL",
+        "PASSAGEM AEREA",
+        "PASSAGEM AEREO"
+      ],
+      "acumulador": 2110
+    },
+    {
+      "descricao": "Vale transporte (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "VALE TRANSP",
+        "VALE-TRANSP"
+      ],
+      "acumulador": 2111
+    },
+    {
+      "descricao": "Assistência médica / Plano de saúde (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "ASSIST MED",
+        "PLANO SAUDE",
+        "UNIMED",
+        "CONVENIO MED",
+        "ODONTO",
+        "DENTAL"
+      ],
+      "acumulador": 2124
+    },
+    {
+      "descricao": "Propaganda e publicidade (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "PROPAGANDA",
+        "PUBLICIDADE",
+        "MARKETING",
+        "MIDIA"
+      ],
+      "acumulador": 2105
+    },
+    {
+      "descricao": "Eventos e treinamentos (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "EVENTO",
+        "TREINAMENTO",
+        "CAPACITACAO",
+        "SEMINARIO",
+        "PALESTRA",
+        "CURSO "
+      ],
+      "acumulador": 2116
+    },
+    {
+      "descricao": "Royalties / Franquias (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "ROYALT",
+        "FRANQUIA",
+        "LICENCA DE USO",
+        "LICENCIAMENTO"
+      ],
+      "acumulador": 2117
+    },
+    {
+      "descricao": "Assinaturas / Periódicos (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "ASSINATURA",
+        "REVISTA",
+        "JORNAL",
+        "PERIODICO"
+      ],
+      "acumulador": 2118
+    },
+    {
+      "descricao": "Processamento de dados / Sistemas / TI (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "PROCESSAMENTO DE DADO",
+        "SOFTWARE",
+        "SISTEMA",
+        "LICENCA TI",
+        "SUPORTE SISTEM"
+      ],
+      "acumulador": 2107
+    },
+    {
+      "descricao": "Manutenção de computadores com retenção (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "MANUT COMPUT",
+        "SUPORTE TI",
+        "ASSISTENCIA TECNICA",
+        "SUPORTE INFORM"
+      ],
+      "acumulador": 2134
+    },
+    {
+      "descricao": "Despesas com veículos (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "VEICULO",
+        "REBOQUE",
+        "GUINCHO",
+        "FUNILARIA",
+        "LAVAGEM"
+      ],
+      "acumulador": 2133
+    },
+    {
+      "descricao": "Conservação de bens/imóveis com ISS e INSS (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "CONSERV",
+        "MANUT PREDIAL",
+        "PINTURA PREDIAL",
+        "PREDIAL",
+        "REFORMA"
+      ],
+      "acumulador": 2103
+    },
+    {
+      "descricao": "Cesta básica (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "CESTA BASICA",
+        "CESTA BASI"
+      ],
+      "acumulador": 2109
+    },
+    {
+      "descricao": "Serviços digitais com retenção",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "SERVICO DIGITAL",
+        "STREAMING",
+        "PLATAFORMA DIGITAL"
+      ],
+      "acumulador": 3060
+    },
+    {
+      "descricao": "Taxas diversas (serviço)",
+      "cfop": [
+        "1933",
+        "2933"
+      ],
+      "palavras_chave": [
+        "TAXA ",
+        "TARIFA"
+      ],
+      "acumulador": 3062
+    }
   ],
-
   "regras_por_cfop_ncm": [],
-
   "regras_por_fornecedor": [],
-
   "regras_por_fornecedor_cfop": [
     {
       "_exemplo": "Descomente e ajuste para fornecedores com regra específica",
       "descricao": "EXEMPLO – Fornecedor XYZ com CFOP diferente do padrão",
       "cnpj": "00000000000000",
-      "cfop": ["1102"],
+      "cfop": [
+        "1102"
+      ],
       "acumulador": 10,
       "_ativo": false
     }
   ],
-
   "regras_por_fornecedor_ncm": [],
-
   "regras_especificas": []
 }

@@ -7,7 +7,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="/static/js/app.js?v=29"></script>
+  <script src="/static/js/app.js?v=31"></script>
   <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js" defer></script>
   <style>
     :root {
@@ -488,7 +488,10 @@
     ═══════════════════════════════════════════════════════════════ -->
     <div x-show="page==='regras'">
       <div class="page-header">
-        <h4><i class="bi bi-sliders2 me-2 text-primary"></i>Regras de Acumuladores</h4>
+        <div>
+          <h4 class="mb-1"><i class="bi bi-sliders2 me-2 text-primary"></i>Regras de Acumuladores</h4>
+          <div class="small text-secondary">As regras sao aplicadas por tipo de atividade do cliente (perfil CNAE), com prioridade: cliente > atividade > global.</div>
+        </div>
         <div class="d-flex gap-2">
           <button class="btn btn-sm btn-outline-secondary" @click="forceReloadRules()">
             <i class="bi bi-arrow-clockwise"></i>
@@ -1019,6 +1022,23 @@
                       </div>
                     </div>
                   </div>
+
+                  <template x-if="result.ia_auto && result.ia_auto.ativado">
+                    <div class="card p-3 mb-3 border-info">
+                      <h6 class="fw-bold text-info mb-2">
+                        <i class="bi bi-cpu me-1"></i>
+                        Classificação automática por IA
+                      </h6>
+                      <p class="small text-secondary mb-2">
+                        Modo: <strong x-text="result.ia_auto.modo || 'n/a'"></strong>
+                        <span class="mx-2">•</span>
+                        Itens analisados: <strong x-text="result.ia_auto.itens_analisados || 0"></strong>
+                        <span class="mx-2">•</span>
+                        Regras adicionadas: <strong x-text="result.ia_auto.regras_adicionadas || 0"></strong>
+                      </p>
+                      <p class="small mb-0 text-muted" x-show="result.ia_auto.aviso" x-text="result.ia_auto.aviso"></p>
+                    </div>
+                  </template>
 
                   <!-- Alertas -->
                   <template x-if="result.alertas.length > 0">
@@ -1935,9 +1955,9 @@
               <input type="month" class="form-control" x-model="baixarMesAno">
               <div class="form-text text-warning">
                 <i class="bi bi-info-circle me-1"></i>
-                O sistema percorre todos os documentos a partir do NSU 0 para encontrar
-                as NF-e do mês selecionado. Pode levar mais tempo em empresas com muitas notas.
-                O NSU salvo do cliente <strong>não será alterado</strong>.
+                O sistema pode percorrer muitos documentos para localizar o mês selecionado.
+                Em consultas longas, o progresso de NSU é salvo automaticamente para retomar do ponto anterior.
+                O NSU do cliente também é atualizado automaticamente após o download.
               </div>
             </div>
 
@@ -1945,6 +1965,22 @@
               <label class="form-label small fw-semibold">Senha do certificado</label>
               <input type="password" class="form-control" x-model="baixarSenha"
                      placeholder="Senha do arquivo PFX" autocomplete="current-password">
+            </div>
+
+            <div class="alert alert-light border small mb-3">
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <i class="bi bi-clock-history"></i>
+                <strong>Status de consulta SEFAZ</strong>
+                <span x-show="selectedCooldownActive()" class="badge bg-warning text-dark">Cooldown ativo</span>
+                <span x-show="!selectedCooldownActive()" class="badge bg-success">Disponível</span>
+              </div>
+              <div x-show="selectedCooldownActive()" class="text-muted">
+                Liberação prevista para <strong x-text="formatCooldownUntil(baixarCooldownUntil)"></strong>
+                <span x-show="selectedCooldownRemainingText()"> (restante: <strong x-text="selectedCooldownRemainingText()"></strong>)</span>.
+              </div>
+              <div x-show="!selectedCooldownActive()" class="text-muted">
+                Sem bloqueio ativo para este CNPJ no momento.
+              </div>
             </div>
 
             <!-- Resultado -->
@@ -2039,7 +2075,7 @@
           <div class="modal-footer">
             <button class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
             <button class="btn btn-success" @click="baixarXml()"
-                    :disabled="baixandoXml || (baixarModo === 'mes' && !baixarMesAno)">
+                  :disabled="baixandoXml || selectedCooldownActive() || (baixarModo === 'mes' && !baixarMesAno)">
               <span x-show="baixandoXml" class="spinner-border spinner-border-sm me-1"></span>
               <i x-show="!baixandoXml" class="bi bi-cloud-download me-1"></i>
               <span x-text="baixandoXml ? 'Baixando...' : 'Iniciar Download'"></span>
@@ -2088,8 +2124,8 @@
               <input type="month" class="form-control" x-model="baixarLoteMesAno">
               <div class="form-text text-warning">
                 <i class="bi bi-info-circle me-1"></i>
-                O sistema percorre todos os documentos a partir do NSU 0 para cada empresa.
-                Pode levar mais tempo. O NSU salvo de cada cliente <strong>não será alterado</strong>.
+                O sistema pode percorrer muitos documentos para cada empresa ao buscar por mês.
+                O progresso de NSU é salvo para retomada e o NSU de cada cliente é atualizado automaticamente.
               </div>
             </div>
 
@@ -2130,6 +2166,7 @@
                       <th>CNPJ</th>
                       <th>Cliente</th>
                       <th>Status</th>
+                      <th>Cooldown até</th>
                       <th>NF-e</th>
                       <th>Pasta destino</th>
                     </tr>
@@ -2140,7 +2177,13 @@
                         <td class="font-monospace small" x-text="r.cnpj"></td>
                         <td class="small" x-text="r.razao_social || 'Sem razão social'"></td>
                         <td>
-                          <span :class="r.ok ? 'badge bg-success' : 'badge bg-danger'" x-text="r.ok ? 'OK' : 'Falhou'"></span>
+                          <span x-show="r.cooldown" class="badge bg-warning text-dark">Cooldown</span>
+                          <span x-show="!r.cooldown" :class="r.ok ? 'badge bg-success' : 'badge bg-danger'" x-text="r.ok ? 'OK' : 'Falhou'"></span>
+                        </td>
+                        <td class="small">
+                          <span x-show="r.cooldown_until" x-text="formatCooldownUntil(r.cooldown_until)"></span>
+                          <span x-show="!r.cooldown_until" class="text-muted">-</span>
+                          <div x-show="r.cooldown && cooldownRemainingText(r)" class="text-muted" x-text="'Restante: ' + cooldownRemainingText(r)"></div>
                         </td>
                         <td class="small" x-text="r.notas_baixadas || 0"></td>
                         <td class="font-monospace small" style="word-break:break-all" x-text="r.pasta_destino"></td>

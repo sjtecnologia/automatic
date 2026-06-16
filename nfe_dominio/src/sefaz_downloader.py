@@ -18,6 +18,7 @@ import logging
 import os
 import re
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Callable, Optional
@@ -165,19 +166,31 @@ def baixar_nfes(
                        O ult_nsu do cliente NÃO é atualizado neste modo.
 
     Retorna dict com:
-        ok, notas_baixadas, ult_nsu, arquivos, erros, avisos, ignoradas
+        ok, notas_baixadas, ult_nsu, arquivos, erros, avisos, ignoradas, scan_completo
     """
     import requests  # importação local para não quebrar se não instalado
 
     cnpj = _apenas_digitos(cnpj)
     Path(output_dir).mkdir(parents=True, exist_ok=True)
 
-    # Quando filtrando por mês, percorre desde o início e aumenta o limite
+    # No modo mensal, permite retomada via ult_nsu e aumenta o limite.
     if mes_ano:
-        nsu_atual = "000000000000000"
+        nsu_atual = str(ult_nsu or "0").zfill(15)
         max_paginas = max(max_paginas, 200)
     else:
         nsu_atual = str(ult_nsu).zfill(15)
+
+    # Reduz risco de cStat=656 em consultas longas, com pacing entre requisições.
+    try:
+        base_interval = float(os.environ.get("NFE_SEFAZ_REQUEST_INTERVAL_SECONDS", "0.35"))
+    except Exception:
+        base_interval = 0.35
+    try:
+        monthly_interval = float(os.environ.get("NFE_SEFAZ_MONTHLY_REQUEST_INTERVAL_SECONDS", "1.20"))
+    except Exception:
+        monthly_interval = 1.20
+    request_interval = monthly_interval if mes_ano else base_interval
+    request_interval = max(0.0, min(request_interval, 10.0))
 
     cert_pem = key_pem = None
     arquivos:   list[str] = []
@@ -186,6 +199,7 @@ def baixar_nfes(
     notas_baixadas = 0
     ignoradas  = 0    # docs ignorados por não pertencerem ao mês filtrado
     cooldown   = False  # True quando SEFAZ retorna 656 (rate-limit)
+    scan_completo = False
 
     url = SEFAZ_URL.get(tp_amb, SEFAZ_URL["1"])
     headers = {
@@ -201,7 +215,10 @@ def baixar_nfes(
     try:
         cert_pem, key_pem = _pfx_to_pem(pfx_path, pfx_password)
 
-        for _ in range(max_paginas):
+        for pagina in range(max_paginas):
+            if pagina > 0 and request_interval > 0:
+                time.sleep(request_interval)
+
             body = _soap_body(cnpj, uf, nsu_atual, tp_amb)
 
             try:
@@ -251,6 +268,7 @@ def baixar_nfes(
             if c_stat == "137":
                 _log("Todos os documentos já foram baixados.")
                 nsu_atual = ult_nsu_resp
+                scan_completo = True
                 break
 
             # 656 = Consumo Indevido (rate-limit: serviço chamado sem docs novos)
@@ -302,6 +320,7 @@ def baixar_nfes(
 
             # Se já chegou ao máximo do SEFAZ, parar
             if max_nsu and nsu_atual >= max_nsu:
+                scan_completo = True
                 break
 
     except ImportError:
@@ -317,6 +336,7 @@ def baixar_nfes(
         "cooldown":       cooldown,
         "notas_baixadas": notas_baixadas,
         "ult_nsu":        nsu_atual,
+        "scan_completo":  scan_completo,
         "arquivos":       arquivos,
         "erros":          erros,
         "avisos":         avisos,
