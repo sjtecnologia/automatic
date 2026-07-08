@@ -156,6 +156,17 @@ def gerar_txt(
         for item in nf.itens:
             acumulador, motivo = rules_engine.explain_accumulator(nf, item)
 
+            # Quando existir ajuste manual aprovado para o item, ele prevalece
+            # na geracao do TXT desta execucao.
+            acumulador_forcado = getattr(item, "acumulador_forcado", None)
+            if acumulador_forcado is not None:
+                try:
+                    acumulador = int(acumulador_forcado)
+                    motivo_forcado = str(getattr(item, "motivo_forcado", "")).strip()
+                    motivo = f"[Ajuste manual] {motivo_forcado}".strip()
+                except Exception:
+                    pass
+
             if verbose:
                 status_str = "CANCELADA" if nf.situacao == 2 else "OK"
                 print(

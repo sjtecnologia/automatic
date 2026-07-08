@@ -24,6 +24,15 @@ CREATE TABLE IF NOT EXISTS clientes (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS cliente_certificados (
+  cnpj VARCHAR(14) PRIMARY KEY,
+  cert_filename TEXT NOT NULL DEFAULT 'cert.pfx',
+  cert_blob_enc BYTEA NOT NULL,
+  cert_sha256 VARCHAR(64) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Índices para consulta por CNAE principal (ex: filtrar clientes por atividade)
 CREATE INDEX IF NOT EXISTS idx_clientes_cnae_principal ON clientes (cnae_principal_codigo)
   WHERE cnae_principal_codigo <> '';

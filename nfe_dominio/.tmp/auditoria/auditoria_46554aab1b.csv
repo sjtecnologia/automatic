@@ -1,0 +1,2 @@
+cliente_cnpj;razao_social;n_nf;serie;data;item_indice;cfop;ncm;codigo_item;produto;acumulador_aplicado;motivo;alerta_pendente
+12345678000199;FORNECEDOR TESTE LTDA;12345;1;16/06/2026;1;5102;84716052;ABC123;PRODUTO TESTE;2115;[Regra CFOP] Compra de mercadorias para comercialização (dentro do estado);0

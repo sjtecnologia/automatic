@@ -7,7 +7,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="/static/js/app.js?v=31"></script>
+    <script src="/static/js/app.js?v=72"></script>
   <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js" defer></script>
   <style>
     :root {
@@ -111,6 +111,9 @@
     /* Priority legend */
     .priority-list li { font-size: .8rem; padding: 2px 0; color: #475569; }
     .priority-list .num { display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; background: #1d4ed8; color: #fff; font-size: .65rem; font-weight: 700; margin-right: 6px; }
+
+    /* Review screen */
+    .review-screen-table { max-height: calc(100vh - 330px); overflow: auto; }
   </style>
 </head>
 
@@ -156,23 +159,26 @@
       <div class="sub">Importador Leiaute 2.0</div>
     </div>
     <nav class="sidebar-nav">
-      <a :class="{active: page==='dashboard'}" @click="setPage('dashboard')">
+      <a x-show="hasPermission('dashboard.view')" :class="{active: page==='dashboard'}" @click="setPage('dashboard')">
         <i class="bi bi-grid-1x2"></i> Dashboard
       </a>
-      <a :class="{active: page==='regras'}" @click="setPage('regras')">
+      <a x-show="hasPermission('regras.read')" :class="{active: page==='regras'}" @click="setPage('regras')">
         <i class="bi bi-sliders2"></i> Regras
       </a>
-      <a :class="{active: page==='processar'}" @click="setPage('processar')">
+      <a x-show="hasPermission('processar.execute')" :class="{active: page==='processar'}" @click="setPage('processar')">
         <i class="bi bi-arrow-right-circle"></i> Gerar TXT
       </a>
-      <a :class="{active: page==='simulador'}" @click="setPage('simulador')">
-        <i class="bi bi-search"></i> Simulador
-      </a>
-      <a :class="{active: page==='ia'}" @click="setPage('ia')">
-        <i class="bi bi-stars"></i> Agente IA
-      </a>
-      <a :class="{active: page==='clientes'}" @click="setPage('clientes')">
+      <a x-show="hasPermission('clientes.read')" :class="{active: page==='clientes'}" @click="setPage('clientes')">
         <i class="bi bi-building"></i> Clientes
+      </a>
+      <a x-show="hasPermission('certificados.manage')" :class="{active: page==='certificados'}" @click="setPage('certificados')">
+        <i class="bi bi-file-earmark-lock"></i> Certificados
+      </a>
+      <a x-show="hasPermission('usuarios.manage')" :class="{active: page==='usuarios'}" @click="setPage('usuarios')">
+        <i class="bi bi-people"></i> Usuários
+      </a>
+      <a x-show="hasPermission('settings.read')" :class="{active: page==='configuracoes'}" @click="setPage('configuracoes')">
+        <i class="bi bi-gear"></i> Configurações
       </a>
     </nav>
     <div class="sidebar-footer">
@@ -190,6 +196,14 @@
 
   <!-- MAIN CONTENT -->
   <main class="content flex-grow-1">
+
+    <div x-show="page==='sem_acesso'" class="card p-4 border-0 shadow-sm">
+      <h4 class="mb-2"><i class="bi bi-shield-lock me-2 text-danger"></i>Sem acesso a módulos</h4>
+      <p class="text-secondary mb-0">
+        Seu usuário está autenticado, mas não possui permissões suficientes para acessar os processos disponíveis.
+        Solicite ao administrador a liberação dos módulos necessários.
+      </p>
+    </div>
 
     <!-- ════════════════════════════════════════════════════════════
          DASHBOARD
@@ -878,7 +892,25 @@
         <h4><i class="bi bi-arrow-right-circle me-2 text-primary"></i>Gerar TXT para Domínio</h4>
       </div>
 
-      <div class="row g-3">
+      <ul class="nav nav-pills mb-3">
+        <li class="nav-item">
+          <a class="nav-link" href="#"
+             :class="{active: processScreen==='operacao'}"
+             @click.prevent="processScreen='operacao'">
+            <i class="bi bi-sliders me-1"></i>Processamento
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#"
+             :class="{active: processScreen==='revisao', disabled: !reviewActive}"
+             @click.prevent="if (reviewActive) processScreen='revisao'">
+            <i class="bi bi-pencil-square me-1"></i>Revisão ampliada
+          </a>
+        </li>
+      </ul>
+
+      <div x-show="processScreen==='operacao'">
+        <div class="row g-3">
         <!-- Form -->
         <div class="col-lg-6">
           <div class="card p-4">
@@ -919,20 +951,21 @@
                 </template>
               </select>
 
-              <label class="form-label fw-semibold small">Caminho da pasta com os XMLs</label>
+              <label class="form-label fw-semibold small">Caminho da pasta com os XMLs (Windows)</label>
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-folder2"></i></span>
                 <input type="text" class="form-control" x-model="pastaXml"
-                       placeholder="/Users/usuario/xmls_jan_2026"
+                    placeholder="C:\\XMLs\\Empresa\\NF-e"
                        @keydown.enter="processar()">
                 <button class="btn btn-outline-secondary" type="button"
-                        @click="pickPastaXml()" :disabled="pickingPastaXml" title="Selecionar pasta">
-                  <span x-show="pickingPastaXml" class="spinner-border spinner-border-sm"></span>
-                  <i x-show="!pickingPastaXml" class="bi bi-search"></i>
+                        @click="chooseFolder('pastaXml', pastaXml)" :disabled="folderBrowserLoading" title="Selecionar pasta">
+                  <span x-show="folderBrowserLoading" class="spinner-border spinner-border-sm me-1"></span>
+                  <i x-show="!folderBrowserLoading" class="bi bi-search me-1"></i>
+                  Pesquisar
                 </button>
               </div>
               <div class="text-secondary small mt-1">
-                A busca é recursiva. A pasta é definida por cliente e você pode ajustá-la no botão de busca.
+                A busca é recursiva. Informe o caminho manualmente neste campo.
               </div>
               <button class="btn btn-primary w-100 mt-3" @click="processar()"
                       :disabled="processing || !processClienteCnpj || !pastaXml.trim()">
@@ -992,36 +1025,95 @@
               <!-- Success -->
               <template x-if="result.ok">
                 <div>
-                  <div class="card p-4 mb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                      <h6 class="fw-bold mb-0 text-success">
-                        <i class="bi bi-check-circle-fill me-2"></i>Processado com sucesso!
-                      </h6>
-                      <a :href="'/api/download/'+result.uid" class="btn btn-primary">
-                        <i class="bi bi-download me-1"></i>Baixar TXT
-                      </a>
+                  <div class="alert alert-info py-2 small mb-3" x-show="result.message" x-text="result.message"></div>
+                  <template x-if="result.preparacao">
+                    <div>
+                      <div class="card p-4 mb-3 border-warning">
+                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                          <h6 class="fw-bold mb-0 text-warning">
+                            <i class="bi bi-pencil-square me-2"></i>Prévia pronta para revisão
+                          </h6>
+                          <button class="btn btn-warning"
+                                  @click="processScreen='revisao'">
+                            <i class="bi bi-arrows-fullscreen me-1"></i>Abrir revisão em tela ampla
+                          </button>
+                        </div>
+                        <div class="alert alert-warning py-2 small mb-3">
+                          A revisão foi movida para a aba <strong>Revisão ampliada</strong>, com mais espaço para leitura e edição.
+                        </div>
+                        <div class="row g-2 text-center mb-3">
+                          <div class="col-4">
+                            <div class="result-stat">
+                              <div class="n text-primary" x-text="result.notas"></div>
+                              <div class="l">Notas</div>
+                            </div>
+                          </div>
+                          <div class="col-4">
+                            <div class="result-stat">
+                              <div class="n text-success" x-text="result.itens"></div>
+                              <div class="l">Itens</div>
+                            </div>
+                          </div>
+                          <div class="col-4">
+                            <div class="result-stat">
+                              <div class="n text-secondary" x-text="reviewRowsChanged().length"></div>
+                              <div class="l">Alterados</div>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                          <div class="small text-secondary">
+                            Linhas em revisão: <strong x-text="result.review_rows ? result.review_rows.length : 0"></strong>
+                          </div>
+                          <button class="btn btn-outline-primary btn-sm"
+                                  @click="processScreen='revisao'">
+                            Continuar revisão
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <div class="row g-2 text-center">
-                      <div class="col-4">
-                        <div class="result-stat">
-                          <div class="n text-primary" x-text="result.notas"></div>
-                          <div class="l">Notas</div>
+                  </template>
+
+                  <template x-if="!result.preparacao">
+                    <div class="card p-4 mb-3">
+                      <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="fw-bold mb-0 text-success">
+                          <i class="bi bi-check-circle-fill me-2"></i>Processado com sucesso!
+                        </h6>
+                        <div class="d-flex gap-2">
+                          <a :href="'/api/auditoria/'+result.uid" class="btn btn-outline-primary">
+                            <i class="bi bi-clipboard-data me-1"></i>Baixar auditoria
+                          </a>
+                          <a :href="'/api/download/'+result.uid" class="btn btn-primary">
+                            <i class="bi bi-download me-1"></i>Baixar TXT
+                          </a>
                         </div>
                       </div>
-                      <div class="col-4">
-                        <div class="result-stat">
-                          <div class="n text-success" x-text="result.itens"></div>
-                          <div class="l">Itens</div>
-                        </div>
+                      <div class="alert alert-info py-2 small mb-3">
+                        A auditoria do arquivo gerado fica disponível neste bloco. Clique em <strong>Baixar auditoria</strong> para revisar as divergências.
                       </div>
-                      <div class="col-4">
-                        <div class="result-stat">
-                          <div class="n text-secondary" x-text="result.canceladas"></div>
-                          <div class="l">Canceladas</div>
+                      <div class="row g-2 text-center">
+                        <div class="col-4">
+                          <div class="result-stat">
+                            <div class="n text-primary" x-text="result.notas"></div>
+                            <div class="l">Notas</div>
+                          </div>
+                        </div>
+                        <div class="col-4">
+                          <div class="result-stat">
+                            <div class="n text-success" x-text="result.itens"></div>
+                            <div class="l">Itens</div>
+                          </div>
+                        </div>
+                        <div class="col-4">
+                          <div class="result-stat">
+                            <div class="n text-secondary" x-text="result.canceladas"></div>
+                            <div class="l">Canceladas</div>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </template>
 
                   <template x-if="result.ia_auto && result.ia_auto.ativado">
                     <div class="card p-3 mb-3 border-info">
@@ -1035,6 +1127,8 @@
                         Itens analisados: <strong x-text="result.ia_auto.itens_analisados || 0"></strong>
                         <span class="mx-2">•</span>
                         Regras adicionadas: <strong x-text="result.ia_auto.regras_adicionadas || 0"></strong>
+                        <span class="mx-2">•</span>
+                        Auditoria: <strong x-text="result.auditoria_pendentes || 0"></strong> pendência(s)
                       </p>
                       <p class="small mb-0 text-muted" x-show="result.ia_auto.aviso" x-text="result.ia_auto.aviso"></p>
                     </div>
@@ -1079,10 +1173,154 @@
             </div>
           </template>
         </div>
-      </div><!-- /row -->
+        </div><!-- /row -->
+      </div>
+
+      <div x-show="processScreen==='revisao'">
+        <template x-if="result && result.ok && result.preparacao && Array.isArray(result.review_rows)">
+          <div class="card p-4 mb-3 border-warning">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+              <h6 class="fw-bold mb-0 text-warning">
+                <i class="bi bi-pencil-square me-2"></i>Prévia pronta para revisão
+              </h6>
+              <div class="d-flex gap-2">
+                <button class="btn btn-outline-secondary"
+                        @click="processScreen='operacao'">
+                  <i class="bi bi-arrow-left me-1"></i>Voltar ao processamento
+                </button>
+                <button class="btn btn-primary"
+                        @click="confirmarRevisao()"
+                        :disabled="reviewSaving || reviewHasMissingReason() || reviewHasInvalidAccumulator()">
+                  <template x-if="!reviewSaving">
+                    <span><i class="bi bi-check2-circle me-1"></i>Confirmar revisão e gerar TXT</span>
+                  </template>
+                  <template x-if="reviewSaving">
+                    <span><span class="spinner-border spinner-border-sm me-2"></span>Gerando TXT…</span>
+                  </template>
+                </button>
+              </div>
+            </div>
+
+            <div class="alert alert-warning py-2 small mb-3">
+              Ajuste os acumuladores antes de gerar o TXT. Toda linha alterada precisa de um motivo para registrar a regra aplicada.
+            </div>
+            <template x-if="reviewHasInvalidAccumulator()">
+              <div class="alert alert-danger py-2 small mb-3">
+                Existe linha alterada com acumulador inválido. Informe um número válido antes de confirmar.
+              </div>
+            </template>
+            <template x-if="reviewHasMissingReason()">
+              <div class="alert alert-danger py-2 small mb-3">
+                Informe o motivo de todas as linhas alteradas antes de confirmar.
+              </div>
+            </template>
+
+            <div class="row g-2 text-center mb-3">
+              <div class="col-4">
+                <div class="result-stat">
+                  <div class="n text-primary" x-text="result.notas"></div>
+                  <div class="l">Notas</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="result-stat">
+                  <div class="n text-success" x-text="result.itens"></div>
+                  <div class="l">Itens</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="result-stat">
+                  <div class="n text-secondary" x-text="reviewRowsChanged().length"></div>
+                  <div class="l">Alterados</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-responsive review-screen-table">
+              <table class="table table-sm align-middle mb-0 review-table">
+                <thead class="table-light sticky-top">
+                  <tr>
+                    <th>NF / Item</th>
+                    <th>Fornecedor</th>
+                    <th>Produto</th>
+                    <th style="width: 160px;">CFOP / NCM</th>
+                    <th style="width: 95px;">Atual</th>
+                    <th style="width: 110px;">Novo</th>
+                    <th style="width: 260px;">Motivo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="(row, idx) in result.review_rows" :key="idx">
+                    <tr :class="{'table-warning': String(row.acumulador_novo) !== String(row.acumulador_atual)}">
+                      <td>
+                        <div class="small fw-semibold" x-text="`NF ${row.n_nf || ''} / item ${row.item_indice || ''}`"></div>
+                        <div class="text-secondary small" x-text="row.serie ? 'Série ' + row.serie : ''"></div>
+                      </td>
+                      <td>
+                        <div class="small fw-semibold" x-text="row.razao_social || '-'"></div>
+                        <div class="text-secondary small" x-text="row.cliente_cnpj || ''"></div>
+                      </td>
+                      <td>
+                        <div class="small text-truncate" style="max-width: 420px;" x-text="row.produto || '-' "></div>
+                      </td>
+                      <td>
+                        <div class="d-flex flex-column gap-1 small">
+                          <span class="badge text-bg-light align-self-start" x-text="'CFOP ' + (row.cfop || '-')"></span>
+                          <span class="badge text-bg-light align-self-start" x-text="'NCM ' + (row.ncm || '-')"></span>
+                        </div>
+                      </td>
+                      <td><span class="badge text-bg-light" x-text="row.acumulador_atual"></span></td>
+                      <td>
+                        <div class="d-flex gap-1 align-items-start">
+                          <div class="flex-grow-1">
+                            <input type="number" class="form-control form-control-sm"
+                                   x-model.number="row.acumulador_novo">
+                            <div class="small text-muted mt-1" x-show="row.acumulador_sugerido !== undefined && row.acumulador_sugerido !== null && String(row.acumulador_sugerido) !== String(row.acumulador_atual)">
+                              Sugestão IA: <span class="fw-semibold" x-text="row.acumulador_sugerido"></span>
+                              <span class="badge text-bg-light ms-1"
+                                    x-show="row.modo_sugerido"
+                                    x-text="row.modo_sugerido === 'github' ? 'GitHub' : (row.modo_sugerido === 'ollama' ? 'Ollama' : (row.modo_sugerido === 'heuristica' ? 'Heurística' : 'Regras'))">
+                              </span>
+                            </div>
+                            <div class="small text-muted" x-show="row.motivo_sugerido && String(row.acumulador_sugerido) !== String(row.acumulador_atual)" x-text="row.motivo_sugerido"></div>
+                            <div class="small mt-1 text-secondary" x-show="row.sugestao_feedback" x-text="row.sugestao_feedback"></div>
+                          </div>
+                          <button type="button"
+                                  class="btn btn-outline-secondary btn-sm"
+                                  :disabled="row._sugerindo"
+                                  @click="sugerirAcumuladorLinha(row)">
+                            <template x-if="!row._sugerindo">
+                              <span>IA</span>
+                            </template>
+                            <template x-if="row._sugerindo">
+                              <span class="spinner-border spinner-border-sm"></span>
+                            </template>
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <textarea class="form-control form-control-sm" rows="2"
+                                  placeholder="Explique o ajuste"
+                                  x-model="row.motivo_ajuste"></textarea>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="!result || !result.ok || !result.preparacao">
+          <div class="card p-4 text-secondary">
+            <i class="bi bi-info-circle me-2"></i>
+            Nenhuma prévia pendente de revisão no momento.
+          </div>
+        </template>
+      </div>
 
       <!-- Import instructions -->
-      <div class="card p-4 mt-3">
+      <div class="card p-4 mt-3" x-show="processScreen==='operacao'">
         <h6 class="fw-bold mb-3"><i class="bi bi-info-circle me-1 text-primary"></i>Como importar no Domínio</h6>
         <div class="row g-3">
           <div class="col-md-4">
@@ -1505,19 +1743,21 @@
         <h4>
           <i class="bi bi-building me-2 text-primary"></i>Clientes do Escritório
           <span class="badge bg-dark-subtle text-dark ms-2" x-text="'Total: ' + clientes.length"></span>
+          <span class="badge bg-primary-subtle text-primary-emphasis ms-2" x-text="'Exibindo: ' + clientesFiltradosOrdenados().length"></span>
         </h4>
         <div class="d-flex gap-2">
-          <button class="btn btn-success btn-sm" @click="baixarLoteModalAbrir()"
+          <button x-show="hasPermission('sefaz.download')" class="btn btn-success btn-sm" @click="baixarLoteModalAbrir()"
                   title="Baixar XMLs de todos os clientes com certificado configurado">
             <i class="bi bi-cloud-arrow-down me-1"></i>Baixar XML em Lote
           </button>
-          <button class="btn btn-outline-danger btn-sm" @click="limparTodosClientes()" title="Temporario: limpar todos os clientes para reimportacao">
-            <i class="bi bi-exclamation-triangle me-1"></i>Limpar Tabela (temporario)
-          </button>
-          <button class="btn btn-outline-primary btn-sm" @click="importModalAbrir()">
+          <button x-show="hasPermission('clientes.import')" class="btn btn-outline-primary btn-sm" @click="importModalAbrir()">
             <i class="bi bi-folder2-open me-1"></i>Importar por Pastas
           </button>
-          <button class="btn btn-primary btn-sm" @click="clienteFormAbrir()">
+            <button x-show="hasPermission('certificados.manage')" class="btn btn-outline-info btn-sm" @click="certUploadModalAbrir()"
+                  title="Buscar certificados em pastas para incluir ou atualizar">
+            <i class="bi bi-file-earmark-lock me-1"></i>Atualizar Certificados
+          </button>
+          <button x-show="hasPermission('clientes.write')" class="btn btn-primary btn-sm" @click="clienteFormAbrir()">
             <i class="bi bi-plus-lg me-1"></i>Novo Cliente
           </button>
         </div>
@@ -1525,6 +1765,45 @@
 
       <!-- Lista -->
       <div class="card mb-4">
+        <div class="card-header bg-white border-bottom">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold mb-1">Buscar</label>
+              <input type="text"
+                     class="form-control form-control-sm"
+                     x-model="clienteFiltroBusca"
+                     placeholder="Razão social, CNPJ, CNAE, UF...">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold mb-1">Certificado</label>
+              <select class="form-select form-select-sm" x-model="clienteFiltroCertificado">
+                <option value="todos">Todos</option>
+                <option value="com">Somente com certificado</option>
+                <option value="sem">Somente sem certificado</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold mb-1">Ordenar por</label>
+              <select class="form-select form-select-sm" x-model="clienteOrdenarPor">
+                <option value="razao_social">Nome (Razão Social)</option>
+                <option value="cnpj">CNPJ</option>
+                <option value="cnae">CNAE Principal</option>
+                <option value="uf">UF</option>
+                <option value="tp_amb">Ambiente</option>
+                <option value="certificado">Certificado</option>
+                <option value="ult_nsu">Último NSU</option>
+                <option value="ativo">Ativo</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold mb-1">Direção</label>
+              <select class="form-select form-select-sm" x-model="clienteOrdenarDir">
+                <option value="asc">Crescente</option>
+                <option value="desc">Decrescente</option>
+              </select>
+            </div>
+          </div>
+        </div>
         <div class="card-body p-0">
           <div class="table-responsive">
             <table class="table table-hover mb-0">
@@ -1542,10 +1821,10 @@
                 </tr>
               </thead>
               <tbody>
-                <template x-if="clientes.length === 0">
+                <template x-if="clientesFiltradosOrdenados().length === 0">
                   <tr><td colspan="9" class="text-center py-4 text-muted small">Nenhum cliente cadastrado.</td></tr>
                 </template>
-                <template x-for="c in clientes" :key="c.cnpj">
+                <template x-for="c in clientesFiltradosOrdenados()" :key="c.cnpj">
                   <tr>
                     <td class="font-monospace small" x-text="c.cnpj"></td>
                     <td x-text="c.razao_social || '—'"></td>
@@ -1568,20 +1847,20 @@
                     </td>
                     <td>
                       <div class="d-flex gap-1">
-                        <button class="btn btn-sm btn-outline-primary" title="Editar"
+                        <button x-show="hasPermission('clientes.write')" class="btn btn-sm btn-outline-primary" title="Editar"
                                 @click="clienteFormAbrir(c)">
                           <i class="bi bi-pencil"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-info" title="Certificado"
+                        <button x-show="hasPermission('certificados.manage')" class="btn btn-sm btn-outline-info" title="Certificado"
                                 @click="certModalAbrir(c)">
                           <i class="bi bi-shield-lock"></i>
                         </button>
-                        <button class="btn btn-sm btn-success" title="Baixar NF-e do SEFAZ"
+                        <button x-show="hasPermission('sefaz.download')" class="btn btn-sm btn-success" title="Baixar NF-e do SEFAZ"
                                 @click="baixarModalAbrir(c)"
                                 :disabled="!c.cert_path">
                           <i class="bi bi-cloud-download"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-danger" title="Remover"
+                        <button x-show="hasPermission('clientes.delete')" class="btn btn-sm btn-outline-danger" title="Remover"
                                 @click="deleteCliente(c.cnpj)">
                           <i class="bi bi-trash"></i>
                         </button>
@@ -1595,6 +1874,262 @@
         </div>
       </div>
     </div><!-- /clientes -->
+
+    <!-- DASHBOARD DE CERTIFICADOS -->
+    <div x-show="page==='certificados'">
+      <div class="page-header">
+        <h4>
+          <i class="bi bi-file-earmark-lock me-2 text-success"></i>Dashboard de Certificados
+          <span class="badge bg-dark-subtle text-dark ms-2" x-text="'Total: ' + (certListaTodos.length || 0)"></span>
+          <span class="badge bg-success-subtle text-success-emphasis ms-2" x-text="'Com cert: ' + (certListaTodos.filter(c => c.tem_certificado).length || 0)"></span>
+          <span class="badge bg-warning-subtle text-warning-emphasis ms-2" x-text="'Sem cert: ' + (certListaTodos.filter(c => !c.tem_certificado).length || 0)"></span>
+        </h4>
+        <button x-show="hasPermission('certificados.manage')" class="btn btn-primary btn-sm" @click="certUploadModalAbrir()">
+          <i class="bi bi-cloud-upload me-1"></i>Upload Manual
+        </button>
+      </div>
+
+      <!-- Filtros -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="row g-2">
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold mb-1">Buscar</label>
+              <input type="text" class="form-control form-control-sm" x-model="certFiltroBusca" 
+                     placeholder="CNPJ ou Razão Social...">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold mb-1">Status</label>
+              <select class="form-select form-select-sm" x-model="certFiltroStatus">
+                <option value="todos">Todos</option>
+                <option value="com">Somente com certificado</option>
+                <option value="sem">Somente sem certificado</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold mb-1">Ativo</label>
+              <select class="form-select form-select-sm" x-model="certFiltroAtivo">
+                <option value="todos">Todos</option>
+                <option value="ativo">Apenas ativos</option>
+                <option value="inativo">Apenas inativos</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabela -->
+      <div class="card">
+        <div class="table-wrap border-top">
+          <table class="table table-sm mb-0 align-middle">
+            <thead>
+              <tr>
+                <th>CNPJ</th>
+                <th>Razão Social</th>
+                <th>Status</th>
+                <th>Ativo</th>
+                <th style="width:200px">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="c in certListaFiltrada()" :key="c.cnpj">
+                <tr>
+                  <td class="font-monospace fw-semibold" x-text="c.cnpj"></td>
+                  <td x-text="c.razao_social"></td>
+                  <td>
+                    <span x-show="c.tem_certificado" class="badge bg-success">
+                      <i class="bi bi-check-circle me-1"></i>Com certificado
+                    </span>
+                    <span x-show="!c.tem_certificado" class="badge bg-danger">
+                      <i class="bi bi-x-circle me-1"></i>Sem certificado
+                    </span>
+                  </td>
+                  <td>
+                    <span x-show="c.ativo" class="badge bg-info">Ativo</span>
+                    <span x-show="!c.ativo" class="badge bg-secondary">Inativo</span>
+                  </td>
+                  <td>
+                    <button class="btn btn-sm btn-outline-primary" @click="certUploadModalAbrir(c.cnpj)"
+                            title="Upload ou atualizar certificado">
+                      <i class="bi bi-cloud-upload me-1"></i>Upload
+                    </button>
+                    <button x-show="c.tem_certificado" class="btn btn-sm btn-outline-danger" @click="certDelete(c.cnpj)"
+                            title="Remover certificado">
+                      <i class="bi bi-trash me-1"></i>Deletar
+                    </button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div><!-- /certificados -->
+
+    <div x-show="page==='usuarios'">
+      <div class="page-header">
+        <h4><i class="bi bi-people me-2 text-primary"></i>Usuários e Permissões</h4>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-outline-secondary" @click="loadUsers()" :disabled="usersLoading">
+            <i class="bi bi-arrow-clockwise me-1"></i>Atualizar
+          </button>
+          <button class="btn btn-primary btn-sm" @click="userModalAbrir()">
+            <i class="bi bi-person-plus me-1"></i>Novo Usuário
+          </button>
+        </div>
+      </div>
+
+      <div class="alert alert-danger small" x-show="usersErr" x-text="usersErr"></div>
+      <div class="alert alert-success small" x-show="usersMsg" x-text="usersMsg"></div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-lg-7">
+          <div class="card h-100">
+            <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
+              <span class="fw-semibold">Usuários cadastrados</span>
+              <span class="badge bg-dark-subtle text-dark" x-text="users.length + ' usuário(s)'"></span>
+            </div>
+            <div class="card-body p-0">
+              <div x-show="usersLoading" class="text-center py-4">
+                <div class="spinner-border spinner-border-sm text-primary"></div>
+              </div>
+              <div class="table-responsive" x-show="!usersLoading">
+                <table class="table table-hover mb-0">
+                  <thead>
+                    <tr>
+                      <th>Usuário</th>
+                      <th>Perfil</th>
+                      <th>Status</th>
+                      <th>Permissões efetivas</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-if="users.length === 0">
+                      <tr><td colspan="5" class="text-center py-4 text-muted small">Nenhum usuário cadastrado.</td></tr>
+                    </template>
+                    <template x-for="u in users" :key="u.id">
+                      <tr>
+                        <td>
+                          <div class="fw-semibold" x-text="u.username"></div>
+                          <div class="small text-secondary" x-text="u.id"></div>
+                        </td>
+                        <td><span class="badge bg-primary-subtle text-primary-emphasis" x-text="roleLabel(u.role)"></span></td>
+                        <td>
+                          <span :class="u.ativo ? 'badge bg-success' : 'badge bg-secondary'" x-text="u.ativo ? 'Ativo' : 'Inativo'"></span>
+                        </td>
+                        <td>
+                          <div class="small text-secondary" x-text="userEffectivePermissions(u).join(', ') || 'Nenhuma' "></div>
+                        </td>
+                        <td>
+                          <div class="d-flex gap-1 justify-content-end">
+                            <button class="btn btn-sm btn-outline-primary" @click="userModalAbrir(u)" title="Editar usuário">
+                              <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" @click="deleteUser(u)" title="Excluir usuário">
+                              <i class="bi bi-trash"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="card h-100">
+            <div class="card-header bg-white border-bottom">
+              <span class="fw-semibold">Matriz de segurança</span>
+            </div>
+            <div class="card-body">
+              <p class="small text-secondary mb-3">
+                Os perfis padrão definem um conjunto base de permissões. O perfil <strong>Personalizado</strong>
+                permite liberar somente os processos necessários para cada usuário.
+              </p>
+              <div class="mb-3" x-show="userRoles.length">
+                <template x-for="role in userRoles" :key="role.key">
+                  <div class="border rounded p-2 mb-2">
+                    <div class="fw-semibold" x-text="role.label"></div>
+                    <div class="small text-secondary" x-text="(rolePermissions[role.key] || []).includes('*') ? 'Acesso total' : ((rolePermissions[role.key] || []).join(', ') || 'Sem permissões base')"></div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /usuarios -->
+
+    <!-- ════════════════════════════════════════════════════════════
+         CONFIGURAÇÕES
+    ═══════════════════════════════════════════════════════════════ -->
+    <div x-show="page==='configuracoes'">
+      <div class="page-header">
+        <h4><i class="bi bi-gear me-2 text-primary"></i>Configurações do Sistema</h4>
+      </div>
+
+      <div class="card p-4 mb-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-folder2-open me-2"></i>Pasta Base para Downloads</h6>
+        <p class="small text-secondary mb-3">
+          Configure o diretório onde todos os downloads de NF-e serão salvos.
+          <br>Estrutura: <code class="small">[PASTA_BASE]/[CNPJ_CLIENTE]/[YYYY-MM]/nfe/</code>
+          <br>Além disso, os arquivos TXT e auditorias serão organizados em subpastas: <code class="small">txt/</code> e <code class="small">auditoria/</code>
+        </p>
+
+        <template x-if="settingsErr">
+          <div class="alert alert-danger small mb-3" x-text="settingsErr"></div>
+        </template>
+
+        <template x-if="settingsLoading">
+          <div class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></div>
+        </template>
+
+        <template x-if="!settingsLoading">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Caminho da Pasta Base (Windows)</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-folder2"></i></span>
+                <input type="text" class="form-control" x-model="pastaXml"
+                       placeholder="C:\XMLs\Empresa\NF-e"
+                       @keydown.enter="processar()">
+                <button class="btn btn-outline-secondary" type="button"
+                        @click="chooseFolder('pastaXml', pastaXml)" :disabled="folderBrowserLoading" title="Selecionar pasta">
+                  <span x-show="folderBrowserLoading" class="spinner-border spinner-border-sm me-1"></span>
+                  <i x-show="!folderBrowserLoading" class="bi bi-search me-1"></i>
+                  Pesquisar
+                </button>
+              </div>
+              <div class="form-text text-muted">
+                Insira o caminho completo da pasta onde deseja centralizar todos os downloads de NF-e.
+                <br>Ex: <code>C:\\NFeDOM\\XMLs</code> ou <code>D:\\Dados\\XMLs_NFeDOM</code>
+              </div>
+            </div>
+            <div class="col-12">
+              <button x-show="hasPermission('settings.write')" class="btn btn-primary" @click="saveSettings()" :disabled="settingsSaving || !settingsFormPastaBase.trim()">
+                <span x-show="settingsSaving" class="spinner-border spinner-border-sm me-1"></span>
+                <i x-show="!settingsSaving" class="bi bi-check-circle me-1"></i>
+                <span x-text="settingsSaving ? 'Salvando...' : 'Salvar Configurações'"></span>
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <div class="mt-4 p-3 bg-light border rounded small">
+          <div class="fw-semibold mb-2"><i class="bi bi-info-circle me-1 text-info"></i>Como Funciona</div>
+          <ul class="mb-0 ps-4">
+            <li><strong>Download de XML em lote:</strong> Os XMLs são salvos em <code>PASTA_BASE\[CNPJ]\[MÊS]\nfe\</code></li>
+            <li><strong>Geração de TXT:</strong> O arquivo TXT é salvo em <code>PASTA_BASE\[CNPJ]\[MÊS]\txt\</code></li>
+            <li><strong>Auditoria:</strong> Os CSVs de auditoria e revisão são salvos em <code>PASTA_BASE\[CNPJ]\[MÊS]\auditoria\</code></li>
+            <li><strong>Processamento manual:</strong> Você pode indicar pastas customizadas; elas criarão subpastas de TXT automaticamente</li>
+          </ul>
+        </div>
+      </div>
+    </div><!-- /configuracoes -->
 
     <!-- ── MODAL: Importacao em lote de clientes ───────────────────────── -->
     <div class="modal fade" id="modalImportClientes" tabindex="-1" aria-hidden="true">
@@ -1610,21 +2145,31 @@
               O sistema tenta localizar o PDF do cartao CNPJ e sugerir o cadastro automaticamente.
             </p>
 
-            <label class="form-label small fw-semibold">Pasta base para varredura</label>
+            <label class="form-label small fw-semibold">Pasta local para varredura (Windows)</label>
+            <input x-ref="importLocalFolderInput" type="file" class="d-none"
+                   webkitdirectory directory multiple
+                   @change="importScanClientesLocal($event)">
             <div class="input-group mb-2">
-              <input type="text" class="form-control font-monospace" x-model="importBasePath"
-                     placeholder="Ex: /Volumes/SERVIDOR/CONTABILIDADE">
-              <button class="btn btn-outline-secondary" type="button"
-                      @click="importPickBasePath()" :disabled="importPickLoading" title="Selecionar pasta base">
-                <span x-show="importPickLoading" class="spinner-border spinner-border-sm"></span>
-                <i x-show="!importPickLoading" class="bi bi-search"></i>
+              <button class="btn btn-outline-dark" type="button"
+                      @click="importPickLocalFolder()" :disabled="importScanning"
+                      title="Selecionar pasta local do computador">
+                <i class="bi bi-hdd-network me-1"></i>
+                Escolher Pasta Local
               </button>
               <button class="btn btn-primary" type="button"
-                      @click="importScanClientes()" :disabled="importScanning || !importBasePath.trim()">
+                      @click="importPickLocalFolder()" :disabled="importScanning">
                 <span x-show="importScanning" class="spinner-border spinner-border-sm me-1"></span>
                 <i x-show="!importScanning" class="bi bi-arrow-repeat me-1"></i>
-                Varrer Pastas
+                Selecionar e Varrer
               </button>
+            </div>
+
+            <div class="form-text mb-2">
+              Selecione a pasta da sua máquina (Windows, macOS ou Linux). Não use caminho manual do servidor neste fluxo.
+            </div>
+
+            <div x-show="importLocalFolderLabel" class="small text-muted mb-2">
+              Pasta local selecionada: <span class="fw-semibold" x-text="importLocalFolderLabel"></span>
             </div>
 
             <div x-show="importBaseUsed" class="small text-muted mb-2">
@@ -1661,10 +2206,10 @@
               <div class="input-group input-group-sm">
                 <span class="input-group-text">Subpasta</span>
                 <input type="text" class="form-control font-monospace" x-model="importSubfolder"
-                       :disabled="!importUseSubfolder" placeholder="XML/NF-e">
+                       :disabled="!importUseSubfolder" placeholder="XML\\NF-e">
               </div>
               <div class="form-text small">
-                Exemplo: empresa/ <strong x-text="importSubfolder || 'XML/NF-e'"></strong>
+                Exemplo: empresa\\ <strong x-text="importSubfolder || 'XML\\NF-e'"></strong>
               </div>
             </div>
 
@@ -1745,6 +2290,81 @@
       </div>
     </div>
 
+    <div class="modal fade" id="modalUsuario" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">
+              <i class="bi bi-person-badge me-2"></i>
+              <span x-text="userForm.id ? 'Editar Usuário' : 'Novo Usuário'"></span>
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-md-7">
+                <label class="form-label small fw-semibold">Usuário</label>
+                <input type="text" class="form-control" x-model="userForm.username" placeholder="email@empresa.com ou login">
+              </div>
+              <div class="col-md-5">
+                <label class="form-label small fw-semibold">Perfil</label>
+                <select class="form-select" x-model="userForm.role">
+                  <template x-for="role in userRoles" :key="role.key">
+                    <option :value="role.key" x-text="role.label"></option>
+                  </template>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Senha <span class="text-secondary" x-text="userForm.id ? '(opcional para manter a atual)' : '*' "></span></label>
+                <input type="password" class="form-control" x-model="userForm.password" placeholder="Informe uma senha forte" autocomplete="new-password">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold">Ativo</label>
+                <div class="form-check form-switch mt-2">
+                  <input class="form-check-input" type="checkbox" x-model="userForm.ativo">
+                  <label class="form-check-label small" x-text="userForm.ativo ? 'Sim' : 'Não'"></label>
+                </div>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold">Permissões adicionais</label>
+                <div class="small text-secondary mb-2">
+                  Use o perfil <strong>Personalizado</strong> para controlar cada processo. Nos perfis padrão,
+                  estas permissões são adicionadas ao conjunto base.
+                </div>
+                <template x-for="group in permissionGroups()" :key="group.name">
+                  <div class="border rounded p-3 mb-3">
+                    <div class="fw-semibold mb-2" x-text="group.name"></div>
+                    <div class="row g-2">
+                      <template x-for="perm in group.items" :key="perm.key">
+                        <div class="col-md-6">
+                          <label class="form-check small border rounded p-2 d-block h-100">
+                            <input class="form-check-input me-2" type="checkbox"
+                                   :checked="userHasCustomPermission(perm.key)"
+                                   @change="toggleUserPermission(perm.key)">
+                            <span class="fw-semibold" x-text="perm.label"></span>
+                            <div class="text-secondary" x-text="perm.key"></div>
+                          </label>
+                        </div>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+            <div class="alert alert-danger small mt-3 mb-0" x-show="usersErr" x-text="usersErr"></div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button class="btn btn-primary" @click="saveUser()" :disabled="userSaving || !String(userForm.username || '').trim() || (!userForm.id && !userForm.password)">
+              <span x-show="userSaving" class="spinner-border spinner-border-sm me-1"></span>
+              <i x-show="!userSaving" class="bi bi-floppy me-1"></i>
+              Salvar Usuário
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ── MODAL: Cadastro / Edição de Cliente ─────────────────────────── -->
     <div class="modal fade" id="modalCliente" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-lg">
@@ -1806,14 +2426,16 @@
                 </select>
               </div>
               <div class="col-12">
-                <label class="form-label small fw-semibold">Pasta destino dos XMLs</label>
+                <label class="form-label small fw-semibold">Pasta destino dos XMLs (Windows)</label>
                 <div class="input-group">
                   <input type="text" class="form-control font-monospace" x-model="clienteForm.pasta_destino"
-                         placeholder="Ex: /Users/nome/XMLs/empresa">
+                        placeholder="Ex: C:\\NFeDOM\\XMLs\\EMPRESA">
                   <button class="btn btn-outline-secondary" type="button"
-                          @click="pickFolder()" :disabled="pickingFolder" title="Selecionar pasta">
-                    <span x-show="pickingFolder" class="spinner-border spinner-border-sm"></span>
-                    <i x-show="!pickingFolder" class="bi bi-folder2-open"></i>
+                          @click="chooseFolder('clienteForm.pasta_destino', clienteForm.pasta_destino)"
+                          :disabled="folderBrowserLoading" title="Selecionar pasta destino">
+                    <span x-show="folderBrowserLoading" class="spinner-border spinner-border-sm me-1"></span>
+                    <i x-show="!folderBrowserLoading" class="bi bi-search me-1"></i>
+                    Pesquisar
                   </button>
                 </div>
                 <div class="form-text">Deixe em branco para usar o diretório padrão do sistema.</div>
@@ -1829,7 +2451,7 @@
               </div>
               <div class="col-md-7">
                 <label class="form-label small">Arquivo .pfx / .p12</label>
-                <input type="file" class="form-control form-control-sm" accept=".pfx,.p12"
+                <input x-ref="certFileNovoInput" type="file" class="form-control form-control-sm" accept=".pfx,.p12"
                        @change="certFileNovo = $event.target.files[0]">
               </div>
               <div class="col-md-5">
@@ -1885,7 +2507,7 @@
 
             <div class="mb-3">
               <label class="form-label small fw-semibold">Arquivo do certificado (.pfx / .p12)</label>
-              <input type="file" class="form-control" accept=".pfx,.p12"
+              <input x-ref="certFileInput" type="file" class="form-control" accept=".pfx,.p12"
                      @change="certFile = $event.target.files[0]">
             </div>
             <div class="mb-3">
@@ -1975,6 +2597,7 @@
                 <span x-show="!selectedCooldownActive()" class="badge bg-success">Disponível</span>
               </div>
               <div x-show="selectedCooldownActive()" class="text-muted">
+                Bloqueio local salvo para este cliente.<br>
                 Liberação prevista para <strong x-text="formatCooldownUntil(baixarCooldownUntil)"></strong>
                 <span x-show="selectedCooldownRemainingText()"> (restante: <strong x-text="selectedCooldownRemainingText()"></strong>)</span>.
               </div>
@@ -2075,7 +2698,7 @@
           <div class="modal-footer">
             <button class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
             <button class="btn btn-success" @click="baixarXml()"
-                  :disabled="baixandoXml || selectedCooldownActive() || (baixarModo === 'mes' && !baixarMesAno)">
+              :disabled="baixandoXml || (baixarModo === 'mes' && !baixarMesAno)">
               <span x-show="baixandoXml" class="spinner-border spinner-border-sm me-1"></span>
               <i x-show="!baixandoXml" class="bi bi-cloud-download me-1"></i>
               <span x-text="baixandoXml ? 'Baixando...' : 'Iniciar Download'"></span>
@@ -2096,8 +2719,48 @@
           <div class="modal-body">
             <p class="small text-muted mb-3">
               Executa o download de NF-e para <strong>todos os clientes ativos com certificado configurado</strong>,
-              salvando em pastas separadas no caminho padrão de cada cliente (<code>pasta_destino</code> ou fallback interno por CNPJ).
+              salvando em pastas separadas na estrutura global configurada.
             </p>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Clientes do lote</label>
+              <div class="d-flex gap-3 mb-2">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" id="rdLoteEscopoTodos" value="todos" x-model="baixarLoteEscopo">
+                  <label class="form-check-label small" for="rdLoteEscopoTodos">
+                    Baixar de todos os clientes elegíveis
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" id="rdLoteEscopoSelecionados" value="selecionados" x-model="baixarLoteEscopo">
+                  <label class="form-check-label small" for="rdLoteEscopoSelecionados">
+                    Selecionar clientes manualmente
+                  </label>
+                </div>
+              </div>
+
+              <div x-show="baixarLoteEscopo === 'selecionados'" x-transition>
+                <div class="d-flex gap-2 mb-2">
+                  <button class="btn btn-sm btn-outline-primary" type="button" @click="baixarLoteSelecionarTodosElegiveis()">
+                    Selecionar todos elegíveis
+                  </button>
+                  <button class="btn btn-sm btn-outline-secondary" type="button" @click="baixarLoteLimparSelecao()">
+                    Limpar seleção
+                  </button>
+                  <span class="small text-muted align-self-center"
+                        x-text="'Selecionados: ' + baixarLoteClientesSelecionados.length + ' / ' + baixarLoteClientesElegiveis().length"></span>
+                </div>
+
+                <select class="form-select" multiple size="8" x-model="baixarLoteClientesSelecionados">
+                  <template x-for="c in baixarLoteClientesElegiveis()" :key="'lote-' + c.cnpj">
+                    <option :value="c.cnpj" x-text="(c.razao_social || 'Sem razão social') + ' - ' + c.cnpj"></option>
+                  </template>
+                </select>
+                <div class="form-text">
+                  Apenas clientes ativos e com certificado carregado aparecem na lista.
+                </div>
+              </div>
+            </div>
 
             <!-- Modo de download -->
             <div class="mb-3">
@@ -2129,11 +2792,24 @@
               </div>
             </div>
 
-            <div class="mb-3">
-              <label class="form-label small fw-semibold">Senha do certificado (opcional)</label>
-              <input type="password" class="form-control" x-model="baixarLoteSenha"
-                     placeholder="Digite a senha do certificado" autocomplete="current-password">
-              <div class="form-text">Se não informar, o sistema usa a senha criptografada já salva em cada cliente.</div>
+            <div class="mb-3" x-show="baixandoXmlLote" x-transition>
+              <label class="form-label small fw-semibold">Processamento em andamento</label>
+              <div class="progress" style="height: 18px;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated bg-success"
+                     role="progressbar"
+                     :style="'width: ' + (baixarLotePercentual || 0) + '%'"
+                     :aria-valuenow="baixarLotePercentual || 0"
+                     aria-valuemin="0"
+                     aria-valuemax="100">
+                  <span class="small fw-semibold" x-text="(baixarLotePercentual || 0) + '%'" style="line-height: 1;"></span>
+                </div>
+              </div>
+              <div class="form-text mt-1 text-secondary">
+                <span x-text="'Processados: ' + (baixarLoteProcessados || 0) + ' / ' + (baixarLoteTotalClientes || 0)"></span>
+                <span x-show="baixarLoteClienteAtual && baixarLoteClienteAtual.cnpj">
+                  | Cliente atual: <strong x-text="((baixarLoteClienteAtual && baixarLoteClienteAtual.razao_social) || 'Sem razão social') + ' - ' + ((baixarLoteClienteAtual && baixarLoteClienteAtual.cnpj) || '')"></strong>
+                </span>
+              </div>
             </div>
 
             <div x-show="baixarLoteResult">
@@ -2142,7 +2818,10 @@
                   <span>
                     <i class="bi bi-check-circle me-1"></i>
                     Lote concluído: <strong x-text="baixarLoteResult.sucessos || 0"></strong> sucesso(s),
-                    <strong x-text="baixarLoteResult.falhas || 0"></strong> falha(s),
+                    <strong x-text="baixarLoteResult.falhas || 0"></strong> falha(s)
+                    <span x-show="(baixarLoteResult.cooldowns || 0) > 0">,
+                      <strong x-text="baixarLoteResult.cooldowns || 0"></strong> em cooldown
+                    </span>,
                     <strong x-text="baixarLoteResult.total_notas_baixadas || 0"></strong> NF-e baixada(s).
                   </span>
                 </template>
@@ -2155,11 +2834,69 @@
               </div>
 
               <div class="alert alert-secondary small" x-show="baixarLoteResult && baixarLoteResult.ignorados && baixarLoteResult.ignorados.length">
-                <strong>Ignorados:</strong> <span x-text="baixarLoteResult.ignorados.length"></span>
+                <strong>Ignorados:</strong> <span x-text="(baixarLoteResult && baixarLoteResult.ignorados && baixarLoteResult.ignorados.length) || 0"></span>
                 (sem certificado, certificado ausente ou cliente inativo)
               </div>
 
-              <div class="table-wrap border rounded" x-show="baixarLoteResult && baixarLoteResult.resultados && baixarLoteResult.resultados.length">
+              <div class="row g-2 mb-2" x-show="baixarLoteResult">
+                <div class="col-6 col-md-3">
+                  <div class="border rounded p-2 bg-light small">
+                    <div class="text-secondary">Processados</div>
+                    <div class="fw-bold" x-text="baixarLoteResult.processados || 0"></div>
+                  </div>
+                </div>
+                <div class="col-6 col-md-3">
+                  <div class="border rounded p-2 bg-light small">
+                    <div class="text-secondary">OK</div>
+                    <div class="fw-bold text-success" x-text="baixarLoteResult.sucessos || 0"></div>
+                  </div>
+                </div>
+                <div class="col-6 col-md-3">
+                  <div class="border rounded p-2 bg-light small">
+                    <div class="text-secondary">Falhas reais</div>
+                    <div class="fw-bold text-danger" x-text="baixarLoteResult.falhas || 0"></div>
+                  </div>
+                </div>
+                <div class="col-6 col-md-3">
+                  <div class="border rounded p-2 bg-light small">
+                    <div class="text-secondary">Cooldown</div>
+                    <div class="fw-bold text-warning" x-text="baixarLoteResult.cooldowns || 0"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-flex flex-wrap gap-2 align-items-center mb-2" x-show="baixarLoteResult && baixarLoteMotivosResumo().length">
+                <span class="small text-secondary fw-semibold me-1">Motivos:</span>
+                <template x-for="m in baixarLoteMotivosResumo()" :key="m.chave">
+                  <span class="badge rounded-pill text-bg-light border text-dark">
+                    <span x-text="baixarLoteMotivoLabel(m.chave)"></span>: <span x-text="m.total"></span>
+                  </span>
+                </template>
+              </div>
+
+              <div class="alert alert-danger small" x-show="baixarLoteResult && baixarLoteFalhasReais().length">
+                <strong>Clientes com falha real:</strong>
+                <ul class="mb-0 ps-3 mt-1">
+                  <template x-for="r in baixarLoteFalhasReaisTop(8)" :key="'falha-' + r.cnpj">
+                    <li>
+                      <span class="fw-semibold" x-text="(r.razao_social || 'Sem razão social') + ' - ' + r.cnpj"></span>
+                      <span class="text-danger" x-text="(r.erros && r.erros.length) ? (' | ' + r.erros[0]) : ''"></span>
+                    </li>
+                  </template>
+                </ul>
+                <div class="mt-1 text-muted" x-show="baixarLoteFalhasReais().length > 8">
+                  Exibindo 8 de <span x-text="baixarLoteFalhasReais().length"></span> falha(s) real(is).
+                </div>
+              </div>
+
+              <div class="d-flex flex-wrap gap-2 mb-2" x-show="baixarLoteResult && baixarLoteResult.resultados && baixarLoteResult.resultados.length">
+                <button type="button" class="btn btn-sm" :class="baixarLoteFiltroResultado === 'todos' ? 'btn-primary' : 'btn-outline-primary'" @click="baixarLoteFiltroResultado = 'todos'">Todos</button>
+                <button type="button" class="btn btn-sm" :class="baixarLoteFiltroResultado === 'ok' ? 'btn-success' : 'btn-outline-success'" @click="baixarLoteFiltroResultado = 'ok'">OK</button>
+                <button type="button" class="btn btn-sm" :class="baixarLoteFiltroResultado === 'falhou' ? 'btn-danger' : 'btn-outline-danger'" @click="baixarLoteFiltroResultado = 'falhou'">Falhou</button>
+                <button type="button" class="btn btn-sm" :class="baixarLoteFiltroResultado === 'cooldown' ? 'btn-warning' : 'btn-outline-warning'" @click="baixarLoteFiltroResultado = 'cooldown'">Cooldown</button>
+              </div>
+
+              <div class="table-wrap border rounded" x-show="baixarLoteResult && baixarLoteResultadosFiltrados().length">
                 <table class="table table-sm mb-0 align-middle">
                   <thead>
                     <tr>
@@ -2169,10 +2906,11 @@
                       <th>Cooldown até</th>
                       <th>NF-e</th>
                       <th>Pasta destino</th>
+                      <th>Detalhes</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <template x-for="r in ((baixarLoteResult && baixarLoteResult.resultados) ? baixarLoteResult.resultados : [])" :key="r.cnpj">
+                    <template x-for="r in baixarLoteResultadosFiltrados()" :key="r.cnpj">
                       <tr>
                         <td class="font-monospace small" x-text="r.cnpj"></td>
                         <td class="small" x-text="r.razao_social || 'Sem razão social'"></td>
@@ -2187,19 +2925,192 @@
                         </td>
                         <td class="small" x-text="r.notas_baixadas || 0"></td>
                         <td class="font-monospace small" style="word-break:break-all" x-text="r.pasta_destino"></td>
+                        <td class="small" style="max-width: 360px; word-break: break-word;">
+                          <span x-show="r.erros && r.erros.length" class="text-danger" x-text="r.erros[0]"></span>
+                          <span x-show="(!r.erros || !r.erros.length) && r.avisos && r.avisos.length" class="text-warning" x-text="r.avisos[0]"></span>
+                          <span x-show="(!r.erros || !r.erros.length) && (!r.avisos || !r.avisos.length)" class="text-muted">-</span>
+                        </td>
                       </tr>
                     </template>
                   </tbody>
                 </table>
               </div>
+
+              <div class="alert alert-light small border mt-2" x-show="baixarLoteResult && !baixarLoteResultadosFiltrados().length && ((baixarLoteResult && baixarLoteResult.resultados) ? baixarLoteResult.resultados.length : 0)">
+                Nenhum resultado corresponde ao filtro selecionado.
+              </div>
             </div>
           </div>
           <div class="modal-footer">
             <button class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-            <button class="btn btn-success" @click="baixarXmlLote()" :disabled="baixandoXmlLote || (baixarLoteModo === 'mes' && !baixarLoteMesAno)">
+            <button class="btn btn-success" @click="baixarXmlLote()" :disabled="baixandoXmlLote || (baixarLoteModo === 'mes' && !baixarLoteMesAno) || (baixarLoteEscopo === 'selecionados' && !baixarLoteClientesSelecionados.length)">
               <span x-show="baixandoXmlLote" class="spinner-border spinner-border-sm me-1"></span>
               <i x-show="!baixandoXmlLote" class="bi bi-cloud-download me-1"></i>
               <span x-text="baixandoXmlLote ? 'Processando lote...' : 'Iniciar Lote'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MODAL: Upload de Certificado ─────────────────────────────────── -->
+    <div class="modal fade" id="modalUploadCert" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="bi bi-cloud-upload me-2"></i>Upload de Certificado Digital</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Pasta base da varredura</label>
+              <input x-ref="certAutoLocalFolderInput" type="file" class="d-none"
+                     webkitdirectory directory multiple
+                     @change="certAutoLocalFolderChanged($event)">
+              <div class="input-group">
+                <input type="text" class="form-control form-control-sm font-monospace" x-model="certAutoBasePath"
+                    placeholder="Ex.: C:\\Empresas\\03 - EMPRESAS ATIVAS">
+                <button type="button" class="btn btn-outline-secondary btn-sm" @click="certAutoPickLocalFolder()"
+                        :disabled="certAutoScanning">
+                  <span x-show="certAutoScanning" class="spinner-border spinner-border-sm me-1"></span>
+                  <i x-show="!certAutoScanning" class="bi bi-folder2-open me-1"></i>
+                  Escolher pasta local
+                </button>
+              </div>
+              <div x-show="certAutoLocalFolderLabel" class="small text-muted mt-1">
+                Pasta local selecionada: <span class="fw-semibold" x-text="certAutoLocalFolderLabel"></span>
+              </div>
+              <div class="form-text">Selecione a pasta para localizar certificados (.pfx/.p12) dos clientes.</div>
+            </div>
+
+            <div class="row mb-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Selecionar Cliente</label>
+                <select class="form-select form-select-sm" x-model="certUploadCnpj">
+                  <option value="">-- Selecione um cliente --</option>
+                  <template x-for="c in certListaTodos" :key="c.cnpj">
+                    <option :value="c.cnpj" x-text="c.cnpj + ' - ' + c.razao_social"></option>
+                  </template>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Status Atual</label>
+                <div class="pt-2">
+                  <template x-if="certUploadCnpj">
+                    <template x-if="certListaTodos.find(c => c.cnpj === certUploadCnpj)?.tem_certificado">
+                      <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Com certificado</span>
+                    </template>
+                    <template x-if="!certListaTodos.find(c => c.cnpj === certUploadCnpj)?.tem_certificado">
+                      <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Sem certificado</span>
+                    </template>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Arquivo do Certificado (.pfx ou .p12)</label>
+              <input type="file" class="form-control form-control-sm" x-model="certUploadFile"
+                       @change="certUploadFileChanged($event)" accept=".pfx,.p12" >
+              <div class="form-text small">Máximo 10 MB, arquivo .pfx ou .p12</div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Senha do Certificado</label>
+              <input type="password" class="form-control form-control-sm" x-model="certUploadSenha"
+                     placeholder="Deixe em branco se o certificado não tem senha">
+            </div>
+
+            <div x-show="certUploadErro" class="alert alert-danger small py-2" x-text="certUploadErro"></div>
+            <div x-show="certUploadSucesso" class="alert alert-success small py-2" x-text="certUploadSucesso"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+            <button type="button" class="btn btn-primary btn-sm" @click="certDoUpload()"
+                    :disabled="!certUploadCnpj || !certUploadFile || certUploadEnviando">
+              <span x-show="certUploadEnviando" class="spinner-border spinner-border-sm me-1"></span>
+              <i x-show="!certUploadEnviando" class="bi bi-cloud-upload me-1"></i>
+              <span x-text="certUploadEnviando ? 'Enviando...' : 'Fazer Upload'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="modalFolderBrowser" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="bi bi-folder2-open me-2"></i>Pastas do Servidor</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-2 align-items-end mb-3">
+              <div class="col-md-8">
+                <label class="form-label small fw-semibold">Caminho atual</label>
+                <input type="text" class="form-control form-control-sm font-monospace" x-model="folderBrowserInputPath"
+                    placeholder="Digite um caminho absoluto do servidor, ex.: C:\\Dados ou D:\\Empresas">
+              </div>
+              <div class="col-md-4 d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" @click="folderBrowserGoUp()"
+                        :disabled="folderBrowserLoading || !folderBrowserParentPath">
+                  <i class="bi bi-arrow-up-left me-1"></i>Voltar
+                </button>
+                <button type="button" class="btn btn-outline-primary btn-sm flex-fill" @click="folderBrowserOpenTypedPath()"
+                        :disabled="folderBrowserLoading || !folderBrowserInputPath.trim()">
+                  <span x-show="folderBrowserLoading" class="spinner-border spinner-border-sm me-1"></span>
+                  <i x-show="!folderBrowserLoading" class="bi bi-arrow-right-circle me-1"></i>Abrir
+                </button>
+              </div>
+            </div>
+
+            <div x-show="folderBrowserErr" class="alert alert-danger small py-2" x-text="folderBrowserErr"></div>
+
+            <div class="small text-secondary mb-2" x-show="!folderBrowserErr">
+              Pasta carregada: <span class="font-monospace" x-text="folderBrowserCurrentPath || folderBrowserInputPath || '/'"></span>
+            </div>
+
+            <div class="small text-warning mb-2" x-show="folderBrowserErr && folderBrowserInputPath">
+              Caminho solicitado: <span class="font-monospace" x-text="folderBrowserInputPath"></span>
+            </div>
+
+            <div class="table-responsive border rounded" style="max-height: 420px; overflow:auto;">
+              <table class="table table-sm mb-0 align-middle">
+                <thead class="table-light" style="position: sticky; top: 0; z-index: 1;">
+                  <tr>
+                    <th>Pasta</th>
+                    <th class="text-end">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-if="!folderBrowserLoading && !folderBrowserErr && folderBrowserEntries.length === 0">
+                    <tr>
+                      <td colspan="2" class="text-center text-secondary py-3">Nenhuma subpasta encontrada.</td>
+                    </tr>
+                  </template>
+                  <template x-for="entry in folderBrowserEntries" :key="entry.path">
+                    <tr>
+                      <td class="font-monospace small">
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" @click="folderBrowserOpenEntry(entry.path)">
+                          <i class="bi bi-folder2-open me-1"></i><span x-text="entry.name"></span>
+                        </button>
+                      </td>
+                      <td class="text-end">
+                        <button type="button" class="btn btn-sm btn-outline-success" @click="folderBrowserChoosePath(entry.path)">
+                          <i class="bi bi-check2-circle me-1"></i>Escolher
+                        </button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+            <button type="button" class="btn btn-primary btn-sm" @click="folderBrowserChooseCurrent()"
+                    :disabled="folderBrowserLoading || !folderBrowserCurrentPath">
+              <i class="bi bi-check2-circle me-1"></i>Escolher Pasta Atual
             </button>
           </div>
         </div>

@@ -11,6 +11,7 @@ Uso:
 
 import json
 import copy
+import csv
 import os
 import re
 import shutil
@@ -18,11 +19,15 @@ import uuid
 import unicodedata
 import base64
 import hashlib
+import time
+import threading
+from types import SimpleNamespace
 from functools import wraps
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request, send_file, session, g
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.exceptions import HTTPException
 from cryptography.fernet import Fernet, InvalidToken
 
 # ── path setup ──────────────────────────────────────────────────────────────
@@ -43,10 +48,11 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024   # 200 MB
 app.secret_key = os.environ.get("NFE_SECRET_KEY", "trocar-esta-chave-em-producao")
 
-RULES_PATH   = Path(__file__).parent / "config" / "regras.json"
-CLIENTS_PATH = Path(__file__).parent / "config" / "clientes.json"
-USERS_PATH   = Path(__file__).parent / "config" / "usuarios.json"
-CERTS_DIR    = Path(__file__).parent / "certs"
+RULES_PATH    = Path(__file__).parent / "config" / "regras.json"
+CLIENTS_PATH  = Path(__file__).parent / "config" / "clientes.json"
+USERS_PATH    = Path(__file__).parent / "config" / "usuarios.json"
+SETTINGS_PATH = Path(__file__).parent / "config" / "settings.json"
+CERTS_DIR     = Path(__file__).parent / "certs"
 TMP_DIR      = Path(__file__).parent / ".tmp"
 TMP_DIR.mkdir(exist_ok=True)
 CERTS_DIR.mkdir(exist_ok=True)
@@ -58,10 +64,14 @@ except OSError:
 
 _recent: list = []   # in-memory recent results (last 20)
 _feedback_store = IAFeedbackStore(str(TMP_DIR / "ia_feedback.jsonl"))
+_lote_jobs: dict[str, dict] = {}
+_lote_jobs_lock = threading.Lock()
+LOTE_JOBS_DIR = TMP_DIR / "lote_jobs"
+LOTE_JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── .env loader ─────────────────────────────────────────────────────────────
 def _load_dotenv(path: Path) -> None:
-    """Carrega .env sem dependência externa."""
+    """Carrega .env sem dependência externa (DEVE VIR APÓS DEFINIR SETTINGS_PATH)."""
     try:
         with open(path, encoding="utf-8") as f:
             for line in f:
@@ -87,6 +97,400 @@ GH_TIMEOUT: int = int(os.environ.get("GITHUB_MODELS_TIMEOUT_SECONDS", "60"))
 
 def _only_digits(s: str) -> str:
     return re.sub(r"\D", "", str(s or ""))
+
+
+def _load_settings() -> dict:
+    """Carrega configurações globais do sistema."""
+    try:
+        with open(SETTINGS_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {"pasta_base_downloads": ""}
+    except Exception:
+        return {"pasta_base_downloads": ""}
+
+
+def _save_settings(settings: dict) -> None:
+    """Salva configurações globais do sistema."""
+    SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
+        json.dump(settings, f, indent=2, ensure_ascii=False)
+
+
+def _build_client_month_path(cnpj: str, mes_ano: str = "") -> Path:
+    """Monta o caminho estruturado para o cliente: pasta_base/CNPJ/YYYY-MM
+    
+    Args:
+        cnpj: CNPJ do cliente (com ou sem formatação)
+        mes_ano: Mês/ano no formato 'YYYY-MM' (opcional)
+    
+    Returns:
+        Path com a estrutura: pasta_base/CNPJ/YYYY-MM (ou pasta_base/CNPJ se mes_ano vazio)
+    """
+    settings = _load_settings()
+    pasta_base = str(settings.get("pasta_base_downloads", "")).strip()
+    
+    if not pasta_base:
+        # Fallback para .tmp se não configurado
+        pasta_base = str(TMP_DIR / "xmls")
+    
+    cnpj_limpo = _only_digits(cnpj)
+    path = Path(pasta_base) / cnpj_limpo
+    
+    if mes_ano:
+        mes_ano_limpo = str(mes_ano).strip()
+        path = path / mes_ano_limpo
+    
+    return path
+
+
+def _build_client_month_nfe_path(cnpj: str, mes_ano: str = "") -> Path:
+    """Retorna o caminho final onde os XMLs de NF-e sao gravados (subpasta nfe)."""
+    return _build_client_month_path(cnpj, mes_ano) / "nfe"
+
+
+def _lote_pause_seconds(resultado: dict | None = None) -> float:
+    try:
+        base = float(os.environ.get("NFE_LOTE_PAUSE_SECONDS", "2.5"))
+    except Exception:
+        base = 2.5
+    try:
+        cooldown_pause = float(os.environ.get("NFE_LOTE_PAUSE_AFTER_COOLDOWN_SECONDS", "8.0"))
+    except Exception:
+        cooldown_pause = 8.0
+    try:
+        error_pause = float(os.environ.get("NFE_LOTE_PAUSE_AFTER_ERROR_SECONDS", "4.0"))
+    except Exception:
+        error_pause = 4.0
+
+    pause = max(0.0, base)
+    if resultado:
+        if resultado.get("cooldown"):
+            pause = max(pause, cooldown_pause)
+        elif not bool(resultado.get("ok")):
+            pause = max(pause, error_pause)
+    return min(pause, 60.0)
+
+
+def _lote_motivo_key(resultado: dict, fallback: str = "falha") -> str:
+    if resultado.get("cooldown"):
+        return "cooldown"
+    erros = resultado.get("erros") or []
+    if erros:
+        texto = str(erros[0]).lower()
+        if "http 403" in texto or "acesso negado" in texto:
+            return "acesso_negado"
+        if "cstat=472" in texto or "cpf consultado difere" in texto:
+            return "cert_cpf"
+        if "certificado" in texto:
+            return "certificado"
+        if "senha" in texto:
+            return "senha"
+        if "timeout" in texto or "tempo limite" in texto:
+            return "timeout"
+        if "sefaz" in texto or "cstat" in texto:
+            return "sefaz"
+        return "erro"
+    return fallback
+
+
+def _lote_job_set(job_id: str, patch: dict) -> None:
+    with _lote_jobs_lock:
+        job = _lote_jobs.get(job_id)
+        if not job:
+            job = _lote_job_read(job_id)
+            if not job:
+                return
+            _lote_jobs[job_id] = job
+        job.update(patch)
+        _lote_job_write(job_id, job)
+
+
+def _lote_job_get(job_id: str) -> dict | None:
+    with _lote_jobs_lock:
+        job = _lote_jobs.get(job_id)
+        if job:
+            return copy.deepcopy(job)
+        job_file = _lote_job_read(job_id)
+        if job_file:
+            _lote_jobs[job_id] = job_file
+            return copy.deepcopy(job_file)
+        return None
+
+
+def _lote_job_file(job_id: str) -> Path:
+    safe_id = re.sub(r"[^a-zA-Z0-9_-]", "", str(job_id))
+    return LOTE_JOBS_DIR / f"{safe_id}.json"
+
+
+def _lote_job_write(job_id: str, job: dict) -> None:
+    try:
+        f = _lote_job_file(job_id)
+        tmp = f.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(f)
+    except Exception:
+        # Não bloqueia execução do lote por falha de persistência.
+        pass
+
+
+def _lote_job_read(job_id: str) -> dict | None:
+    try:
+        f = _lote_job_file(job_id)
+        if not f.exists():
+            return None
+        data = json.loads(f.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _run_baixar_xml_lote_job(job_id: str, data: dict) -> None:
+    try:
+        senha_lote = str(data.get("cert_senha", "")).strip()
+        mes_ano = str(data.get("mes_ano", "")).strip()
+        escopo = str(data.get("escopo", "todos")).strip().lower() or "todos"
+        clientes_cnpj = data.get("clientes_cnpj", [])
+        if not isinstance(clientes_cnpj, list):
+            clientes_cnpj = []
+        clientes_cnpj = [_only_digits(c) for c in clientes_cnpj if _only_digits(c)]
+
+        apenas_ativos = bool(data.get("apenas_ativos", True))
+        clientes = _load_clients()
+
+        alvo_idx: list[int] = []
+        ignorados: list[dict] = []
+        if escopo == "selecionados":
+            if not clientes_cnpj:
+                _lote_job_set(job_id, {
+                    "status": "error",
+                    "erro": "Nenhum cliente selecionado para o lote.",
+                    "finished_at": datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+                })
+                return
+
+            selecionados = set(clientes_cnpj)
+            encontrados: set[str] = set()
+            for idx, c in enumerate(clientes):
+                cnpj_cli = _only_digits(c.get("cnpj", ""))
+                if cnpj_cli and cnpj_cli in selecionados:
+                    alvo_idx.append(idx)
+                    encontrados.add(cnpj_cli)
+
+            faltantes = sorted(selecionados - encontrados)
+            for cnpj_faltante in faltantes:
+                ignorados.append({"cnpj": cnpj_faltante, "motivo": "cliente_nao_encontrado"})
+        else:
+            alvo_idx = list(range(len(clientes)))
+
+        elegiveis_idx: list[int] = []
+        for idx in alvo_idx:
+            c = clientes[idx]
+            cnpj_cli = _only_digits(c.get("cnpj", ""))
+            if not cnpj_cli or not _cert_store_has(cnpj_cli):
+                ignorados.append({"cnpj": c.get("cnpj"), "motivo": "sem_certificado"})
+                continue
+            if apenas_ativos and c.get("ativo") is False:
+                ignorados.append({"cnpj": c.get("cnpj"), "motivo": "cliente_inativo"})
+                continue
+            elegiveis_idx.append(idx)
+
+        total_clientes = len(elegiveis_idx)
+        _lote_job_set(job_id, {
+            "ignorados": ignorados,
+            "total_clientes": total_clientes,
+            "percentual": 0,
+        })
+
+        if not elegiveis_idx:
+            _lote_job_set(job_id, {
+                "status": "error",
+                "erro": "Nenhum cliente elegível para download em lote.",
+                "finished_at": datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+            })
+            return
+
+        resultados: list[dict] = []
+        total_notas = 0
+        sucessos = 0
+        falhas = 0
+        cooldowns = 0
+        processados = 0
+        motivo_counts: dict[str, int] = {}
+
+        for idx in elegiveis_idx:
+            cliente = clientes[idx]
+            cnpj = cliente.get("cnpj", "")
+            razao = cliente.get("razao_social", "")
+            resultado_execucao: dict | None = None
+
+            _lote_job_set(job_id, {
+                "cliente_atual": {"cnpj": cnpj, "razao_social": razao},
+            })
+
+            em_cooldown, cooldown_until_dt, cooldown_restante = _get_cliente_cooldown_state(cliente)
+            if em_cooldown:
+                cooldowns += 1
+                cooldown_until_iso = cooldown_until_dt.replace(microsecond=0).isoformat() + "Z"
+                motivo_counts["cooldown"] = motivo_counts.get("cooldown", 0) + 1
+                resultado_execucao = {
+                    "cnpj": cnpj,
+                    "razao_social": razao,
+                    "pasta_destino": str(_build_client_month_nfe_path(cnpj, mes_ano)),
+                    "ok": False,
+                    "cooldown": True,
+                    "cooldown_until": cooldown_until_iso,
+                    "cooldown_remaining_minutes": cooldown_restante,
+                    "notas_baixadas": 0,
+                    "ult_nsu": cliente.get("ult_nsu", "0"),
+                    "erros": [f"Cooldown ativo para este CNPJ. Tente novamente em aproximadamente {cooldown_restante} minuto(s)."],
+                    "avisos": [f"Cooldown ativo ate {cooldown_until_iso}."],
+                    "arquivos": [],
+                }
+                resultados.append(resultado_execucao)
+            else:
+                pasta = _build_client_month_path(cnpj, mes_ano)
+                pasta.mkdir(parents=True, exist_ok=True)
+
+                senha_cliente = senha_lote or _decrypt_cert_password(str(cliente.get("cert_password_enc", "")))
+                if not senha_cliente:
+                    falhas += 1
+                    motivo_counts["senha"] = motivo_counts.get("senha", 0) + 1
+                    resultado_execucao = {
+                        "cnpj": cnpj,
+                        "razao_social": razao,
+                        "pasta_destino": str(pasta / "nfe"),
+                        "ok": False,
+                        "cooldown": False,
+                        "notas_baixadas": 0,
+                        "ult_nsu": cliente.get("ult_nsu", "0"),
+                        "erros": ["Senha do certificado nao cadastrada para este cliente."],
+                        "avisos": [],
+                        "arquivos": [],
+                    }
+                    resultados.append(resultado_execucao)
+                else:
+                    ult_nsu_base = _resolve_month_scan_nsu(cliente, mes_ano) if mes_ano else cliente.get("ult_nsu", "0")
+                    pfx_runtime_path, pfx_erro = _materialize_cert_path_from_db(cnpj)
+                    if not pfx_runtime_path:
+                        falhas += 1
+                        motivo_counts["certificado"] = motivo_counts.get("certificado", 0) + 1
+                        resultado_execucao = {
+                            "cnpj": cnpj,
+                            "razao_social": razao,
+                            "pasta_destino": str(pasta / "nfe"),
+                            "ok": False,
+                            "cooldown": False,
+                            "notas_baixadas": 0,
+                            "ult_nsu": cliente.get("ult_nsu", "0"),
+                            "erros": [f"Certificado indisponivel no banco: {pfx_erro or 'erro desconhecido'}"],
+                            "avisos": [],
+                            "arquivos": [],
+                        }
+                        resultados.append(resultado_execucao)
+                        processados += 1
+                        _lote_job_set(job_id, {
+                            "processados": processados,
+                            "sucessos": sucessos,
+                            "falhas": falhas,
+                            "cooldowns": cooldowns,
+                            "total_notas_baixadas": total_notas,
+                            "percentual": int((processados / total_clientes) * 100) if total_clientes else 100,
+                            "resultados": resultados,
+                            "motivos": motivo_counts,
+                        })
+                        time.sleep(_lote_pause_seconds(resultado_execucao))
+                        continue
+
+                    result = baixar_nfes(
+                        cnpj=cnpj,
+                        uf=cliente.get("uf", "SP"),
+                        pfx_path=pfx_runtime_path,
+                        pfx_password=senha_cliente,
+                        output_dir=str(pasta),
+                        ult_nsu=ult_nsu_base,
+                        tp_amb=cliente.get("tp_amb", "1"),
+                        mes_ano=mes_ano,
+                    )
+
+                    notas = int(result.get("notas_baixadas") or 0)
+                    total_notas += notas
+
+                    if result.get("cooldown"):
+                        cooldown_until_iso, cooldown_minutes = _set_cliente_cooldown(cliente, _sefaz_cooldown_minutes())
+                        result["cooldown_until"] = cooldown_until_iso
+                        result["cooldown_remaining_minutes"] = cooldown_minutes
+                    else:
+                        if cliente.get("sefaz_cooldown_until"):
+                            _clear_cliente_cooldown(cliente)
+
+                    if result.get("ult_nsu"):
+                        novo_ult_nsu = _normalizar_nsu(result["ult_nsu"])
+                        if _normalizar_nsu(cliente.get("ult_nsu", "0")) != novo_ult_nsu:
+                            clientes[idx]["ult_nsu"] = novo_ult_nsu
+
+                    if mes_ano and result.get("ult_nsu"):
+                        cliente["month_scan_state"] = _build_month_scan_state(mes_ano, result["ult_nsu"])
+                        if result.get("scan_completo") and not result.get("cooldown"):
+                            cliente["month_scan_state"] = {}
+
+                    ok_cliente = bool(result.get("ok"))
+                    resultado_execucao = {
+                        "cnpj": cnpj,
+                        "razao_social": razao,
+                        "pasta_destino": str(pasta / "nfe"),
+                        "ok": ok_cliente,
+                        "cooldown": bool(result.get("cooldown")),
+                        "cooldown_until": result.get("cooldown_until", ""),
+                        "cooldown_remaining_minutes": int(result.get("cooldown_remaining_minutes") or 0),
+                        "notas_baixadas": notas,
+                        "ult_nsu": result.get("ult_nsu", cliente.get("ult_nsu", "0")),
+                        "erros": result.get("erros", []) or [],
+                        "avisos": result.get("avisos", []) or [],
+                        "arquivos": result.get("arquivos", []) or [],
+                    }
+                    if bool(result.get("cooldown")):
+                        cooldowns += 1
+                        motivo_counts["cooldown"] = motivo_counts.get("cooldown", 0) + 1
+                    elif ok_cliente:
+                        sucessos += 1
+                    else:
+                        falhas += 1
+                        motivo_counts[_lote_motivo_key(result)] = motivo_counts.get(_lote_motivo_key(result), 0) + 1
+
+                    resultados.append(resultado_execucao)
+
+            processados += 1
+            percentual = int((processados / total_clientes) * 100) if total_clientes else 100
+            _lote_job_set(job_id, {
+                "processados": processados,
+                "sucessos": sucessos,
+                "falhas": falhas,
+                "cooldowns": cooldowns,
+                "total_notas_baixadas": total_notas,
+                "resultados": resultados,
+                    "motivos": motivo_counts,
+                "percentual": percentual,
+            })
+
+            if processados < total_clientes:
+                time.sleep(_lote_pause_seconds(resultado_execucao))
+
+        _save_clients(clientes)
+
+        _lote_job_set(job_id, {
+            "status": "done",
+            "ok": falhas == 0,
+            "cliente_atual": None,
+            "motivos": motivo_counts,
+            "finished_at": datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+        })
+    except Exception as exc:
+        _lote_job_set(job_id, {
+            "status": "error",
+            "erro": f"Falha interna no lote: {exc}",
+            "finished_at": datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+        })
 
 
 def _sefaz_cooldown_minutes() -> int:
@@ -147,6 +551,179 @@ def _build_month_scan_state(mes_ano: str, ult_nsu: str) -> dict:
     }
 
 
+def _apply_manual_overrides_to_notas(notas: list, ajustes: list) -> int:
+    """Aplica acumuladores ajustados diretamente nos itens para a geracao do TXT."""
+    if not isinstance(ajustes, list):
+        return 0
+
+    preparados: list[dict] = []
+    for raw in ajustes:
+        if not isinstance(raw, dict):
+            continue
+        try:
+            acumulador_novo = int(raw.get("acumulador_novo", raw.get("acumulador")))
+        except Exception:
+            continue
+
+        prepared = {
+            # Prioriza sempre o CNPJ do fornecedor da linha (cnpj).
+            # cliente_cnpj e um fallback legado e pode representar o cliente processado.
+            "cnpj": _only_digits(raw.get("cnpj", "")) or _only_digits(raw.get("cliente_cnpj", "")),
+            "cfop": str(raw.get("cfop", "")).strip(),
+            "ncm": _only_digits(raw.get("ncm", "")),
+            "codigo_item": str(raw.get("codigo_item", "")).strip(),
+            "n_nf": str(raw.get("n_nf", "")).strip(),
+            "serie": str(raw.get("serie", "")).strip(),
+            "item_indice": raw.get("item_indice"),
+            "acumulador_novo": acumulador_novo,
+            "motivo": str(raw.get("motivo", "")).strip(),
+        }
+        try:
+            if prepared["item_indice"] is not None and str(prepared["item_indice"]).strip() != "":
+                prepared["item_indice"] = int(prepared["item_indice"])
+            else:
+                prepared["item_indice"] = None
+        except Exception:
+            prepared["item_indice"] = None
+
+        preparados.append(prepared)
+
+    if not preparados:
+        return 0
+
+    especificos = [a for a in preparados if a.get("n_nf") and a.get("item_indice") is not None]
+    genericos = [a for a in preparados if not (a.get("n_nf") and a.get("item_indice") is not None)]
+
+    aplicados = 0
+
+    def _match(nf, item, ajuste: dict) -> bool:
+        # Quando a linha da auditoria informa NF + item, este e o identificador mais confiavel.
+        tem_id_linha = bool(ajuste.get("n_nf")) and ajuste.get("item_indice") is not None
+        if tem_id_linha:
+            if str(getattr(nf, "n_nf", "")).strip() != str(ajuste.get("n_nf", "")).strip():
+                return False
+            if ajuste.get("serie") and str(getattr(nf, "serie", "")).strip() != str(ajuste.get("serie", "")).strip():
+                return False
+            try:
+                if int(getattr(item, "n_item", 0)) != int(ajuste.get("item_indice")):
+                    return False
+            except Exception:
+                return False
+
+            # Campos auxiliares validam quando vierem preenchidos.
+            if ajuste.get("cfop") and str(getattr(item, "cfop", "")).strip() != ajuste["cfop"]:
+                return False
+            if ajuste.get("ncm") and _only_digits(getattr(item, "ncm", "")) != ajuste["ncm"]:
+                return False
+            if ajuste.get("codigo_item") and str(getattr(item, "c_prod", "")).strip() != ajuste["codigo_item"]:
+                return False
+            return True
+
+        # Fallback legado quando n_nf/item_indice nao vierem.
+        if ajuste.get("cnpj") and _only_digits(getattr(nf, "cnpj_emit", "")) != ajuste["cnpj"]:
+            return False
+        if ajuste.get("cfop") and str(getattr(item, "cfop", "")).strip() != ajuste["cfop"]:
+            return False
+        if ajuste.get("ncm") and _only_digits(getattr(item, "ncm", "")) != ajuste["ncm"]:
+            return False
+        if ajuste.get("codigo_item") and str(getattr(item, "c_prod", "")).strip() != ajuste["codigo_item"]:
+            return False
+        return True
+
+    for nf in notas:
+        for item in nf.itens:
+            escolhido = None
+            for ajuste in especificos:
+                if _match(nf, item, ajuste):
+                    escolhido = ajuste
+                    break
+            if escolhido is None:
+                for ajuste in genericos:
+                    if _match(nf, item, ajuste):
+                        escolhido = ajuste
+                        break
+            if escolhido is None:
+                continue
+
+            setattr(item, "acumulador_forcado", int(escolhido["acumulador_novo"]))
+            if escolhido.get("motivo"):
+                setattr(item, "motivo_forcado", str(escolhido.get("motivo")))
+            aplicados += 1
+
+    return aplicados
+
+
+def _build_audit_report(
+    uid: str,
+    notas: list,
+    engine: RulesEngine,
+    acumulador_padrao: int,
+    cliente_cnpj: str = "",
+    cliente_razao_social: str = "",
+) -> dict:
+    audit_dir = TMP_DIR / "auditoria"
+    audit_dir.mkdir(parents=True, exist_ok=True)
+    audit_path = audit_dir / f"auditoria_{uid}.csv"
+
+    fieldnames = [
+        "cliente_cnpj",
+        "razao_social",
+        "n_nf",
+        "serie",
+        "data",
+        "item_indice",
+        "cfop",
+        "ncm",
+        "codigo_item",
+        "produto",
+        "acumulador_aplicado",
+        "motivo",
+        "alerta_pendente",
+    ]
+
+    total = 0
+    pendentes = 0
+    with audit_path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames, delimiter=";")
+        writer.writeheader()
+        for nf in notas:
+            for item in nf.itens:
+                acumulador, motivo = engine.explain_accumulator(nf, item)
+                acumulador_forcado = getattr(item, "acumulador_forcado", None)
+                if acumulador_forcado is not None:
+                    try:
+                        acumulador = int(acumulador_forcado)
+                        motivo_forcado = str(getattr(item, "motivo_forcado", "")).strip()
+                        motivo = f"[Ajuste manual] {motivo_forcado}".strip()
+                    except Exception:
+                        pass
+                alerta = int(acumulador == acumulador_padrao or "Padrão" in motivo)
+                pendentes += alerta
+                total += 1
+                writer.writerow({
+                    "cliente_cnpj": _only_digits(cliente_cnpj) or _only_digits(nf.cnpj_emit),
+                    "razao_social": (cliente_razao_social or "").strip() or nf.razao_social_emit,
+                    "n_nf": nf.n_nf,
+                    "serie": nf.serie,
+                    "data": nf.data_emissao.strftime("%d/%m/%Y") if getattr(nf, "data_emissao", None) else "",
+                    "item_indice": item.n_item,
+                    "cfop": item.cfop,
+                    "ncm": item.ncm,
+                    "codigo_item": item.c_prod,
+                    "produto": item.x_prod,
+                    "acumulador_aplicado": acumulador,
+                    "motivo": motivo,
+                    "alerta_pendente": "1" if alerta else "0",
+                })
+
+    return {
+        "arquivo": audit_path.name,
+        "path": str(audit_path),
+        "total": total,
+        "pendentes": pendentes,
+    }
+
+
 def _resolve_month_scan_nsu(cliente: dict, mes_ano: str) -> str:
     state = cliente.get("month_scan_state")
     if not isinstance(state, dict):
@@ -197,6 +774,348 @@ def _decrypt_cert_password(password_enc: str) -> str:
         return ""
 
 
+def _db_settings() -> dict | None:
+    host = str(os.environ.get("DB_HOST", "")).strip()
+    port_raw = str(os.environ.get("DB_PORT", "5432")).strip() or "5432"
+    dbname = str(os.environ.get("DB_NAME", "")).strip()
+    user = str(os.environ.get("DB_USER", "")).strip()
+    password = str(os.environ.get("DB_PASSWORD", "")).strip()
+    if not (host and dbname and user):
+        return None
+    try:
+        port = int(port_raw)
+    except Exception:
+        port = 5432
+    return {
+        "host": host,
+        "port": port,
+        "dbname": dbname,
+        "user": user,
+        "password": password,
+    }
+
+
+def _db_connect():
+    cfg = _db_settings()
+    if not cfg:
+        return None
+    try:
+        import psycopg
+    except Exception:
+        return None
+    return psycopg.connect(**cfg)
+
+
+def _build_cert_blob_cipher() -> Fernet:
+    key_env = str(os.environ.get("NFE_CERT_BLOB_KEY", "")).strip()
+    if key_env:
+        try:
+            key_bytes = key_env.encode("utf-8")
+            decoded = base64.urlsafe_b64decode(key_bytes)
+            if len(decoded) != 32:
+                raise ValueError("invalid key length")
+            return Fernet(key_bytes)
+        except Exception:
+            digest = hashlib.sha256(key_env.encode("utf-8")).digest()
+            return Fernet(base64.urlsafe_b64encode(digest))
+
+    seed = str(os.environ.get("NFE_SECRET_KEY", app.secret_key)) + "|cert_blob"
+    digest = hashlib.sha256(seed.encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
+
+
+_CERT_BLOB_CIPHER = _build_cert_blob_cipher()
+
+
+def _encrypt_cert_blob(blob: bytes) -> bytes:
+    if not blob:
+        return b""
+    return _CERT_BLOB_CIPHER.encrypt(blob)
+
+
+def _decrypt_cert_blob(blob_enc: bytes) -> bytes:
+    if not blob_enc:
+        return b""
+    try:
+        return _CERT_BLOB_CIPHER.decrypt(blob_enc)
+    except (InvalidToken, ValueError, TypeError):
+        return b""
+
+
+def _ensure_cert_store_table() -> bool:
+    conn = _db_connect()
+    if conn is None:
+        return False
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS cliente_certificados (
+                  cnpj VARCHAR(14) PRIMARY KEY,
+                  cert_filename TEXT NOT NULL DEFAULT 'cert.pfx',
+                  cert_blob_enc BYTEA NOT NULL,
+                  cert_sha256 VARCHAR(64) NOT NULL,
+                  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                """
+            )
+        conn.commit()
+        return True
+    except Exception:
+        return False
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _cert_store_save(cnpj: str, filename: str, cert_bytes: bytes) -> tuple[bool, str]:
+    cnpj_norm = _only_digits(cnpj)
+    if not _validate_cnpj(cnpj_norm):
+        return False, "CNPJ invalido para armazenamento de certificado."
+    if not cert_bytes:
+        return False, "Arquivo de certificado vazio."
+
+    conn = _db_connect()
+    if conn is None:
+        return False, "Banco de dados nao configurado/disponivel para armazenar certificado."
+
+    cert_blob_enc = _encrypt_cert_blob(cert_bytes)
+    cert_sha256 = hashlib.sha256(cert_bytes).hexdigest()
+    cert_filename = str(filename or "cert.pfx").strip() or "cert.pfx"
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS cliente_certificados (
+                  cnpj VARCHAR(14) PRIMARY KEY,
+                  cert_filename TEXT NOT NULL DEFAULT 'cert.pfx',
+                  cert_blob_enc BYTEA NOT NULL,
+                  cert_sha256 VARCHAR(64) NOT NULL,
+                  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                """
+            )
+            cur.execute(
+                """
+                INSERT INTO cliente_certificados (cnpj, cert_filename, cert_blob_enc, cert_sha256)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (cnpj) DO UPDATE
+                SET cert_filename = EXCLUDED.cert_filename,
+                    cert_blob_enc = EXCLUDED.cert_blob_enc,
+                    cert_sha256 = EXCLUDED.cert_sha256,
+                    updated_at = NOW()
+                """,
+                (cnpj_norm, cert_filename, cert_blob_enc, cert_sha256),
+            )
+        conn.commit()
+        return True, ""
+    except Exception as exc:
+        return False, str(exc)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _cert_store_get_bytes(cnpj: str) -> bytes | None:
+    cnpj_norm = _only_digits(cnpj)
+    if not _validate_cnpj(cnpj_norm):
+        return None
+
+    conn = _db_connect()
+    if conn is None:
+        return None
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT cert_blob_enc FROM cliente_certificados WHERE cnpj = %s",
+                (cnpj_norm,),
+            )
+            row = cur.fetchone()
+        if not row:
+            return None
+        blob_enc = row[0]
+        if blob_enc is None:
+            return None
+        if isinstance(blob_enc, memoryview):
+            blob_enc = blob_enc.tobytes()
+        elif not isinstance(blob_enc, (bytes, bytearray)):
+            blob_enc = bytes(blob_enc)
+        blob = _decrypt_cert_blob(bytes(blob_enc))
+        return blob or None
+    except Exception:
+        return None
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _cert_store_has(cnpj: str) -> bool:
+    return _cert_store_get_bytes(cnpj) is not None
+
+
+def _cert_store_delete(cnpj: str) -> None:
+    cnpj_norm = _only_digits(cnpj)
+    if not _validate_cnpj(cnpj_norm):
+        return
+    conn = _db_connect()
+    if conn is None:
+        return
+    try:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM cliente_certificados WHERE cnpj = %s", (cnpj_norm,))
+        conn.commit()
+    except Exception:
+        pass
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _materialize_cert_path_from_db(cnpj: str) -> tuple[str | None, str | None]:
+    cert_bytes = _cert_store_get_bytes(cnpj)
+    if not cert_bytes:
+        return None, "Certificado nao encontrado no banco de dados."
+
+    cert_dir = TMP_DIR / "cert_runtime" / _only_digits(cnpj)
+    cert_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(cert_dir, 0o700)
+    except OSError:
+        pass
+
+    cert_path = cert_dir / "cert.pfx"
+    try:
+        cert_path.write_bytes(cert_bytes)
+        try:
+            os.chmod(cert_path, 0o600)
+        except OSError:
+            pass
+        return str(cert_path), None
+    except Exception as exc:
+        return None, str(exc)
+
+
+def _migrate_existing_valid_certs_to_db() -> dict:
+    clientes = _load_clients()
+    if not clientes:
+        return {
+            "ok": True,
+            "total_clientes": 0,
+            "migrados": 0,
+            "ignorados": 0,
+            "falhas": [],
+        }
+
+    migrados = 0
+    migrados_sem_validacao = 0
+    ignorados = 0
+    falhas: list[dict] = []
+    alterou_clientes = False
+
+    for idx, cliente in enumerate(clientes):
+        cnpj = _only_digits(cliente.get("cnpj", ""))
+        if not _validate_cnpj(cnpj):
+            ignorados += 1
+            continue
+
+        if _cert_store_has(cnpj):
+            if cliente.get("cert_path"):
+                clientes[idx]["cert_path"] = None
+                alterou_clientes = True
+            ignorados += 1
+            continue
+
+        cert_path = str(cliente.get("cert_path") or "").strip()
+        if cert_path:
+            path_obj = Path(cert_path)
+        else:
+            # Fallback: caminho padrao por CNPJ no servidor legado.
+            path_obj = CERTS_DIR / cnpj / "cert.pfx"
+
+        if not path_obj.exists():
+            ignorados += 1
+            continue
+
+        senha = _decrypt_cert_password(str(cliente.get("cert_password_enc", "")))
+        if senha:
+            info = verificar_certificado(str(path_obj), senha)
+            if not info.get("ok"):
+                falhas.append({"cnpj": cnpj, "erro": f"Certificado invalido: {info.get('erro', 'erro desconhecido')}"})
+                continue
+            if bool(info.get("expirado")):
+                falhas.append({"cnpj": cnpj, "erro": "Certificado expirado; migracao ignorada."})
+                continue
+
+        try:
+            cert_bytes = path_obj.read_bytes()
+        except Exception as exc:
+            falhas.append({"cnpj": cnpj, "erro": f"Falha ao ler arquivo: {exc}"})
+            continue
+
+        ok_store, erro_store = _cert_store_save(cnpj, path_obj.name, cert_bytes)
+        if not ok_store:
+            falhas.append({"cnpj": cnpj, "erro": f"Falha ao gravar no banco: {erro_store}"})
+            continue
+
+        clientes[idx]["cert_path"] = None
+        alterou_clientes = True
+        if senha:
+            migrados += 1
+        else:
+            migrados_sem_validacao += 1
+
+    if alterou_clientes:
+        _save_clients(clientes)
+
+    return {
+        "ok": True,
+        "total_clientes": len(clientes),
+        "migrados": migrados,
+        "migrados_sem_validacao": migrados_sem_validacao,
+        "ignorados": ignorados,
+        "falhas": falhas,
+    }
+
+
+PERMISSION_CATALOG = [
+    {"key": "dashboard.view", "label": "Visualizar dashboard", "group": "Dashboard"},
+    {"key": "regras.read", "label": "Visualizar regras", "group": "Regras"},
+    {"key": "regras.write", "label": "Editar regras", "group": "Regras"},
+    {"key": "processar.execute", "label": "Processar XML e gerar TXT", "group": "Processamento"},
+    {"key": "ia.use", "label": "Usar recursos de IA", "group": "IA"},
+    {"key": "clientes.read", "label": "Visualizar clientes", "group": "Clientes"},
+    {"key": "clientes.write", "label": "Criar e editar clientes", "group": "Clientes"},
+    {"key": "clientes.import", "label": "Importar clientes", "group": "Clientes"},
+    {"key": "clientes.delete", "label": "Excluir clientes", "group": "Clientes"},
+    {"key": "certificados.manage", "label": "Gerenciar certificados", "group": "Certificados"},
+    {"key": "sefaz.download", "label": "Baixar XML da SEFAZ", "group": "SEFAZ"},
+    {"key": "util.pick_folder", "label": "Selecionar pastas no servidor", "group": "Utilitários"},
+    {"key": "settings.read", "label": "Visualizar configurações do sistema", "group": "Sistema"},
+    {"key": "settings.write", "label": "Alterar configurações do sistema", "group": "Sistema"},
+    {"key": "usuarios.manage", "label": "Gerenciar usuários e permissões", "group": "Sistema"},
+]
+
+VALID_PERMISSIONS = {item["key"] for item in PERMISSION_CATALOG}
+
+ROLE_LABELS = {
+    "admin": "Administrador",
+    "operador": "Operador",
+    "consulta": "Consulta",
+    "custom": "Personalizado",
+}
+
 ROLE_PERMISSIONS = {
     "admin": ["*"],
     "operador": [
@@ -212,13 +1131,27 @@ ROLE_PERMISSIONS = {
         "certificados.manage",
         "sefaz.download",
         "util.pick_folder",
+        "settings.read",
     ],
     "consulta": [
         "dashboard.view",
         "regras.read",
         "clientes.read",
     ],
+    "custom": [],
 }
+
+
+def _normalize_permissions(raw_permissions) -> list[str]:
+    if not isinstance(raw_permissions, list):
+        return []
+
+    normalized: list[str] = []
+    for perm in raw_permissions:
+        key = str(perm or "").strip()
+        if key and key in VALID_PERMISSIONS and key not in normalized:
+            normalized.append(key)
+    return normalized
 
 
 def _load_users() -> list:
@@ -258,9 +1191,7 @@ def _ensure_default_admin() -> None:
 def _permissions_of(user: dict) -> set[str]:
     role = str(user.get("role", "consulta")).strip().lower()
     perms = set(ROLE_PERMISSIONS.get(role, []))
-    custom = user.get("permissions") or []
-    if isinstance(custom, list):
-        perms.update(str(p).strip() for p in custom if str(p).strip())
+    perms.update(_normalize_permissions(user.get("permissions") or []))
     return perms
 
 
@@ -308,6 +1239,19 @@ def _auth_guard_api():
     return None
 
 
+@app.errorhandler(Exception)
+def _handle_api_exceptions(exc):
+    """Garante retorno JSON para falhas em rotas /api/ (evita HTML no frontend)."""
+    if not (request.path or "").startswith("/api/"):
+        return exc
+
+    if isinstance(exc, HTTPException):
+        msg = str(exc.description or "Erro na requisição")
+        return jsonify({"ok": False, "erro": msg}), int(exc.code or 500)
+
+    return jsonify({"ok": False, "erro": f"Erro interno: {exc}"}), 500
+
+
 _ensure_default_admin()
 
 
@@ -329,10 +1273,10 @@ def _save_rules(data: dict) -> None:
 def _resolve_txt_output_dir(source_dir: str) -> Path:
     """Resolve pasta de saída do TXT a partir da pasta de XML.
 
-    Regra principal:
-      .../nfe  -> .../txt
-    Fallback:
-      .../<origem> -> .../<origem>/txt
+    Estratégia:
+      1. Se source_dir termina com /nfe (ou similar), usa a pasta pai + /txt
+      2. Se source_dir é tipo pasta_base/CNPJ/YYYY-MM, usa /txt dentro dela
+      3. Fallback: pasta_source/txt
     """
     base = Path(str(source_dir or "")).expanduser()
     if not str(base).strip():
@@ -343,26 +1287,35 @@ def _resolve_txt_output_dir(source_dir: str) -> Path:
     except Exception:
         base = base
 
-    if base.name.lower() == "nfe":
+    # Se termina com /nfe, retira e coloca /txt no pai
+    if base.name.lower() in ("nfe", "xmls", "xml"):
         return base.parent / "txt"
 
+    # Se é uma pasta mensal (YYYY-MM), cria /txt dentro dela
+    if re.match(r"^\d{4}-\d{2}$", base.name):
+        return base / "txt"
+
+    # Fallback geral
     return base / "txt"
 
 
 def _build_txt_filename(source_dir: str, cliente_cnpj: str, uid: str) -> str:
     """Monta um nome legível para o TXT salvo.
 
-    Preferência:
-      importacao_<YYYY-MM>_<CNPJ>.txt
-    Fallbacks:
-      importacao_<pasta>_<CNPJ>.txt
-      importacao_<uid>.txt
+        Preferência:
+            importacao_<YYYY-MM>_<CNPJ>_<UID>.txt
+        Fallbacks:
+            importacao_<pasta>_<CNPJ>_<UID>.txt
+            importacao_<CNPJ>_<UID>.txt
+            importacao_<UID>.txt
     """
     cnpj = _only_digits(cliente_cnpj)
     uid = "".join(c for c in str(uid or "") if c.isalnum())[:10] or uuid.uuid4().hex[:10]
 
     base = Path(str(source_dir or "")).expanduser()
     if not str(base).strip():
+        if cnpj:
+            return f"importacao_{cnpj}_{uid}.txt"
         return f"importacao_{uid}.txt"
 
     try:
@@ -379,9 +1332,9 @@ def _build_txt_filename(source_dir: str, cliente_cnpj: str, uid: str) -> str:
 
     month_hint = re.sub(r"[^0-9A-Za-z._-]", "-", month_hint).strip("-._")
     if month_hint and cnpj:
-        return f"importacao_{month_hint}_{cnpj}.txt"
-    if month_hint:
-        return f"importacao_{month_hint}.txt"
+        return f"importacao_{month_hint}_{cnpj}_{uid}.txt"
+    if month_hint and not cnpj:
+        return f"importacao_{month_hint}_{uid}.txt"
     if cnpj:
         return f"importacao_{cnpj}_{uid}.txt"
     return f"importacao_{uid}.txt"
@@ -412,6 +1365,290 @@ def _find_output_file_by_uid(uid: str) -> Path | None:
     return None
 
 
+def _parse_xml_notes(xml_files: list) -> tuple[list, list]:
+    notas, erros = [], []
+    for xml_file in sorted(xml_files):
+        try:
+            nf = parse_nfe_xml(str(xml_file))
+            notas.append(nf)
+        except Exception as exc:
+            erros.append({"arquivo": Path(xml_file).name, "erro": str(exc)})
+    return notas, erros
+
+
+def _build_review_rows(
+    notas: list,
+    engine: RulesEngine,
+    acumulador_padrao: int,
+    cliente_cnpj: str = "",
+    cliente_razao_social: str = "",
+) -> list[dict]:
+    rows: list[dict] = []
+    for nf in notas:
+        if nf.situacao != 0:
+            continue
+        for item in nf.itens:
+            acumulador, motivo = engine.explain_accumulator(nf, item)
+            rows.append({
+                "cliente_cnpj": _only_digits(cliente_cnpj) or _only_digits(nf.cnpj_emit),
+                "razao_social": (cliente_razao_social or "").strip() or nf.razao_social_emit,
+                "n_nf": nf.n_nf,
+                "serie": nf.serie,
+                "data": nf.data_emissao.strftime("%d/%m/%Y") if getattr(nf, "data_emissao", None) else "",
+                "item_indice": item.n_item,
+                "cfop": item.cfop,
+                "ncm": item.ncm,
+                "codigo_item": item.c_prod,
+                "produto": item.x_prod,
+                "acumulador_atual": acumulador,
+                "acumulador_novo": acumulador,
+                "acumulador_sugerido": acumulador,
+                "motivo_atual": motivo,
+                "motivo_sugerido": motivo,
+                "alerta_pendente": bool(acumulador == acumulador_padrao or "Padrão" in motivo),
+            })
+    return rows
+
+
+def _sugerir_ajuste_revisao(
+    cliente_cnpj: str,
+    cnpj: str,
+    razao_social: str,
+    cfop: str,
+    ncm: str,
+    codigo_item: str,
+    produto: str,
+) -> dict:
+    cliente = None
+    perfil = ""
+    aviso = ""
+    if cliente_cnpj:
+        cliente = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == _only_digits(cliente_cnpj)), None)
+        if cliente:
+            perfil = _infer_profile_from_cnaes(cliente).get("perfil", "")
+        else:
+            aviso = "Cliente do processamento não encontrado para IA. Sugestão baseada nas regras atuais."
+    else:
+        aviso = "Cliente não informado no processamento. Sugestão baseada nas regras atuais."
+
+    # 1) Tenta inferência por IA para a linha (com fallback interno para heurística).
+    if cliente:
+        try:
+            item_linha = {
+                "cfop": str(cfop or "").strip(),
+                "ncm": str(ncm or "").strip(),
+                "x_prod": str(produto or "").strip(),
+                "codigo_item": str(codigo_item or "").strip(),
+                "cnpj": _only_digits(cnpj) or _only_digits(cliente_cnpj),
+                "razao_social": str(razao_social or "").strip() or str(cliente.get("razao_social", "")).strip(),
+            }
+            sugestoes, modo, _aviso = _sugerir_regras_ia_para_itens(cliente, [item_linha], model=GH_MODEL)
+            if sugestoes:
+                s0 = sugestoes[0] if isinstance(sugestoes[0], dict) else {}
+                acumulador_ia = int(s0.get("acumulador"))
+                motivo_base = str(s0.get("motivo", "")).strip()
+                tipo = str(s0.get("tipo_regra", "")).strip()
+                prefixo = f"[{modo}{'/' + tipo if tipo else ''}]"
+                motivo_ia = f"{prefixo} {motivo_base}".strip()
+                return {
+                    "acumulador_sugerido": acumulador_ia,
+                    "motivo_sugerido": motivo_ia,
+                    "perfil": perfil,
+                    "modo": modo,
+                }
+        except Exception as exc:
+            # Segue para fallback determinístico por regra local.
+            aviso = f"IA indisponível no momento ({exc}). Sugestão baseada nas regras atuais."
+
+    # 2) Fallback local: usa motor de regras atual.
+    engine = RulesEngine(str(RULES_PATH))
+    engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
+
+    nf = SimpleNamespace(
+        cnpj_emit=_only_digits(cnpj) or _only_digits(cliente_cnpj),
+        razao_social_emit=razao_social or (cliente.get("razao_social", "") if cliente else ""),
+        data_emissao=None,
+        n_nf="",
+        serie="",
+        situacao=0,
+    )
+    item = SimpleNamespace(
+        cfop=str(cfop or "").strip(),
+        ncm=str(ncm or "").strip(),
+        c_prod=str(codigo_item or "").strip(),
+        x_prod=str(produto or "").strip(),
+        n_item=1,
+    )
+
+    sugerido, motivo = engine.explain_accumulator(nf, item)
+    return {
+        "acumulador_sugerido": sugerido,
+        "motivo_sugerido": motivo,
+        "perfil": perfil,
+        "modo": "regras",
+        "aviso": aviso,
+    }
+
+
+def _normalizar_keyword_texto(valor: str) -> str:
+    texto = unicodedata.normalize("NFD", str(valor or ""))
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    texto = texto.upper()
+    texto = re.sub(r"[^A-Z0-9]+", " ", texto)
+    return re.sub(r"\s+", " ", texto).strip()
+
+
+def _palavras_chave_aprendizado(produto: str) -> list[str]:
+    texto = _normalizar_keyword_texto(produto)
+    if not texto:
+        return []
+
+    keywords: list[str] = []
+    if "ESPONJA" in texto:
+        keywords.extend(["ESPONJA", "DUPLA FACE"])
+    if "P HIG" in texto or "PAPEL HIG" in texto or "P HIGIENICO" in texto:
+        keywords.extend(["P HIG", "PAPEL HIGIENICO", "DUETTO"])
+    if "DET" in texto or "DETERG" in texto or "LIMPOL" in texto:
+        keywords.extend(["DETERGENTE", "LIMPOL"])
+
+    stopwords = {
+        "REF", "COM", "C", "FD", "NEUTRO", "ORIGINAL", "CAIXA", "FRASCO",
+        "LT", "LTS", "ML", "UN", "PCT", "ROLOS", "X", "CM", "M",
+    }
+    for token in texto.split():
+        if token.isdigit() or len(token) <= 2 or token in stopwords:
+            continue
+        if re.fullmatch(r"\d+[A-Z]*", token):
+            continue
+        keywords.append(token)
+
+    dedup: list[str] = []
+    for kw in keywords:
+        if kw and kw not in dedup:
+            dedup.append(kw)
+    return dedup[:6]
+
+
+def _manual_adjustments_to_suggestions(ajustes: list, cliente_cnpj: str = "", perfil_atividade: str = "") -> list[dict]:
+    sugestoes: list[dict] = []
+    if not isinstance(ajustes, list):
+        return sugestoes
+
+    for idx, raw in enumerate(ajustes, start=1):
+        if not isinstance(raw, dict):
+            continue
+
+        motivo = str(raw.get("motivo", "")).strip()
+        if not motivo:
+            raise ValueError(f"Ajuste #{idx}: informe o motivo para cada linha alterada.")
+
+        try:
+            acumulador = int(raw.get("acumulador_novo", raw.get("acumulador")))
+        except Exception:
+            raise ValueError(f"Ajuste #{idx}: informe um acumulador válido para cada linha alterada.")
+
+        acumulador_atual = raw.get("acumulador_atual")
+        try:
+            if acumulador_atual is not None and str(acumulador_atual).strip() != "":
+                if int(acumulador_atual) == acumulador:
+                    continue
+        except Exception:
+            pass
+
+        # Prioriza o CNPJ do fornecedor da linha; evita gravar regra com CNPJ do cliente processado.
+        cnpj = _only_digits(raw.get("cnpj", "")) or _only_digits(raw.get("cliente_cnpj", ""))
+        cfop = str(raw.get("cfop", "")).strip()
+        ncm = str(raw.get("ncm", "")).strip()
+        codigo_item = str(raw.get("codigo_item", "")).strip()
+        razao_social = str(raw.get("razao_social", "")).strip()
+        produto = str(raw.get("produto", "")).strip()
+
+        if cnpj and cfop and ncm:
+            tipo_regra = "fornecedor_cfop_ncm"
+        elif codigo_item:
+            tipo_regra = "especifica"
+        elif cnpj and cfop:
+            tipo_regra = "fornecedor_cfop"
+        elif cnpj and ncm:
+            tipo_regra = "fornecedor_ncm"
+        elif cnpj:
+            tipo_regra = "fornecedor"
+        elif cfop and ncm:
+            tipo_regra = "cfop_ncm"
+        else:
+            tipo_regra = "cfop"
+
+        sugestao = {
+            "tipo_regra": tipo_regra,
+            "acumulador": acumulador,
+            "motivo": f"Ajuste manual: {motivo}"[:500],
+            "cfops": [cfop] if cfop else [],
+            "ncms": [ncm] if ncm else [],
+            "cnpj": cnpj,
+            "razao_social": razao_social,
+            "x_prod": produto,
+        }
+        if codigo_item and tipo_regra == "especifica":
+            sugestao["codigo_item"] = codigo_item
+        sugestoes.append(sugestao)
+
+        # Aprendizado generalizado no escopo do cliente: quando houver CFOP+NCM,
+        # cria tambem regra por CFOP+NCM para reduzir reincidencia em produtos
+        # equivalentes de outros fornecedores/filiais do mesmo cliente.
+        if cfop and ncm:
+            sugestoes.append({
+                "tipo_regra": "cfop_ncm",
+                "acumulador": acumulador,
+                "motivo": f"Ajuste manual generalizado por CFOP+NCM: {motivo}"[:500],
+                "cfops": [cfop],
+                "ncms": [ncm],
+            })
+
+        palavras = _palavras_chave_aprendizado(produto)
+        if cfop and palavras:
+            sugestoes.append({
+                "tipo_regra": "descricao",
+                "acumulador": acumulador,
+                "motivo": f"Ajuste manual por semelhanca de descricao: {motivo}"[:500],
+                "cfops": [cfop],
+                "palavras_chave": palavras,
+                "x_prod": produto,
+            })
+
+    return sugestoes
+
+
+def _aplicar_ajustes_manuais(regras: dict, ajustes: list, cliente_cnpj: str = "", perfil_atividade: str = "") -> int:
+    sugestoes = _manual_adjustments_to_suggestions(ajustes, cliente_cnpj=cliente_cnpj, perfil_atividade=perfil_atividade)
+    if not sugestoes:
+        return 0
+    aplicadas = _apply_ai_suggestions_to_rules(
+        regras,
+        sugestoes,
+        cliente_cnpj=cliente_cnpj,
+        perfil_atividade=perfil_atividade,
+        overwrite_existing=True,
+    )
+
+    # Aprendizado generalizado: regras nao dependentes de fornecedor especifico
+    # tambem sao gravadas no escopo da atividade/perfil do cliente.
+    if perfil_atividade:
+        generalizadas = [
+            s for s in sugestoes
+            if str(s.get("tipo_regra", "")).strip().lower() in {"cfop_ncm", "descricao", "produto_descricao", "cfop"}
+        ]
+        if generalizadas:
+            aplicadas += _apply_ai_suggestions_to_rules(
+                regras,
+                generalizadas,
+                cliente_cnpj="",
+                perfil_atividade=perfil_atividade,
+                overwrite_existing=True,
+            )
+
+    return aplicadas
+
+
 def _run_processing(
     xml_files: list,
     encoding: str,
@@ -426,14 +1663,7 @@ def _run_processing(
         if cliente_ctx:
             perfil_atividade = _infer_profile_from_cnaes(cliente_ctx).get("perfil", "")
     engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil_atividade)
-    notas, erros = [], []
-
-    for xml_file in sorted(xml_files):
-        try:
-            nf = parse_nfe_xml(str(xml_file))
-            notas.append(nf)
-        except Exception as exc:
-            erros.append({"arquivo": Path(xml_file).name, "erro": str(exc)})
+    notas, erros = _parse_xml_notes(xml_files)
 
     if not notas:
         raise ValueError("Nenhuma nota fiscal válida encontrada nos arquivos XML.")
@@ -466,6 +1696,7 @@ def _run_processing(
                     "cfop": _it.cfop,
                     "ncm": _it.ncm,
                     "x_prod": _it.x_prod,
+                    "codigo_item": _it.c_prod,
                     "cnpj": _nf.cnpj_emit,
                     "razao_social": _nf.razao_social_emit,
                 })
@@ -600,6 +1831,7 @@ def _run_processing(
                                 "cfop": _it.cfop,
                                 "ncm": _it.ncm,
                                 "x_prod": _it.x_prod,
+                                "codigo_item": _it.c_prod,
                                 "cnpj": _nf.cnpj_emit,
                                 "razao_social": _nf.razao_social_emit,
                             }
@@ -614,6 +1846,15 @@ def _run_processing(
                             itens_sem_regra_final.append(it)
                 itens_sem_regra_unicos = itens_sem_regra_final
 
+    audit = _build_audit_report(
+        uid,
+        notas,
+        engine,
+        _padrao,
+        cliente_cnpj=cliente_cnpj,
+        cliente_razao_social=(cliente.get("razao_social", "") if cliente else ""),
+    )
+
     return {
         "ok": True,
         "uid": uid,
@@ -624,9 +1865,181 @@ def _run_processing(
         "alertas":        stats["alertas"],
         "erros":          erros,
         "arquivo_path":   str(out),
+        "auditoria":      audit["arquivo"],
+        "auditoria_path": audit["path"],
+        "auditoria_total": audit["total"],
+        "auditoria_pendentes": audit["pendentes"],
         "itens_sem_regra": itens_sem_regra_unicos[:60],
         "ia_auto":        ia_auto,
     }
+
+
+def _build_processing_preview(
+    xml_files: list,
+    encoding: str,
+    cliente_cnpj: str = "",
+    source_dir: str = "",
+) -> dict:
+    engine = RulesEngine(str(RULES_PATH))
+    perfil_atividade = ""
+    cliente = None
+    if cliente_cnpj:
+        cliente = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == _only_digits(cliente_cnpj)), None)
+        if cliente:
+            perfil_atividade = _infer_profile_from_cnaes(cliente).get("perfil", "")
+    engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil_atividade)
+    notas, erros = _parse_xml_notes(xml_files)
+
+    if not notas:
+        raise ValueError("Nenhuma nota fiscal válida encontrada nos arquivos XML.")
+
+    _rules = _load_rules()
+    _padrao = int(_rules.get("acumulador_padrao", 0))
+    review_rows = _build_review_rows(
+        notas,
+        engine,
+        _padrao,
+        cliente_cnpj=cliente_cnpj,
+        cliente_razao_social=(cliente.get("razao_social", "") if cliente else ""),
+    )
+    audit = _build_audit_report(
+        uuid.uuid4().hex[:10],
+        notas,
+        engine,
+        _padrao,
+        cliente_cnpj=cliente_cnpj,
+        cliente_razao_social=(cliente.get("razao_social", "") if cliente else ""),
+    )
+
+    total_itens = len(review_rows)
+    itens_sem_regra = []
+    for row in review_rows:
+        if row.get("alerta_pendente"):
+            itens_sem_regra.append({
+                "cfop": row.get("cfop", ""),
+                "ncm": row.get("ncm", ""),
+                "x_prod": row.get("produto", ""),
+                "codigo_item": row.get("codigo_item", ""),
+                "cnpj": row.get("cliente_cnpj", ""),
+                "razao_social": row.get("razao_social", ""),
+            })
+
+    return {
+        "ok": True,
+        "preparacao": True,
+        "cliente_cnpj": _only_digits(cliente_cnpj),
+        "cliente_perfil": perfil_atividade,
+        "notas": len(notas),
+        "itens": total_itens,
+        "alertas": sum(1 for r in review_rows if r.get("alerta_pendente")),
+        "erros": erros,
+        "review_rows": review_rows[:250],
+        "review_total": total_itens,
+        "arquivo": audit["arquivo"],
+        "auditoria": audit["arquivo"],
+        "auditoria_path": audit["path"],
+        "auditoria_total": audit["total"],
+        "auditoria_pendentes": audit["pendentes"],
+        "itens_sem_regra": itens_sem_regra[:60],
+        "encoding": encoding,
+        "source_dir": source_dir,
+    }
+
+
+def _store_uploaded_xml_files(files) -> tuple[str, Path, list]:
+    token = uuid.uuid4().hex[:10]
+    upload_dir = TMP_DIR / f"up_preview_{token}"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    for f in files:
+        if f.filename and f.filename.lower().endswith(".xml"):
+            f.save(str(upload_dir / Path(f.filename).name))
+
+    xml_files = list(upload_dir.glob("*.xml")) + list(upload_dir.glob("*.XML"))
+    return token, upload_dir, xml_files
+
+
+def _finalize_processing_from_files(
+    xml_files: list,
+    encoding: str,
+    cliente_cnpj: str = "",
+    source_dir: str = "",
+    ajustes: list | None = None,
+) -> dict:
+    notas, erros = _parse_xml_notes(xml_files)
+    if not notas:
+        raise ValueError("Nenhuma nota fiscal válida encontrada nos arquivos XML.")
+
+    regras = _load_rules()
+    cliente = None
+    perfil = ""
+    if cliente_cnpj:
+        cliente = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == _only_digits(cliente_cnpj)), None)
+        if cliente:
+            perfil = _infer_profile_from_cnaes(cliente).get("perfil", "")
+
+    ajustes_list = ajustes if isinstance(ajustes, list) else []
+    ajustes_recebidos = len(ajustes_list)
+
+    adicionadas = 0
+    if ajustes_list:
+        adicionadas = _aplicar_ajustes_manuais(regras, ajustes_list, cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
+        if adicionadas > 0:
+            _save_rules(regras)
+
+    ajustes_forcados_itens = _apply_manual_overrides_to_notas(notas, ajustes_list) if ajustes_list else 0
+
+    engine = RulesEngine(str(RULES_PATH))
+    engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
+
+    uid = uuid.uuid4().hex[:10]
+    out_dir = _resolve_txt_output_dir(source_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    arquivo_nome = _build_txt_filename(source_dir, cliente_cnpj, uid)
+    out = out_dir / arquivo_nome
+
+    stats = gerar_txt(
+        notas=notas,
+        rules_engine=engine,
+        output_path=str(out),
+        encoding=encoding,
+        incluir_cabecalho=True,
+        verbose=False,
+    )
+
+    _rules_after = _load_rules()
+    _padrao = int(_rules_after.get("acumulador_padrao", 0))
+    audit = _build_audit_report(
+        uid,
+        notas,
+        engine,
+        _padrao,
+        cliente_cnpj=cliente_cnpj,
+        cliente_razao_social=(cliente.get("razao_social", "") if cliente else ""),
+    )
+
+    result = {
+        "ok": True,
+        "uid": uid,
+        "arquivo": arquivo_nome,
+        "notas": stats["notas_processadas"],
+        "itens": stats["itens_gerados"],
+        "canceladas": stats["notas_canceladas"],
+        "alertas": stats["alertas"],
+        "erros": erros,
+        "arquivo_path": str(out),
+        "auditoria": audit["arquivo"],
+        "auditoria_path": audit["path"],
+        "auditoria_total": audit["total"],
+        "auditoria_pendentes": audit["pendentes"],
+        "ajustes_recebidos": int(ajustes_recebidos),
+        "ajustes_aplicados": int(adicionadas),
+        "ajustes_forcados_itens": int(ajustes_forcados_itens),
+    }
+    _recent.append(result)
+    if len(_recent) > 20:
+        _recent.pop(0)
+    return result
 
 
 # ── routes ───────────────────────────────────────────────────────────────────
@@ -692,9 +2105,19 @@ def api_users_list():
             "username": u.get("username"),
             "role": u.get("role", "consulta"),
             "ativo": bool(u.get("ativo", True)),
-            "permissions": u.get("permissions", []),
+            "permissions": _normalize_permissions(u.get("permissions", [])),
+            "effective_permissions": sorted(_permissions_of(u)),
         })
-    return jsonify({"ok": True, "usuarios": users})
+    return jsonify({
+        "ok": True,
+        "usuarios": users,
+        "roles": [
+            {"key": key, "label": ROLE_LABELS.get(key, key.title())}
+            for key in ROLE_PERMISSIONS.keys()
+        ],
+        "role_permissions": ROLE_PERMISSIONS,
+        "permission_catalog": PERMISSION_CATALOG,
+    })
 
 
 @app.post("/api/usuarios")
@@ -704,7 +2127,7 @@ def api_users_create():
     username = str(data.get("username", "")).strip()
     password = str(data.get("password", ""))
     role = str(data.get("role", "consulta")).strip().lower() or "consulta"
-    permissions = data.get("permissions", [])
+    permissions = _normalize_permissions(data.get("permissions", []))
     if not username or not password:
         return jsonify({"ok": False, "erro": "Informe username e password."}), 400
     if role not in ROLE_PERMISSIONS:
@@ -719,7 +2142,7 @@ def api_users_create():
         "username": username,
         "senha_hash": generate_password_hash(password),
         "role": role,
-        "permissions": permissions if isinstance(permissions, list) else [],
+        "permissions": permissions,
         "ativo": bool(data.get("ativo", True)),
     }
     users.append(novo)
@@ -732,20 +2155,38 @@ def api_users_create():
 def api_users_update(user_id: str):
     data = request.get_json(force=True) or {}
     users = _load_users()
+    auth_user = _current_user()
     idx = next((i for i, u in enumerate(users) if u.get("id") == user_id), None)
     if idx is None:
         return jsonify({"ok": False, "erro": "Usuario nao encontrado."}), 404
+
+    is_self = bool(auth_user and auth_user.get("id") == user_id)
+
+    username = data.get("username")
+    if username is not None:
+        username = str(username).strip()
+        if not username:
+            return jsonify({"ok": False, "erro": "Username invalido."}), 400
+        if any(u.get("username") == username and u.get("id") != user_id for u in users):
+            return jsonify({"ok": False, "erro": "Usuario ja existe."}), 409
+        users[idx]["username"] = username
 
     role = data.get("role")
     if role is not None:
         role = str(role).strip().lower()
         if role not in ROLE_PERMISSIONS:
             return jsonify({"ok": False, "erro": "Role invalida."}), 400
+        if is_self and role != users[idx].get("role", "consulta"):
+            return jsonify({"ok": False, "erro": "Nao e permitido alterar o proprio perfil de acesso."}), 400
         users[idx]["role"] = role
 
-    if "permissions" in data and isinstance(data.get("permissions"), list):
-        users[idx]["permissions"] = data.get("permissions")
+    if "permissions" in data:
+        if is_self:
+            return jsonify({"ok": False, "erro": "Nao e permitido alterar as proprias permissoes."}), 400
+        users[idx]["permissions"] = _normalize_permissions(data.get("permissions"))
     if "ativo" in data:
+        if is_self and not bool(data.get("ativo")):
+            return jsonify({"ok": False, "erro": "Nao e permitido desativar o usuario logado."}), 400
         users[idx]["ativo"] = bool(data.get("ativo"))
     if data.get("password"):
         users[idx]["senha_hash"] = generate_password_hash(str(data.get("password")))
@@ -885,6 +2326,150 @@ def api_processar():
     return jsonify(result)
 
 
+@app.post("/api/processar/previa")
+@require_permission("processar.execute")
+def api_processar_previa():
+    data = request.get_json(force=True) or {}
+    pasta = (data.get("pasta_xml") or "").strip()
+    encoding = data.get("encoding", "cp1252")
+    cliente_cnpj = _only_digits(data.get("cliente_cnpj", ""))
+
+    if not pasta:
+        return jsonify({"ok": False, "message": "Informe o caminho da pasta."}), 400
+    if not os.path.isdir(pasta):
+        return jsonify({"ok": False, "message": f"Pasta não encontrada: {pasta}"}), 400
+
+    xml_files = sorted(set(
+        list(Path(pasta).rglob("*.xml")) + list(Path(pasta).rglob("*.XML"))
+    ))
+    if not xml_files:
+        return jsonify({"ok": False, "message": "Nenhum XML encontrado na pasta."}), 400
+
+    try:
+        result = _build_processing_preview(
+            xml_files,
+            encoding,
+            cliente_cnpj=cliente_cnpj,
+            source_dir=pasta,
+        )
+        result["source_kind"] = "pasta"
+        result["source_ref"] = pasta
+    except ValueError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"ok": False, "message": f"Erro interno: {exc}"}), 500
+
+    return jsonify(result)
+
+
+@app.post("/api/processar/upload/previa")
+@require_permission("processar.execute")
+def api_processar_upload_previa():
+    encoding = request.form.get("encoding", "cp1252")
+    cliente_cnpj = _only_digits(request.form.get("cliente_cnpj", ""))
+    files = request.files.getlist("xmls")
+
+    if not files or all(not f.filename for f in files):
+        return jsonify({"ok": False, "message": "Nenhum arquivo enviado."}), 400
+
+    token, upload_dir, xml_files = _store_uploaded_xml_files(files)
+    if not xml_files:
+        shutil.rmtree(str(upload_dir), ignore_errors=True)
+        return jsonify({"ok": False, "message": "Nenhum XML nos arquivos enviados."}), 400
+
+    try:
+        result = _build_processing_preview(
+            xml_files,
+            encoding,
+            cliente_cnpj=cliente_cnpj,
+            source_dir=str(upload_dir),
+        )
+        result["source_kind"] = "upload"
+        result["source_ref"] = token
+    except ValueError as exc:
+        shutil.rmtree(str(upload_dir), ignore_errors=True)
+        return jsonify({"ok": False, "message": str(exc)}), 400
+    except Exception as exc:
+        shutil.rmtree(str(upload_dir), ignore_errors=True)
+        return jsonify({"ok": False, "message": f"Erro interno: {exc}"}), 500
+
+    return jsonify(result)
+
+
+@app.post("/api/processar/sugerir-ajuste")
+@require_permission("processar.execute")
+def api_processar_sugerir_ajuste():
+    data = request.get_json(force=True) or {}
+    cliente_cnpj = _only_digits(data.get("cliente_cnpj", ""))
+    cnpj = _only_digits(data.get("cnpj", ""))
+    razao_social = str(data.get("razao_social", "")).strip()
+    cfop = str(data.get("cfop", "")).strip()
+    ncm = str(data.get("ncm", "")).strip()
+    codigo_item = str(data.get("codigo_item", "")).strip()
+    produto = str(data.get("produto", "")).strip()
+
+    if not cfop:
+        return jsonify({"ok": False, "message": "Informe o CFOP da linha para sugerir o acumulador."}), 400
+
+    try:
+        result = _sugerir_ajuste_revisao(cliente_cnpj, cnpj, razao_social, cfop, ncm, codigo_item, produto)
+    except Exception as exc:
+        return jsonify({"ok": False, "message": f"Erro interno: {exc}"}), 500
+
+    return jsonify({"ok": True, **result})
+
+
+@app.post("/api/processar/revisar")
+@require_permission("processar.execute")
+def api_processar_revisar():
+    data = request.get_json(force=True) or {}
+    source_kind = str(data.get("source_kind", "pasta")).strip().lower() or "pasta"
+    source_ref = str(data.get("source_ref", "")).strip()
+    pasta = (data.get("pasta_xml") or source_ref or "").strip()
+    encoding = data.get("encoding", "cp1252")
+    cliente_cnpj = _only_digits(data.get("cliente_cnpj", ""))
+    ajustes = data.get("ajustes") or []
+    upload_dir = None
+
+    if source_kind == "upload":
+        token = "".join(c for c in source_ref if c.isalnum())[:10]
+        if not token:
+            return jsonify({"ok": False, "message": "Referência de upload inválida."}), 400
+        upload_dir = TMP_DIR / f"up_preview_{token}"
+        if not upload_dir.exists() or not upload_dir.is_dir():
+            return jsonify({"ok": False, "message": "Upload não encontrado. Refaça a prévia."}), 400
+        xml_files = sorted(set(list(upload_dir.rglob("*.xml")) + list(upload_dir.rglob("*.XML"))))
+        if not xml_files:
+            return jsonify({"ok": False, "message": "Nenhum XML encontrado no upload da prévia."}), 400
+        source_dir = ""
+    else:
+        if not pasta:
+            return jsonify({"ok": False, "message": "Informe o caminho da pasta."}), 400
+        if not os.path.isdir(pasta):
+            return jsonify({"ok": False, "message": f"Pasta não encontrada: {pasta}"}), 400
+        xml_files = sorted(set(list(Path(pasta).rglob("*.xml")) + list(Path(pasta).rglob("*.XML"))))
+        if not xml_files:
+            return jsonify({"ok": False, "message": "Nenhum XML encontrado na pasta."}), 400
+        source_dir = pasta
+
+    try:
+        result = _finalize_processing_from_files(
+            xml_files,
+            encoding,
+            cliente_cnpj=cliente_cnpj,
+            source_dir=source_dir,
+            ajustes=ajustes,
+        )
+        return jsonify(result)
+    except ValueError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"ok": False, "message": f"Erro interno: {exc}"}), 500
+    finally:
+        if upload_dir is not None:
+            shutil.rmtree(str(upload_dir), ignore_errors=True)
+
+
 @app.post("/api/processar/upload")
 @require_permission("processar.execute")
 def api_processar_upload():
@@ -937,8 +2522,23 @@ def api_download(uid):
     return send_file(
         str(filepath),
         as_attachment=True,
-        download_name=f"importacao_{uid}.txt",
+        download_name=filepath.name,
         mimetype="application/octet-stream",
+    )
+
+
+@app.get("/api/auditoria/<uid>")
+@require_permission("processar.execute")
+def api_auditoria_download(uid):
+    uid = "".join(c for c in uid if c.isalnum())[:10]
+    filepath = TMP_DIR / "auditoria" / f"auditoria_{uid}.csv"
+    if not filepath.exists():
+        return "Arquivo de auditoria não encontrado. Gere o TXT novamente.", 404
+    return send_file(
+        str(filepath),
+        as_attachment=True,
+        download_name=f"auditoria_{uid}.csv",
+        mimetype="text/csv",
     )
 
 
@@ -1404,6 +3004,7 @@ def _build_feedback_records(
             "confianca": str(d.get("confianca", ""))[:20] or None,
             "cfop": cfop[:10] or None,
             "ncm": ncm[:20] or None,
+            "codigo_item": str(d.get("codigo_item", ""))[:80] or None,
             "fornecedor_cnpj": _only_digits(d.get("cnpj", ""))[:14] or None,
             "fornecedor_razao": str(d.get("razao_social", ""))[:500] or None,
             "produto": str(d.get("x_prod", ""))[:1500] or None,
@@ -1415,6 +3016,67 @@ def _build_feedback_records(
         })
 
     return records
+
+
+def _decisoes_aceitas_para_sugestoes(decisoes: list) -> list[dict]:
+    sugestoes: list[dict] = []
+    if not isinstance(decisoes, list):
+        return sugestoes
+
+    for d in decisoes:
+        if not isinstance(d, dict):
+            continue
+        if _normalize_ia_feedback_decisao(d.get("decisao", "")) != "aceito":
+            continue
+
+        try:
+            acumulador = int(d.get("acumulador"))
+        except Exception:
+            continue
+
+        tipo = str(d.get("tipo_regra", "cfop")).strip().lower() or "cfop"
+        cfops = d.get("cfops") if isinstance(d.get("cfops"), list) else []
+        if not cfops and d.get("cfop"):
+            cfops = [d.get("cfop")]
+        cfops = [str(c).strip() for c in cfops if str(c).strip()]
+
+        ncms = d.get("ncms") if isinstance(d.get("ncms"), list) else []
+        if not ncms and d.get("ncm"):
+            ncms = [d.get("ncm")]
+        ncms = [str(n).strip() for n in ncms if str(n).strip()]
+
+        cnpj = _only_digits(d.get("cnpj", ""))
+        codigo_item = str(d.get("codigo_item", "")).strip()
+
+        sugestao = {
+            "tipo_regra": tipo,
+            "acumulador": acumulador,
+            "motivo": str(d.get("motivo", "Regra aprendida por feedback humano")).strip()[:500],
+            "cfops": cfops,
+            "ncms": ncms,
+            "cnpj": cnpj,
+            "razao_social": str(d.get("razao_social", "")).strip()[:500],
+            "x_prod": str(d.get("produto", "")).strip()[:1500],
+        }
+        if codigo_item:
+            sugestao["codigo_item"] = codigo_item
+
+        if not cnpj and tipo.startswith("fornecedor"):
+            continue
+        if tipo == "cfop" and not cfops:
+            continue
+        if tipo == "cfop_ncm" and (not cfops or not ncms):
+            continue
+        if tipo == "fornecedor_cfop" and (not cnpj or not cfops):
+            continue
+        if tipo == "fornecedor_ncm" and (not cnpj or not ncms):
+            continue
+        if tipo in ("fornecedor_cfop_ncm", "especifica", "especifica_forn") and (not cnpj or not cfops):
+            continue
+
+        sugestoes.append(sugestao)
+
+    return sugestoes
 
 
 def _parse_feedback_dt(value: str) -> datetime | None:
@@ -1525,6 +3187,7 @@ def _apply_ai_suggestions_to_rules(
     sugestoes: list,
     cliente_cnpj: str = "",
     perfil_atividade: str = "",
+    overwrite_existing: bool = False,
 ) -> int:
     adicionadas = 0
     if not isinstance(sugestoes, list):
@@ -1549,6 +3212,19 @@ def _apply_ai_suggestions_to_rules(
                 c for c in cfops
                 if not any(c in r.get("cfop", []) for r in scope.get("regras_por_cfop", []))
             ]
+            if not cfops_novos and overwrite_existing:
+                atualizada = False
+                for r in scope.get("regras_por_cfop", []):
+                    rule_cfops = [str(c).strip() for c in r.get("cfop", []) if str(c).strip()]
+                    if any(c in rule_cfops for c in cfops):
+                        if int(r.get("acumulador", 0)) != acum:
+                            r["acumulador"] = acum
+                            r["descricao"] = s.get("motivo", "Regra ajustada manualmente")
+                            adicionadas += 1
+                        atualizada = True
+                        break
+                if atualizada:
+                    continue
             if cfops_novos:
                 scope["regras_por_cfop"].append({
                     "descricao": s.get("motivo", "Regra sugerida pela IA"),
@@ -1562,12 +3238,16 @@ def _apply_ai_suggestions_to_rules(
             ncms = [str(n).strip() for n in s.get("ncms", []) if str(n).strip()]
             if not cfops or not ncms:
                 continue
-            existe = any(
-                sorted([str(c) for c in r.get("cfop", [])]) == sorted(cfops)
+            match_rule = next((
+                r for r in scope.get("regras_por_cfop_ncm", [])
+                if sorted([str(c) for c in r.get("cfop", [])]) == sorted(cfops)
                 and sorted([str(n) for n in r.get("ncm", [])]) == sorted(ncms)
-                for r in scope.get("regras_por_cfop_ncm", [])
-            )
-            if existe:
+            ), None)
+            if match_rule is not None:
+                if overwrite_existing and int(match_rule.get("acumulador", 0)) != acum:
+                    match_rule["acumulador"] = acum
+                    match_rule["descricao"] = s.get("motivo", "Regra ajustada manualmente")
+                    adicionadas += 1
                 continue
             scope["regras_por_cfop_ncm"].append({
                 "descricao": s.get("motivo", "Regra sugerida pela IA"),
@@ -1584,12 +3264,16 @@ def _apply_ai_suggestions_to_rules(
                 continue
             if not cfops:
                 continue
-            existe = any(
-                _only_digits(r.get("cnpj", "")) == cnpj
+            match_rule = next((
+                r for r in scope.get("regras_por_fornecedor_cfop", [])
+                if _only_digits(r.get("cnpj", "")) == cnpj
                 and sorted([str(c) for c in r.get("cfop", [])]) == sorted(cfops)
-                for r in scope.get("regras_por_fornecedor_cfop", [])
-            )
-            if existe:
+            ), None)
+            if match_rule is not None:
+                if overwrite_existing and int(match_rule.get("acumulador", 0)) != acum:
+                    match_rule["acumulador"] = acum
+                    match_rule["descricao"] = s.get("motivo", "Regra ajustada manualmente")
+                    adicionadas += 1
                 continue
             scope["regras_por_fornecedor_cfop"].append({
                 "descricao": s.get("motivo", "Regra sugerida pela IA"),
@@ -1604,12 +3288,16 @@ def _apply_ai_suggestions_to_rules(
             ncms = [str(n).strip() for n in s.get("ncms", []) if str(n).strip()]
             if not cnpj or not ncms:
                 continue
-            existe = any(
-                _only_digits(r.get("cnpj", "")) == cnpj
+            match_rule = next((
+                r for r in scope.get("regras_por_fornecedor_ncm", [])
+                if _only_digits(r.get("cnpj", "")) == cnpj
                 and sorted([str(n) for n in r.get("ncm", [])]) == sorted(ncms)
-                for r in scope.get("regras_por_fornecedor_ncm", [])
-            )
-            if existe:
+            ), None)
+            if match_rule is not None:
+                if overwrite_existing and int(match_rule.get("acumulador", 0)) != acum:
+                    match_rule["acumulador"] = acum
+                    match_rule["descricao"] = s.get("motivo", "Regra ajustada manualmente")
+                    adicionadas += 1
                 continue
             scope["regras_por_fornecedor_ncm"].append({
                 "descricao": s.get("motivo", "Regra sugerida pela IA"),
@@ -1623,8 +3311,15 @@ def _apply_ai_suggestions_to_rules(
             cnpj = _only_digits(s.get("cnpj", ""))
             if not cnpj:
                 continue
-            existe = any(_only_digits(r.get("cnpj", "")) == cnpj for r in scope.get("regras_por_fornecedor", []))
-            if existe:
+            match_rule = next((
+                r for r in scope.get("regras_por_fornecedor", [])
+                if _only_digits(r.get("cnpj", "")) == cnpj
+            ), None)
+            if match_rule is not None:
+                if overwrite_existing and int(match_rule.get("acumulador", 0)) != acum:
+                    match_rule["acumulador"] = acum
+                    match_rule["descricao"] = s.get("motivo", "Regra ajustada manualmente")
+                    adicionadas += 1
                 continue
             scope["regras_por_fornecedor"].append({
                 "descricao": s.get("motivo", "Regra sugerida pela IA"),
@@ -1633,27 +3328,60 @@ def _apply_ai_suggestions_to_rules(
             })
             adicionadas += 1
 
+        elif tipo in ("descricao", "produto_descricao") and s.get("cfops") and s.get("palavras_chave"):
+            cfops = [str(c).strip() for c in s.get("cfops", []) if str(c).strip()]
+            palavras = [str(p).strip().upper() for p in s.get("palavras_chave", []) if str(p).strip()]
+            if not cfops or not palavras:
+                continue
+            match_rule = next((
+                r for r in scope.get("regras_por_descricao", [])
+                if sorted([str(c) for c in r.get("cfop", [])]) == sorted(cfops)
+                and sorted([str(p).strip().upper() for p in r.get("palavras_chave", [])]) == sorted(palavras)
+            ), None)
+            if match_rule is not None:
+                if overwrite_existing and int(match_rule.get("acumulador", 0)) != acum:
+                    match_rule["acumulador"] = acum
+                    match_rule["descricao"] = s.get("motivo", "Regra ajustada manualmente")
+                    adicionadas += 1
+                continue
+            scope["regras_por_descricao"].append({
+                "descricao": s.get("motivo", "Regra sugerida pela IA"),
+                "cfop": cfops,
+                "palavras_chave": palavras,
+                "acumulador": acum,
+            })
+            adicionadas += 1
+
         elif tipo in ("fornecedor_cfop_ncm", "especifica", "especifica_forn") and s.get("cnpj") and s.get("cfops") and s.get("ncms"):
             cnpj = _only_digits(s.get("cnpj", ""))
             cfops = [str(c).strip() for c in s.get("cfops", []) if str(c).strip()]
             ncms = [str(n).strip() for n in s.get("ncms", []) if str(n).strip()]
+            codigo_item = [str(s.get("codigo_item", "")).strip()] if str(s.get("codigo_item", "")).strip() else []
             if not cnpj or not cfops or not ncms:
                 continue
-            existe = any(
-                _only_digits(r.get("cnpj", "")) == cnpj
+            match_rule = next((
+                r for r in scope.get("regras_especificas", [])
+                if _only_digits(r.get("cnpj", "")) == cnpj
                 and sorted([str(c) for c in r.get("cfop", [])]) == sorted(cfops)
                 and sorted([str(n) for n in r.get("ncm", [])]) == sorted(ncms)
-                for r in scope.get("regras_especificas", [])
-            )
-            if existe:
+                and sorted([str(ci) for ci in r.get("codigo_item", [])]) == sorted(codigo_item)
+            ), None)
+            if match_rule is not None:
+                if overwrite_existing and int(match_rule.get("acumulador", 0)) != acum:
+                    match_rule["acumulador"] = acum
+                    match_rule["descricao"] = s.get("motivo", "Regra ajustada manualmente")
+                    adicionadas += 1
                 continue
-            scope["regras_especificas"].append({
+            regra = {
                 "descricao": s.get("motivo", "Regra sugerida pela IA"),
                 "cnpj": cnpj,
                 "cfop": cfops,
                 "ncm": ncms,
                 "acumulador": acum,
-            })
+            }
+            if codigo_item:
+                regra["codigo_item"] = codigo_item
+            scope["regras_especificas"].append(regra)
             adicionadas += 1
 
     return adicionadas
@@ -1716,6 +3444,10 @@ def _normalizar_sugestoes_ia(sugestoes: list, itens: list) -> list:
         if not cnpj and item_ref:
             cnpj = _only_digits(item_ref.get("cnpj", ""))
 
+        codigo_item = str(raw.get("codigo_item", "")).strip()
+        if not codigo_item and item_ref:
+            codigo_item = str(item_ref.get("codigo_item", "")).strip()
+
         sugestao = {
             "item": item_idx,
             "acumulador": acumulador,
@@ -1724,6 +3456,7 @@ def _normalizar_sugestoes_ia(sugestoes: list, itens: list) -> list:
             "cfops": cfops,
             "ncms": ncms,
             "cnpj": cnpj,
+            "codigo_item": codigo_item,
             "confianca": str(raw.get("confianca", "")).strip().lower(),
         }
 
@@ -2315,6 +4048,7 @@ def ia_feedback():
     origem = str(data.get("origem", "ui"))
     decisoes = data.get("decisoes", [])
     contexto = data.get("contexto", {})
+    aplicar_regras = bool(data.get("aplicar_regras", False))
 
     if not _validate_cnpj(cnpj):
         return jsonify({"ok": False, "erro": "CNPJ invalido."}), 400
@@ -2332,12 +4066,25 @@ def ia_feedback():
         return jsonify({"ok": False, "erro": "Nenhum registro valido para salvar."}), 400
 
     result = _feedback_store.save_many(records)
+
+    regras_aplicadas = 0
+    if aplicar_regras:
+        sugestoes = _decisoes_aceitas_para_sugestoes(decisoes)
+        if sugestoes:
+            regras = _load_rules()
+            cliente = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == cnpj), None)
+            perfil = _infer_profile_from_cnaes(cliente).get("perfil", "") if cliente else ""
+            regras_aplicadas = _apply_ai_suggestions_to_rules(regras, sugestoes, cliente_cnpj=cnpj, perfil_atividade=perfil)
+            if regras_aplicadas > 0:
+                _save_rules(regras)
+
     status = 200 if result.get("ok") else 500
     return jsonify({
         "ok": bool(result.get("ok")),
         "salvos": int(result.get("saved", 0)),
         "backend": result.get("backend", "none"),
         "erros": result.get("errors", []),
+        "regras_aplicadas": regras_aplicadas,
     }), status
 
 
@@ -2389,6 +4136,31 @@ def _save_clients(clientes: list) -> None:
 
 def _validate_cnpj(cnpj: str) -> bool:
     return bool(re.fullmatch(r"\d{14}", cnpj))
+
+
+def _bootstrap_cert_store() -> None:
+    # Inicializa tabela de certificados quando DB estiver configurado.
+    _ensure_cert_store_table()
+
+    # Migra automaticamente certificados legados em disco para o banco.
+    auto_migrate = str(os.environ.get("NFE_CERT_AUTO_MIGRATE_ON_START", "1")).strip().lower() in {"1", "true", "yes", "on"}
+    if not auto_migrate:
+        return
+    try:
+        result = _migrate_existing_valid_certs_to_db()
+        print(
+            "[CERT-MIGRATE] total={total} migrados={migrados} ignorados={ignorados} falhas={falhas}".format(
+                total=int(result.get("total_clientes", 0)),
+                migrados=int(result.get("migrados", 0)),
+                ignorados=int(result.get("ignorados", 0)),
+                falhas=len(result.get("falhas") or []),
+            )
+        )
+    except Exception as exc:
+        print(f"[CERT-MIGRATE] falha na migracao automatica: {exc}")
+
+
+_bootstrap_cert_store()
 
 
 def _norm_text(v: str) -> str:
@@ -2723,7 +4495,17 @@ def _parse_cnpj_card_text(text: str, fallback_name: str = "") -> dict:
 @app.route("/api/clientes", methods=["GET"])
 @require_permission("clientes.read")
 def list_clients():
-    return jsonify({"ok": True, "clientes": _load_clients()})
+    clientes = _load_clients()
+    enriched: list[dict] = []
+    for c in clientes:
+        row = dict(c)
+        cnpj = _only_digits(row.get("cnpj", ""))
+        cert_disponivel = bool(cnpj and _cert_store_has(cnpj))
+        row["cert_disponivel"] = cert_disponivel
+        # Compatibilidade com frontend legado: cert_path truthy quando cert esta no banco.
+        row["cert_path"] = "db://certificado" if cert_disponivel else None
+        enriched.append(row)
+    return jsonify({"ok": True, "clientes": enriched})
 
 
 @app.route("/api/clientes", methods=["POST"])
@@ -2819,6 +4601,16 @@ def scan_clients_from_folders():
     if not base_dir.is_dir():
         return jsonify({"ok": False, "erro": f"Pasta nao encontrada: {base_path}"}), 400
 
+    candidatos, avisos, empresas_root = _scan_clients_from_base_dir(base_dir)
+    return jsonify({
+        "ok": True,
+        "clientes": candidatos,
+        "avisos": avisos,
+        "base_utilizada": str(empresas_root),
+    })
+
+
+def _scan_clients_from_base_dir(base_dir: Path) -> tuple[list[dict], list[str], Path]:
     empresas_root = base_dir / "03 - EMPRESAS ATIVAS"
     if not empresas_root.is_dir():
         empresas_root = base_dir
@@ -2886,12 +4678,48 @@ def scan_clients_from_folders():
             "cert_senha": _extract_password_from_cert_filename(cert_file) if cert_file else "",
         })
 
-    return jsonify({
-        "ok": True,
-        "clientes": candidatos,
-        "avisos": avisos,
-        "base_utilizada": str(empresas_root),
-    })
+    return candidatos, avisos, empresas_root
+
+
+@app.route("/api/clientes/importar/scan-upload", methods=["POST"])
+@require_permission("clientes.import")
+def scan_clients_from_uploaded_folder():
+    files = request.files.getlist("files")
+    rel_paths = request.form.getlist("rel_paths")
+
+    if not files:
+        return jsonify({"ok": False, "erro": "Nenhum arquivo enviado da pasta local."}), 400
+
+    upload_dir = TMP_DIR / f"import_scan_{uuid.uuid4().hex[:12]}"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    saved_count = 0
+    try:
+        for idx, f in enumerate(files):
+            rel_raw = rel_paths[idx] if idx < len(rel_paths) else (f.filename or "")
+            rel_clean = str(rel_raw).replace("\\", "/")
+            partes = [p for p in rel_clean.split("/") if p not in ("", ".", "..")]
+            if not partes:
+                continue
+
+            dest = upload_dir.joinpath(*partes)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            f.save(dest)
+            saved_count += 1
+
+        if saved_count == 0:
+            return jsonify({"ok": False, "erro": "Nenhum arquivo válido recebido da pasta local."}), 400
+
+        candidatos, avisos, empresas_root = _scan_clients_from_base_dir(upload_dir)
+        return jsonify({
+            "ok": True,
+            "clientes": candidatos,
+            "avisos": avisos,
+            "base_utilizada": str(empresas_root),
+            "origem": "local_upload",
+        })
+    finally:
+        shutil.rmtree(upload_dir, ignore_errors=True)
 
 
 @app.route("/api/clientes/importar/aplicar", methods=["POST"])
@@ -2907,7 +4735,7 @@ def apply_imported_clients():
     if usar_subpasta:
         # Normaliza para caminho relativo seguro (sem raiz e sem "..")
         partes = [p for p in re.split(r"[\\/]+", subpasta_destino) if p not in ("", ".", "..")]
-        subpasta_destino = "/".join(partes)
+        subpasta_destino = ("\\" if os.name == "nt" else "/").join(partes)
 
     if not isinstance(itens, list) or not itens:
         return jsonify({"ok": False, "erro": "Nenhum cliente informado para importacao."}), 400
@@ -2956,9 +4784,23 @@ def apply_imported_clients():
                             cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": f"Senha inválida para o certificado: {info_cert.get('erro', 'erro desconhecido')}"})
                         else:
                             if idx_exist is not None:
-                                clientes[idx_exist]["cert_path"] = cert_path_salvo
-                                clientes[idx_exist]["cert_password_enc"] = _encrypt_cert_password(cert_senha_item)
-                                cert_atualizados += 1
+                                try:
+                                    cert_bytes = Path(cert_path_salvo).read_bytes()
+                                except Exception as exc:
+                                    cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": f"Falha ao ler certificado: {exc}"})
+                                    cert_bytes = b""
+                                if cert_bytes:
+                                    ok_store, erro_store = _cert_store_save(cnpj, Path(cert_src).name, cert_bytes)
+                                    if ok_store:
+                                        clientes[idx_exist]["cert_path"] = None
+                                        clientes[idx_exist]["cert_password_enc"] = _encrypt_cert_password(cert_senha_item)
+                                        cert_atualizados += 1
+                                    else:
+                                        cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": f"Falha ao gravar no banco: {erro_store}"})
+                                try:
+                                    Path(cert_path_salvo).unlink(missing_ok=True)
+                                except OSError:
+                                    pass
                     else:
                         cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": cert_erro or "Erro desconhecido"})
                 else:
@@ -2983,6 +4825,7 @@ def apply_imported_clients():
             if cert_src:
                 cert_path_salvo, cert_erro = _import_cert_file_for_cnpj(cnpj, cert_src)
                 if cert_path_salvo:
+                    temp_cert_path = cert_path_salvo
                     info_cert = verificar_certificado(cert_path_salvo, cert_senha_item)
                     if not info_cert.get("ok"):
                         try:
@@ -2992,8 +4835,24 @@ def apply_imported_clients():
                         cert_path_salvo = None
                         cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": f"Senha inválida para o certificado: {info_cert.get('erro', 'erro desconhecido')}"})
                     else:
-                        cert_importados += 1
-                        cert_password_enc = _encrypt_cert_password(cert_senha_item)
+                        try:
+                            cert_bytes = Path(cert_path_salvo).read_bytes()
+                        except Exception as exc:
+                            cert_bytes = b""
+                            cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": f"Falha ao ler certificado: {exc}"})
+                        if cert_bytes:
+                            ok_store, erro_store = _cert_store_save(cnpj, Path(cert_src).name, cert_bytes)
+                            if ok_store:
+                                cert_importados += 1
+                                cert_password_enc = _encrypt_cert_password(cert_senha_item)
+                                cert_path_salvo = None
+                            else:
+                                cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": f"Falha ao gravar no banco: {erro_store}"})
+                        try:
+                            Path(temp_cert_path).unlink(missing_ok=True)
+                        except OSError:
+                            pass
+                        cert_path_salvo = None
                 else:
                     cert_falhas.append({"cnpj": cnpj, "arquivo": cert_src, "erro": cert_erro or "Erro desconhecido"})
 
@@ -3006,7 +4865,7 @@ def apply_imported_clients():
             "cnae_principal_codigo": str(item.get("cnae_principal_codigo", "")).strip(),
             "cnae_principal_descricao": str(item.get("cnae_principal_descricao", "")).strip(),
             "cnaes_secundarios": item.get("cnaes_secundarios", []) if isinstance(item.get("cnaes_secundarios", []), list) else [],
-            "cert_path": cert_path_salvo,
+            "cert_path": None,
             "cert_password_enc": cert_password_enc,
             "sefaz_cooldown_until": "",
             "ult_nsu": "0",
@@ -3204,6 +5063,34 @@ def debug_pdf_cnae():
     })
 
 
+# ── listar status de certificados ─────────────────────────────────────────────
+
+@app.route("/api/certificados/status", methods=["GET"])
+@require_permission("certificados.manage")
+def listar_status_certificados():
+    """Lista todos os certificados com seu status"""
+    clientes = _load_clients()
+    
+    resultado = []
+    for c in clientes:
+        cnpj = c.get("cnpj", "")
+        if not _validate_cnpj(cnpj):
+            continue
+        
+        tem_cert = _cert_store_has(cnpj)
+        
+        resultado.append({
+            "cnpj": cnpj,
+            "razao_social": c.get("razao_social", ""),
+            "ativo": c.get("ativo", True),
+            "tem_certificado": tem_cert,
+            "tem_senha_enc": bool(str(c.get("cert_password_enc", "")).strip()),
+            "cert_path": c.get("cert_path"),
+        })
+    
+    return jsonify({"ok": True, "certificados": resultado})
+
+
 # ── upload de certificado ─────────────────────────────────────────────────────
 
 @app.route("/api/clientes/<cnpj>/cert", methods=["POST"])
@@ -3250,10 +5137,25 @@ def upload_cert(cnpj: str):
         cert_path.unlink(missing_ok=True)
         return jsonify({"ok": False, "erro": f"Certificado inválido: {info['erro']}"}), 400
 
-    # Atualiza path e armazena senha criptografada para uso automatico posterior.
-    clientes[idx]["cert_path"] = str(cert_path)
+    # Persiste o certificado no banco de dados (criptografado).
+    try:
+        cert_bytes = cert_path.read_bytes()
+    except Exception as exc:
+        cert_path.unlink(missing_ok=True)
+        return jsonify({"ok": False, "erro": f"Falha ao ler certificado para persistencia: {exc}"}), 500
+
+    ok_store, erro_store = _cert_store_save(cnpj, Path(filename).name, cert_bytes)
+    if not ok_store:
+        cert_path.unlink(missing_ok=True)
+        return jsonify({"ok": False, "erro": f"Falha ao gravar certificado no banco: {erro_store}"}), 500
+
+    # Mantemos apenas senha criptografada no JSON; caminho fisico deixa de ser usado.
+    clientes[idx]["cert_path"] = None
     clientes[idx]["cert_password_enc"] = _encrypt_cert_password(str(senha))
     _save_clients(clientes)
+
+    # Remove copia local para evitar dependencia de caminho no servidor.
+    cert_path.unlink(missing_ok=True)
 
     return jsonify({
         "ok":      True,
@@ -3279,10 +5181,21 @@ def delete_cert(cnpj: str):
             Path(cert_path).unlink(missing_ok=True)
         except OSError:
             pass
+    _cert_store_delete(cnpj)
     clientes[idx]["cert_path"] = None
     clientes[idx]["cert_password_enc"] = ""
     _save_clients(clientes)
     return jsonify({"ok": True})
+
+
+@app.route("/api/certificados/migrar-banco", methods=["POST"])
+@require_permission("certificados.manage")
+def migrate_certificados_para_banco():
+    if not _ensure_cert_store_table():
+        return jsonify({"ok": False, "erro": "Banco de dados nao configurado/disponivel para migracao."}), 500
+
+    result = _migrate_existing_valid_certs_to_db()
+    return jsonify(result)
 
 
 # ── baixar NF-e do SEFAZ ──────────────────────────────────────────────────────
@@ -3324,8 +5237,8 @@ def baixar_xml(cnpj: str):
             "arquivos": [],
         }), 429
 
-    if not cliente.get("cert_path") or not Path(cliente["cert_path"]).exists():
-        return jsonify({"ok": False, "erro": "Certificado digital não cadastrado para este cliente."}), 400
+    if not _cert_store_has(cnpj):
+        return jsonify({"ok": False, "erro": "Certificado digital não cadastrado no banco para este cliente."}), 400
 
     data     = request.get_json(force=True)
     senha    = str(data.get("cert_senha", "")).strip()
@@ -3337,21 +5250,20 @@ def baixar_xml(cnpj: str):
     ult_nsu  = _resolve_month_scan_nsu(cliente, mes_ano) if mes_ano else cliente.get("ult_nsu", "0")
     tp_amb   = cliente.get("tp_amb", "1")
 
-    # Pasta de destino: usa a cadastrada, senão cria uma padrão
-    pasta = cliente.get("pasta_destino", "")
-    if not pasta:
-        pasta = str(TMP_DIR / "xmls" / cnpj)
+    # Pasta de destino usa estrutura global: pasta_base/CNPJ/YYYY-MM
+    pasta = _build_client_month_path(cnpj, mes_ano)
+    pasta.mkdir(parents=True, exist_ok=True)
 
-    # Quando filtrando por mês, a sub-pasta fica separada para não misturar
-    if mes_ano:
-        pasta = str(Path(pasta) / mes_ano)
+    pfx_runtime_path, pfx_erro = _materialize_cert_path_from_db(cnpj)
+    if not pfx_runtime_path:
+        return jsonify({"ok": False, "erro": f"Falha ao carregar certificado do banco: {pfx_erro or 'erro desconhecido'}"}), 500
 
     result = baixar_nfes(
         cnpj=cnpj,
         uf=cliente.get("uf", "SP"),
-        pfx_path=cliente["cert_path"],
+        pfx_path=pfx_runtime_path,
         pfx_password=senha,
-        output_dir=pasta,
+        output_dir=str(pasta),
         ult_nsu=ult_nsu,
         tp_amb=tp_amb,
         mes_ano=mes_ano,
@@ -3398,19 +5310,47 @@ def baixar_xml_lote():
     data = request.get_json(force=True) or {}
     senha_lote = str(data.get("cert_senha", "")).strip()
     mes_ano    = str(data.get("mes_ano", "")).strip()   # "YYYY-MM" ou ""
+    escopo     = str(data.get("escopo", "todos")).strip().lower() or "todos"
+    clientes_cnpj = data.get("clientes_cnpj", [])
+    if not isinstance(clientes_cnpj, list):
+        clientes_cnpj = []
+    clientes_cnpj = [_only_digits(c) for c in clientes_cnpj if _only_digits(c)]
 
     apenas_ativos = bool(data.get("apenas_ativos", True))
     clientes = _load_clients()
 
-    elegiveis_idx: list[int] = []
+    alvo_idx: list[int] = []
     ignorados: list[dict] = []
-    for idx, c in enumerate(clientes):
-        cert_path = str(c.get("cert_path") or "")
-        if not cert_path:
+    if escopo == "selecionados":
+        if not clientes_cnpj:
+            return jsonify({
+                "ok": False,
+                "erro": "Nenhum cliente selecionado para o lote.",
+                "processados": 0,
+                "ignorados": [],
+                "resultados": [],
+            }), 400
+
+        selecionados = set(clientes_cnpj)
+        encontrados: set[str] = set()
+        for idx, c in enumerate(clientes):
+            cnpj_cli = _only_digits(c.get("cnpj", ""))
+            if cnpj_cli and cnpj_cli in selecionados:
+                alvo_idx.append(idx)
+                encontrados.add(cnpj_cli)
+
+        faltantes = sorted(selecionados - encontrados)
+        for cnpj_faltante in faltantes:
+            ignorados.append({"cnpj": cnpj_faltante, "motivo": "cliente_nao_encontrado"})
+    else:
+        alvo_idx = list(range(len(clientes)))
+
+    elegiveis_idx: list[int] = []
+    for idx in alvo_idx:
+        c = clientes[idx]
+        cnpj_cli = _only_digits(c.get("cnpj", ""))
+        if not cnpj_cli or not _cert_store_has(cnpj_cli):
             ignorados.append({"cnpj": c.get("cnpj"), "motivo": "sem_certificado"})
-            continue
-        if not Path(cert_path).exists():
-            ignorados.append({"cnpj": c.get("cnpj"), "motivo": "certificado_nao_encontrado"})
             continue
         if apenas_ativos and c.get("ativo") is False:
             ignorados.append({"cnpj": c.get("cnpj"), "motivo": "cliente_inativo"})
@@ -3423,12 +5363,15 @@ def baixar_xml_lote():
             "erro": "Nenhum cliente elegível para download em lote.",
             "processados": 0,
             "ignorados": ignorados,
+            "resultados": [],
         }), 400
 
     resultados: list[dict] = []
     total_notas = 0
     sucessos = 0
     falhas = 0
+    cooldowns = 0
+    motivo_counts: dict[str, int] = {}
 
     for idx in elegiveis_idx:
         cliente = clientes[idx]
@@ -3436,12 +5379,13 @@ def baixar_xml_lote():
 
         em_cooldown, cooldown_until_dt, cooldown_restante = _get_cliente_cooldown_state(cliente)
         if em_cooldown:
-            falhas += 1
+            cooldowns += 1
+            motivo_counts["cooldown"] = motivo_counts.get("cooldown", 0) + 1
             cooldown_until_iso = cooldown_until_dt.replace(microsecond=0).isoformat() + "Z"
             resultados.append({
                 "cnpj": cnpj,
                 "razao_social": cliente.get("razao_social", ""),
-                "pasta_destino": cliente.get("pasta_destino", ""),
+                "pasta_destino": str(_build_client_month_nfe_path(cnpj, mes_ano)),
                 "ok": False,
                 "cooldown": True,
                 "cooldown_until": cooldown_until_iso,
@@ -3454,19 +5398,17 @@ def baixar_xml_lote():
             })
             continue
 
-        pasta = cliente.get("pasta_destino", "")
-        if not pasta:
-            pasta = str(TMP_DIR / "xmls" / cnpj)
-        if mes_ano:
-            pasta = str(Path(pasta) / mes_ano)
+        pasta = _build_client_month_path(cnpj, mes_ano)
+        pasta.mkdir(parents=True, exist_ok=True)
 
         senha_cliente = senha_lote or _decrypt_cert_password(str(cliente.get("cert_password_enc", "")))
         if not senha_cliente:
             falhas += 1
+            motivo_counts["senha"] = motivo_counts.get("senha", 0) + 1
             resultados.append({
                 "cnpj": cnpj,
                 "razao_social": cliente.get("razao_social", ""),
-                "pasta_destino": pasta,
+                "pasta_destino": str(pasta / "nfe"),
                 "ok": False,
                 "cooldown": False,
                 "notas_baixadas": 0,
@@ -3479,12 +5421,30 @@ def baixar_xml_lote():
 
         ult_nsu_base = _resolve_month_scan_nsu(cliente, mes_ano) if mes_ano else cliente.get("ult_nsu", "0")
 
+        pfx_runtime_path, pfx_erro = _materialize_cert_path_from_db(cnpj)
+        if not pfx_runtime_path:
+            falhas += 1
+            motivo_counts["certificado"] = motivo_counts.get("certificado", 0) + 1
+            resultados.append({
+                "cnpj": cnpj,
+                "razao_social": cliente.get("razao_social", ""),
+                "pasta_destino": str(pasta / "nfe"),
+                "ok": False,
+                "cooldown": False,
+                "notas_baixadas": 0,
+                "ult_nsu": cliente.get("ult_nsu", "0"),
+                "erros": [f"Certificado indisponivel no banco: {pfx_erro or 'erro desconhecido'}"],
+                "avisos": [],
+                "arquivos": [],
+            })
+            continue
+
         result = baixar_nfes(
             cnpj=cnpj,
             uf=cliente.get("uf", "SP"),
-            pfx_path=cliente["cert_path"],
+            pfx_path=pfx_runtime_path,
             pfx_password=senha_cliente,
-            output_dir=pasta,
+            output_dir=str(pasta),
             ult_nsu=ult_nsu_base,
             tp_amb=cliente.get("tp_amb", "1"),
             mes_ano=mes_ano,
@@ -3512,15 +5472,19 @@ def baixar_xml_lote():
                 cliente["month_scan_state"] = {}
 
         ok_cliente = bool(result.get("ok"))
-        if ok_cliente:
+        if bool(result.get("cooldown")):
+            cooldowns += 1
+            motivo_counts["cooldown"] = motivo_counts.get("cooldown", 0) + 1
+        elif ok_cliente:
             sucessos += 1
         else:
             falhas += 1
+            motivo_counts[_lote_motivo_key(result)] = motivo_counts.get(_lote_motivo_key(result), 0) + 1
 
         resultados.append({
             "cnpj": cnpj,
             "razao_social": cliente.get("razao_social", ""),
-            "pasta_destino": pasta,
+            "pasta_destino": str(pasta / "nfe"),
             "ok": ok_cliente,
             "cooldown": bool(result.get("cooldown")),
             "cooldown_until": result.get("cooldown_until", ""),
@@ -3539,13 +5503,99 @@ def baixar_xml_lote():
         "processados": len(elegiveis_idx),
         "sucessos": sucessos,
         "falhas": falhas,
+        "cooldowns": cooldowns,
+        "motivos": motivo_counts,
         "total_notas_baixadas": total_notas,
         "ignorados": ignorados,
         "resultados": resultados,
     })
 
 
+@app.route("/api/clientes/baixar-lote/iniciar", methods=["POST"])
+@require_permission("sefaz.download")
+def baixar_xml_lote_iniciar():
+    data = request.get_json(force=True) or {}
+    job_id = uuid.uuid4().hex
+    now_iso = datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+
+    job = {
+        "id": job_id,
+        "status": "running",
+        "ok": False,
+        "erro": "",
+        "started_at": now_iso,
+        "finished_at": "",
+        "percentual": 0,
+        "processados": 0,
+        "total_clientes": 0,
+        "sucessos": 0,
+        "falhas": 0,
+        "cooldowns": 0,
+        "total_notas_baixadas": 0,
+        "cliente_atual": None,
+        "ignorados": [],
+        "resultados": [],
+    }
+
+    with _lote_jobs_lock:
+        _lote_jobs[job_id] = job
+        _lote_job_write(job_id, job)
+
+    worker = threading.Thread(
+        target=_run_baixar_xml_lote_job,
+        args=(job_id, data),
+        daemon=True,
+    )
+    worker.start()
+
+    return jsonify({"ok": True, "job_id": job_id})
+
+
+@app.route("/api/clientes/baixar-lote/status/<job_id>", methods=["GET"])
+@require_permission("sefaz.download")
+def baixar_xml_lote_status(job_id: str):
+    job = _lote_job_get(job_id)
+    if not job:
+        return jsonify({"ok": False, "erro": "Lote não encontrado."}), 404
+    return jsonify({"ok": True, "job": job})
+
+
 # ── pick-folder (seletor nativo de pasta) ────────────────────────────────────
+
+@app.route("/api/utils/list-folders", methods=["POST"])
+def list_folders():
+    data = request.get_json(force=True) or {}
+    raw_path = str(data.get("path", "")).strip()
+
+    base_path = Path(raw_path).expanduser() if raw_path else Path("/")
+    try:
+        current = base_path.resolve(strict=True)
+    except FileNotFoundError:
+        return jsonify({"ok": False, "erro": f"Pasta nao encontrada: {raw_path}"}), 400
+    except OSError as exc:
+        return jsonify({"ok": False, "erro": str(exc)}), 400
+
+    if not current.is_dir():
+        return jsonify({"ok": False, "erro": f"Caminho nao e uma pasta: {current}"}), 400
+
+    try:
+        dirs = [
+            {"name": child.name, "path": str(child)}
+            for child in sorted(current.iterdir(), key=lambda item: _norm_text(item.name))
+            if child.is_dir()
+        ]
+    except PermissionError:
+        return jsonify({"ok": False, "erro": f"Sem permissao para acessar: {current}"}), 403
+    except OSError as exc:
+        return jsonify({"ok": False, "erro": str(exc)}), 400
+
+    parent_path = "" if current == current.parent else str(current.parent)
+    return jsonify({
+        "ok": True,
+        "current_path": str(current),
+        "parent_path": parent_path,
+        "dirs": dirs,
+    })
 
 @app.route("/api/utils/pick-folder", methods=["POST"])
 @require_permission("util.pick_folder")
@@ -3593,6 +5643,44 @@ def pick_folder():
         return jsonify({"ok": False, "erro": "Tempo esgotado ao aguardar seleção."})
     except Exception as e:
         return jsonify({"ok": False, "erro": str(e)})
+
+
+# ── rotas settings ────────────────────────────────────────────────────────────
+
+@app.route("/api/settings", methods=["GET"])
+@require_permission("settings.read")
+def get_settings():
+    """Retorna configurações globais do sistema."""
+    settings = _load_settings()
+    return jsonify({"ok": True, "settings": settings})
+
+
+@app.route("/api/settings", methods=["POST"])
+@require_permission("settings.write")
+def update_settings():
+    """Atualiza configurações globais do sistema."""
+    data = request.get_json(force=True)
+    settings = _load_settings()
+    
+    pasta_base = str(data.get("pasta_base_downloads", "")).strip()
+    if pasta_base:
+        # Evita criar caminhos inválidos no Linux quando usuário informar caminho de drive do Windows.
+        if os.name != "nt" and re.match(r"^[A-Za-z]:[\\/]", pasta_base):
+            return jsonify({
+                "ok": False,
+                "erro": "Caminho de drive do Windows detectado. Informe um caminho local do servidor Linux (ex.: /opt/nfe_dominio/xmls).",
+            }), 400
+        # Valida se o caminho é acessível
+        try:
+            path_obj = Path(pasta_base).expanduser()
+            path_obj.mkdir(parents=True, exist_ok=True)
+            settings["pasta_base_downloads"] = str(path_obj)
+            _save_settings(settings)
+            return jsonify({"ok": True, "settings": settings})
+        except Exception as e:
+            return jsonify({"ok": False, "erro": f"Erro ao validar pasta: {str(e)}"}), 400
+    else:
+        return jsonify({"ok": False, "erro": "Pasta base não informada."}), 400
 
 
 # ── startup ──────────────────────────────────────────────────────────────────

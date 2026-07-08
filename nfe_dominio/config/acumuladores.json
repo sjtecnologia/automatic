@@ -1,12 +1,4 @@
 {
-  "_fonte": "ACUMULADORES.xlsx",
-  "_instrucoes": [
-    "Catálogo de acumuladores importado do arquivo ACUMULADORES.xlsx.",
-    "Grupo 'despesas_ativo': códigos usados com CFOP 1.407, 1.556, 2.556 (despesas/uso e consumo)",
-    "                        e CFOP 1.551, 2.551 (ativo imobilizado).",
-    "Grupo 'servicos_tomados': códigos usados com CFOP 1.933 e 2.933 (serviços tomados).",
-    "Use estes códigos ao configurar regras em regras.json."
-  ],
   "grupos": {
     "despesas_ativo": {
       "titulo": "CFOP 1.407/1.556 - Despesas / 1.551 e 2.551 - Ativo",

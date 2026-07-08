@@ -14,6 +14,7 @@ Prioridade das regras (da mais específica para a mais geral):
 
 import json
 import re
+from decimal import Decimal, InvalidOperation
 import unicodedata
 from typing import Tuple
 
@@ -24,10 +25,145 @@ def _apenas_digitos(valor: str) -> str:
     return re.sub(r"\D", "", str(valor or ""))
 
 
+def _cnpj_norm(valor: str) -> str:
+    s = str(valor or "").strip()
+    if not s:
+        return ""
+
+    # CSVs frequentemente trazem CNPJ como float/notacao cientifica (ex.: 2.655...E+13).
+    # Primeiro tentamos normalizar pelo Decimal para evitar incorporar digitos do expoente.
+    try:
+        d = Decimal(s.replace(",", "."))
+        if d == d.to_integral_value():
+            dig = format(d.quantize(Decimal("1")), "f")
+        else:
+            dig = _apenas_digitos(s)
+    except (InvalidOperation, ValueError):
+        dig = _apenas_digitos(s)
+
+    dig = _apenas_digitos(dig)
+    if not dig:
+        return ""
+    return dig.lstrip("0") or "0"
+
+
+def _cnpj_eq(a: str, b: str) -> bool:
+    na = _cnpj_norm(a)
+    nb = _cnpj_norm(b)
+    return bool(na and nb and na == nb)
+
+
+def _supplier_rule_match(rule: dict, nf: NotaFiscal) -> bool:
+    """
+    Match de fornecedor priorizando CNPJ e com fallback opcional por razão social.
+
+    O fallback por nome é útil quando a origem fornece CNPJ truncado em notação
+    científica (perda de precisão), desde que a regra declare
+    `razao_social_contains`.
+    """
+    if _cnpj_eq(rule.get("cnpj", ""), str(nf.cnpj_emit or "")):
+        return True
+
+    aliases = rule.get("razao_social_contains", [])
+    if isinstance(aliases, str):
+        aliases = [aliases]
+    if not isinstance(aliases, list) or not aliases:
+        return False
+
+    rz_nf = _normalizar(str(nf.razao_social_emit or ""))
+    return any(_normalizar(a) in rz_nf for a in aliases if str(a).strip())
+
+
+def _codigo_item_match(rule: dict, item: ItemNFe) -> bool:
+    """
+    Match opcional por código do item.
+
+    Se a regra não declara `codigo_item`, considera wildcard (não restringe).
+    """
+    codigos = rule.get("codigo_item", [])
+    if isinstance(codigos, str):
+        codigos = [codigos]
+    if not isinstance(codigos, list) or not codigos:
+        return True
+
+    c_prod = _normalizar(str(item.c_prod or ""))
+    x_prod = _normalizar(str(item.x_prod or ""))
+    for c in codigos:
+        c_norm = _normalizar(str(c or ""))
+        if not c_norm:
+            continue
+        if c_norm in c_prod or c_norm in x_prod:
+            return True
+    return False
+
+
 def _normalizar(text: str) -> str:
     """Converte para maiúsculas e remove acentos para comparação."""
     nfkd = unicodedata.normalize("NFD", str(text or ""))
     return "".join(c for c in nfkd if not unicodedata.combining(c)).upper()
+
+
+def _normalizar_cfop(valor: str) -> str:
+    """Normaliza CFOP para 4 dígitos sem pontuação quando possível."""
+    dig = _apenas_digitos(valor)
+    if len(dig) >= 4:
+        return dig[-4:]
+    return dig
+
+
+def _cfop_candidatos(valor: str) -> set[str]:
+    """
+    Retorna CFOPs equivalentes para comparação.
+
+    Ex.: para NF-e de entrada, muitas notas trazem CFOP do emitente (5xxx/6xxx),
+    enquanto as regras fiscais podem estar cadastradas em 1xxx/2xxx.
+    """
+    cfop = _normalizar_cfop(valor)
+    if not cfop:
+        return set()
+
+    out = {cfop}
+
+    # Equivalências recorrentes entre CFOP do emitente (saída) e CFOP da
+    # escrituração de entrada (destinatário).
+    aliases = {
+        "5656": "1556",
+        "6656": "2556",
+        "5102": "1102",
+        "6102": "2102",
+        "5101": "1101",
+        "6101": "2101",
+        "5106": "1551",
+        "6106": "2551",
+        "5933": "1933",
+        "6933": "2933",
+    }
+    alias = aliases.get(cfop)
+    if alias:
+        out.add(alias)
+    if len(cfop) == 4:
+        first, rest = cfop[0], cfop[1:]
+        if first in ("5", "6", "7"):
+            out.add({"5": "1", "6": "2", "7": "3"}[first] + rest)
+        elif first in ("1", "2", "3"):
+            out.add({"1": "5", "2": "6", "3": "7"}[first] + rest)
+    return out
+
+
+def _normalizar_ncm(valor: str) -> str:
+    return _apenas_digitos(valor)
+
+
+def _ncm_candidatos(valor: str) -> set[str]:
+    ncm = _normalizar_ncm(valor)
+    if not ncm:
+        return set()
+
+    out = {ncm}
+    out.add(ncm.lstrip("0") or "0")
+    if len(ncm) < 8:
+        out.add(ncm.zfill(8))
+    return out
 
 
 class RulesEngine:
@@ -125,45 +261,55 @@ class RulesEngine:
         Retorna (acumulador, motivo) para fins de log/debug.
         """
         cfg = self._effective_config()
-        cnpj = _apenas_digitos(nf.cnpj_emit)
         cfop = str(item.cfop).strip()
         ncm  = str(item.ncm).strip()
+        cfop_item_cands = _cfop_candidatos(cfop)
+        ncm_item_cands = _ncm_candidatos(ncm)
 
         # 1. CNPJ + CFOP + NCM
         for rule in cfg.get("regras_especificas", []):
+            rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
+            rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
+
+            ncm_ok = True if not rule_ncms else bool(rule_ncms & ncm_item_cands)
             if (
-                _apenas_digitos(rule.get("cnpj", "")) == cnpj
-                and cfop in [str(c) for c in rule.get("cfop", [])]
-                and ncm  in [str(n) for n in rule.get("ncm",  [])]
+                _supplier_rule_match(rule, nf)
+                and bool(rule_cfops & cfop_item_cands)
+                and ncm_ok
+                and _codigo_item_match(rule, item)
             ):
                 return rule["acumulador"], f"[Regra específica CNPJ+CFOP+NCM] {rule.get('descricao', '')}"
 
         # 2. CNPJ + CFOP
         for rule in cfg.get("regras_por_fornecedor_cfop", []):
+            rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
             if (
-                _apenas_digitos(rule.get("cnpj", "")) == cnpj
-                and cfop in [str(c) for c in rule.get("cfop", [])]
+                _supplier_rule_match(rule, nf)
+                and bool(rule_cfops & cfop_item_cands)
             ):
                 return rule["acumulador"], f"[Regra CNPJ+CFOP] {rule.get('descricao', '')}"
 
         # 3. CNPJ + NCM
         for rule in cfg.get("regras_por_fornecedor_ncm", []):
+            rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
             if (
-                _apenas_digitos(rule.get("cnpj", "")) == cnpj
-                and ncm in [str(n) for n in rule.get("ncm", [])]
+                _supplier_rule_match(rule, nf)
+                and bool(rule_ncms & ncm_item_cands)
             ):
                 return rule["acumulador"], f"[Regra CNPJ+NCM] {rule.get('descricao', '')}"
 
         # 4. CNPJ
         for rule in cfg.get("regras_por_fornecedor", []):
-            if _apenas_digitos(rule.get("cnpj", "")) == cnpj:
+            if _supplier_rule_match(rule, nf):
                 return rule["acumulador"], f"[Regra CNPJ] {rule.get('descricao', '')}"
 
         # 5. CFOP + NCM
         for rule in cfg.get("regras_por_cfop_ncm", []):
+            rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
+            rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
             if (
-                cfop in [str(c) for c in rule.get("cfop", [])]
-                and ncm in [str(n) for n in rule.get("ncm", [])]
+                bool(rule_cfops & cfop_item_cands)
+                and bool(rule_ncms & ncm_item_cands)
             ):
                 return rule["acumulador"], f"[Regra CFOP+NCM] {rule.get('descricao', '')}"
 
@@ -172,14 +318,15 @@ class RulesEngine:
         for rule in cfg.get("regras_por_descricao", []):
             if "_instrucao" in rule:
                 continue
-            cfops_regra = rule.get("cfop", [])
-            cfop_ok = not cfops_regra or cfop in [str(c) for c in cfops_regra]
+            rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
+            cfop_ok = not rule_cfops or bool(rule_cfops & cfop_item_cands)
             if cfop_ok and any(_normalizar(kw) in x_norm for kw in rule.get("palavras_chave", [])):
                 return rule["acumulador"], f"[Regra Descrição] {rule.get('descricao', '')}"
 
         # 7. CFOP
         for rule in cfg.get("regras_por_cfop", []):
-            if cfop in [str(c) for c in rule.get("cfop", [])]:
+            rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
+            if bool(rule_cfops & cfop_item_cands):
                 return rule["acumulador"], f"[Regra CFOP] {rule.get('descricao', '')}"
 
         # 8. Padrão

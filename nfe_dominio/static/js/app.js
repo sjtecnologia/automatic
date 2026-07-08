@@ -6,16 +6,34 @@
 function app() {
   return {
     // ── Navigation ─────────────────────────────────────────────
-    page: 'dashboard',          // 'dashboard' | 'regras' | 'processar' | 'simulador'
+    page: 'dashboard',          // 'dashboard' | 'regras' | 'processar' | 'clientes' | 'usuarios' | 'configuracoes' | 'sem_acesso'
     tab:  'cfop',               // active rules tab
     processTab: 'pasta',        // 'pasta' | 'upload'
-
+    processScreen: 'operacao',  // 'operacao' | 'revisao'
     // ── Auth ───────────────────────────────────────────────
     authUser: null,
     authUsername: '',
     authPassword: '',
     authErr: '',
     authLoading: false,
+    permissionCatalog: [],
+    rolePermissions: {},
+    userRoles: [],
+
+    // ── Usuários ────────────────────────────────────────────────
+    users: [],
+    usersLoading: false,
+    usersErr: '',
+    usersMsg: '',
+    userSaving: false,
+    userForm: {
+      id: null,
+      username: '',
+      password: '',
+      role: 'consulta',
+      ativo: true,
+      permissions: [],
+    },
 
     // ── Dashboard ──────────────────────────────────────────────
     stats:  { cfop: '…', forn: '…', esp: '…', padrao: '…' },
@@ -59,9 +77,11 @@ function app() {
     // ── Processing ─────────────────────────────────────────────
     pastaXml:   '',
     processClienteCnpj: '',
-    pickingPastaXml: false,
     encoding:   'cp1252',
     processing: false,
+    reviewActive: false,
+    reviewSaving: false,
+    reviewSuggesting: false,
     result:     null,
     dragOver:   false,
 
@@ -99,8 +119,20 @@ function app() {
     iaGerarPromptNomeArquivo: '',
     iaGerarRegrasLoading: false,
 
+    // ── Configurações ──────────────────────────────────────────────
+    settings: { pasta_base_downloads: '' },
+    settingsLoading: false,
+    settingsSaving: false,
+    folderPickerUnavailable: false,
+    settingsErr: '',
+    settingsFormPastaBase: '',
+
     // ── Clientes ──────────────────────────────────────────────
     clientes:      [],
+    clienteFiltroBusca: '',
+    clienteFiltroCertificado: 'todos', // 'todos' | 'com' | 'sem'
+    clienteOrdenarPor: 'razao_social', // 'razao_social' | 'cnpj' | 'cnae' | 'uf' | 'tp_amb' | 'certificado' | 'ult_nsu' | 'ativo'
+    clienteOrdenarDir: 'asc', // 'asc' | 'desc'
     clienteForm:   {
       id: null,
       cnpj: '',
@@ -118,20 +150,19 @@ function app() {
     clienteErr:    '',
     certFileNovo:  null,   // cert a enviar ao criar/editar cliente
     certSenhaNovo: '',
-    pickingFolder: false,
     importBasePath: '',
-    importPickLoading: false,
     importScanning: false,
     importApplying: false,
     importCandidates: [],
     importWarnings: [],
     importBaseUsed: '',
+    importLocalFolderLabel: '',
     importErr: '',
     importInfo: '',
     importCertificados: true,
     importUpdateExistingCerts: true,
     importUseSubfolder: true,
-    importSubfolder: 'XML/NF-e',
+    importSubfolder: 'XML\\NF-e',
 
     // ── Certificado ───────────────────────────────────────────
     certCnpj:    '',
@@ -152,11 +183,44 @@ function app() {
     baixandoXml:  false,
     baixarResult: null,
     baixandoXmlLote: false,
-    baixarLoteSenha: '',
     baixarLoteModo: 'continuar',
     baixarLoteMesAno: '',
+    baixarLoteEscopo: 'todos', // 'todos' | 'selecionados'
+    baixarLoteClientesSelecionados: [],
     baixarLoteResult: null,
-    baixarLoteTimeoutMs: 900000, // 15 min
+    baixarLoteFiltroResultado: 'todos', // 'todos' | 'ok' | 'falhou' | 'cooldown'
+    baixarLoteJobId: '',
+    baixarLotePercentual: 0,
+    baixarLoteTotalClientes: 0,
+    baixarLoteProcessados: 0,
+    baixarLoteClienteAtual: null,
+
+    // ── Dashboard de Certificados ─────────────────────────────
+    certListaTodos: [],
+    certFiltroBusca: '',
+    certFiltroStatus: 'todos', // 'todos' | 'com' | 'sem'
+    certFiltroAtivo: 'todos',  // 'todos' | 'ativo' | 'inativo'
+    certUploadCnpj: '',
+    certUploadFile: null,
+    certUploadSenha: '',
+    certUploadEnviando: false,
+    certUploadErro: '',
+    certUploadSucesso: '',
+      certAutoBasePath: '',
+      certAutoLocalFolderLabel: '',
+      certAutoScanning: false,
+      certAutoApplying: false,
+      certAutoCandidates: [],
+      certAutoWarnings: [],
+      certAutoInfo: '',
+      certAutoErr: '',
+      folderBrowserTarget: '',
+      folderBrowserCurrentPath: '',
+      folderBrowserInputPath: '',
+      folderBrowserParentPath: '',
+      folderBrowserEntries: [],
+      folderBrowserLoading: false,
+      folderBrowserErr: '',
 
     // ══════════════════════════════════════════════════════════
     // Init
@@ -165,16 +229,20 @@ function app() {
     async init() {
       await this.authCheck();
       if (!this.authUser) return;
+      this.page = this.firstAccessiblePage();
       this.loadUiPrefs();
-      await this.loadStats();
-      this.loadIaStatus();   // non-blocking
-      this.loadClientes();   // non-blocking
+      if (this.hasPermission('dashboard.view')) await this.loadStats();
+      if (this.hasPermission('settings.read')) this.loadSettings();
+      if (this.hasPermission('ia.use')) this.loadIaStatus();
+      if (this.hasPermission('clientes.read')) this.loadClientes();
+      if (this.hasPermission('usuarios.manage')) this.loadUsers();
     },
 
     async authCheck() {
       try {
         const r = await fetch('/api/auth/me').then(x => x.json());
         this.authUser = r.ok ? (r.user || null) : null;
+        if (this.authUser) this.page = this.firstAccessiblePage();
       } catch (e) {
         this.authUser = null;
       }
@@ -195,11 +263,14 @@ function app() {
           return;
         }
         this.authUser = r.user || null;
+        this.page = this.firstAccessiblePage();
         this.authPassword = '';
         this.loadUiPrefs();
-        await this.loadStats();
-        this.loadIaStatus();
-        this.loadClientes();
+        if (this.hasPermission('dashboard.view')) await this.loadStats();
+        if (this.hasPermission('settings.read')) this.loadSettings();
+        if (this.hasPermission('ia.use')) this.loadIaStatus();
+        if (this.hasPermission('clientes.read')) this.loadClientes();
+        if (this.hasPermission('usuarios.manage')) this.loadUsers();
       } catch (e) {
         this.authErr = String(e);
       } finally {
@@ -212,6 +283,83 @@ function app() {
       this.authUser = null;
       this.authPassword = '';
       this.authErr = '';
+      this.permissionCatalog = [];
+      this.rolePermissions = {};
+      this.userRoles = [];
+      this.users = [];
+      this.page = 'dashboard';
+    },
+
+    hasPermission(permission) {
+      const perms = Array.isArray(this.authUser && this.authUser.permissions)
+        ? this.authUser.permissions
+        : [];
+      return perms.includes('*') || perms.includes(String(permission || ''));
+    },
+
+    pagePermission(page) {
+      const map = {
+        dashboard: 'dashboard.view',
+        regras: 'regras.read',
+        processar: 'processar.execute',
+        clientes: 'clientes.read',
+          certificados: 'certificados.manage',
+        usuarios: 'usuarios.manage',
+        configuracoes: 'settings.read',
+      };
+      return map[String(page || '')] || '';
+    },
+
+    canAccessPage(page) {
+      const required = this.pagePermission(page);
+      return required ? this.hasPermission(required) : page === 'sem_acesso';
+    },
+
+    firstAccessiblePage() {
+        const preferred = ['dashboard', 'clientes', 'certificados', 'processar', 'regras', 'usuarios', 'configuracoes'];
+      return preferred.find((page) => this.canAccessPage(page)) || 'sem_acesso';
+    },
+
+    roleLabel(role) {
+      const labels = {
+        admin: 'Administrador',
+        operador: 'Operador',
+        consulta: 'Consulta',
+        custom: 'Personalizado',
+      };
+      return labels[String(role || '').toLowerCase()] || String(role || '');
+    },
+
+    permissionLabel(permissionKey) {
+      const found = (this.permissionCatalog || []).find((item) => item.key === permissionKey);
+      return found ? found.label : permissionKey;
+    },
+
+    permissionGroups() {
+      const groups = {};
+      for (const item of (this.permissionCatalog || [])) {
+        const group = String(item.group || 'Outros');
+        if (!groups[group]) groups[group] = [];
+        groups[group].push(item);
+      }
+      return Object.entries(groups).map(([name, items]) => ({ name, items }));
+    },
+
+    userEffectivePermissions(user) {
+      return Array.isArray(user && user.effective_permissions) ? user.effective_permissions : [];
+    },
+
+    userHasCustomPermission(permissionKey) {
+      return Array.isArray(this.userForm.permissions)
+        && this.userForm.permissions.includes(permissionKey);
+    },
+
+    toggleUserPermission(permissionKey) {
+      const current = Array.isArray(this.userForm.permissions) ? [...this.userForm.permissions] : [];
+      const idx = current.indexOf(permissionKey);
+      if (idx >= 0) current.splice(idx, 1);
+      else current.push(permissionKey);
+      this.userForm.permissions = current.sort();
     },
 
     uiPrefsStorageKey() {
@@ -587,20 +735,33 @@ function app() {
         return;
       }
       if (!this.pastaXml.trim()) return;
+      this.processScreen = 'operacao';
       this.processing = true;
       this.result     = null;
       try {
-        this.result = await fetch('/api/processar', {
-          method:  'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body:    JSON.stringify({
-            pasta_xml: this.pastaXml,
-            encoding: this.encoding,
-            cliente_cnpj: this.processClienteCnpj || '',
-            auto_ai_rules: true,
-          }),
-        }).then(r => r.json());
-        if (this.result.ok) await this.loadStats();
+        const payload = {
+          pasta_xml: this.pastaXml,
+          encoding: this.encoding,
+          cliente_cnpj: this.processClienteCnpj || '',
+        };
+        this.result = await this.requestApiWithFallback(
+          ['/api/processar/previa', '/api/processar'],
+          {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify(payload),
+          }
+        );
+        if (this.result.ok) {
+          if (this.result.preparacao || Array.isArray(this.result.review_rows)) {
+            this.prepareReviewRows();
+          } else {
+            if (this.result.uid) {
+              this.baixarTxtGerado(this.result.uid);
+            }
+            await this.loadStats();
+          }
+        }
       } catch (e) {
         this.result = { ok: false, message: 'Erro de conexão: ' + e.message };
       } finally {
@@ -614,23 +775,10 @@ function app() {
         this.pastaXml = c.pasta_destino;
         return;
       }
-      this.pastaXml = '';
-      if (this.processClienteCnpj) {
-        await this.pickPastaXml();
-      }
+      this.pastaXml = ''
     },
 
-    async pickPastaXml() {
-      this.pickingPastaXml = true;
-      try {
-        const r = await fetch('/api/utils/pick-folder', { method: 'POST' }).then(r => r.json());
-        if (r.ok) this.pastaXml = r.pasta;
-      } catch (e) {
-        console.error('pickPastaXml:', e);
-      } finally {
-        this.pickingPastaXml = false;
-      }
-    },
+
 
     async processarUpload(event) {
       const files = event.target.files;
@@ -647,21 +795,228 @@ function app() {
     },
 
     async _uploadFiles(files) {
+      this.processScreen = 'operacao';
       this.processing = true;
       this.result     = null;
       const fd = new FormData();
       for (const f of files) fd.append('xmls', f);
       fd.append('encoding', this.encoding);
       fd.append('cliente_cnpj', this.processClienteCnpj || '');
-      fd.append('auto_ai_rules', 'true');
       try {
-        this.result = await fetch('/api/processar/upload', { method: 'POST', body: fd }).then(r => r.json());
-        if (this.result.ok) await this.loadStats();
+        this.result = await this.requestApiWithFallback(
+          ['/api/processar/upload/previa', '/api/processar/upload'],
+          { method: 'POST', body: fd }
+        );
+        if (this.result.ok) {
+          if (this.result.preparacao || Array.isArray(this.result.review_rows)) {
+            this.prepareReviewRows();
+          } else {
+            if (this.result.uid) {
+              this.baixarTxtGerado(this.result.uid);
+            }
+            await this.loadStats();
+          }
+        }
       } catch (e) {
         this.result = { ok: false, message: 'Erro de conexão: ' + e.message };
       } finally {
         this.processing = false;
       }
+    },
+
+    prepareReviewRows() {
+      if (!this.result || !Array.isArray(this.result.review_rows)) return;
+      this.result.review_rows = this.result.review_rows.map((row) => ({
+        ...row,
+        acumulador_novo: row.acumulador_novo !== undefined && row.acumulador_novo !== null
+          ? row.acumulador_novo
+          : row.acumulador_atual,
+        motivo_ajuste: row.motivo_ajuste || '',
+        acumulador_sugerido: row.acumulador_sugerido ?? row.acumulador_atual,
+        motivo_sugerido: row.motivo_sugerido || row.motivo_atual || '',
+        modo_sugerido: row.modo_sugerido || 'regras',
+        sugestao_feedback: row.sugestao_feedback || '',
+      }));
+      this.reviewActive = true;
+      this.processScreen = 'revisao';
+    },
+
+    reviewRowsChanged() {
+      if (!this.result || !Array.isArray(this.result.review_rows)) return [];
+      return this.result.review_rows.filter((row) => String(row.acumulador_novo ?? '') !== String(row.acumulador_atual ?? ''));
+    },
+
+    reviewHasMissingReason() {
+      return this.reviewRowsChanged().some((row) => !String(row.motivo_ajuste || '').trim());
+    },
+
+    reviewHasInvalidAccumulator() {
+      return this.reviewRowsChanged().some((row) => !Number.isFinite(Number(row.acumulador_novo)));
+    },
+
+    async sugerirAcumuladorLinha(row) {
+      if (!row || row._sugerindo || !row.cfop) return;
+      const accAntes = String(row.acumulador_novo ?? '');
+      const motivoAntes = String(row.motivo_sugerido || '');
+      row._sugerindo = true;
+      row.sugestao_feedback = '';
+      try {
+        const resp = await fetch('/api/processar/sugerir-ajuste', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cliente_cnpj: this.result?.cliente_cnpj || this.processClienteCnpj || '',
+            cnpj: row.cliente_cnpj || this.processClienteCnpj || '',
+            razao_social: row.razao_social || '',
+            cfop: row.cfop || '',
+            ncm: row.ncm || '',
+            codigo_item: row.codigo_item || '',
+            produto: row.produto || '',
+          }),
+        });
+        const data = await this.parseApiResponse(resp);
+        if (!data.ok) {
+          this.result = { ...(this.result || {}), message: data.message || 'Não foi possível sugerir o acumulador.' };
+          return;
+        }
+        row.acumulador_sugerido = data.acumulador_sugerido;
+        row.motivo_sugerido = data.motivo_sugerido || '';
+        row.modo_sugerido = data.modo || 'regras';
+        // O campo acumulador_novo NUNCA é alterado pelo botão IA.
+        // O usuário controla o valor; a IA só mostra sugestão como referência.
+        if (!String(row.motivo_ajuste || '').trim()) {
+          row.motivo_ajuste = data.motivo_sugerido || '';
+        }
+        if (data.aviso) {
+          this.result = { ...(this.result || {}), message: data.aviso };
+        }
+      } catch (e) {
+        this.result = { ...(this.result || {}), message: 'Erro de conexão: ' + e.message };
+      } finally {
+        row._sugerindo = false;
+      }
+    },
+
+    async confirmarRevisao() {
+      if (!this.result || !this.result.ok) return;
+      const ajustados = this.reviewRowsChanged();
+      if (this.reviewHasInvalidAccumulator()) {
+        this.result.message = 'Informe um acumulador válido em todas as linhas alteradas.';
+        return;
+      }
+      if (this.reviewHasMissingReason()) {
+        this.result.message = 'Informe o motivo para cada ajuste antes de confirmar.';
+        return;
+      }
+
+      this.reviewSaving = true;
+      try {
+        const ajustes = ajustados.map((row) => ({
+          // Compat legado: cliente_cnpj no ajuste representa o fornecedor da linha.
+          cliente_cnpj: row.cliente_cnpj || '',
+          cnpj: row.cliente_cnpj || this.processClienteCnpj || '',
+          razao_social: row.razao_social || '',
+          cfop: row.cfop || '',
+          ncm: row.ncm || '',
+          codigo_item: row.codigo_item || '',
+          produto: row.produto || '',
+          n_nf: row.n_nf || '',
+          serie: row.serie || '',
+          item_indice: row.item_indice,
+          acumulador_atual: row.acumulador_atual,
+          acumulador_novo: row.acumulador_novo,
+          motivo: row.motivo_ajuste,
+        }));
+
+        const resp = await fetch('/api/processar/revisar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source_kind: this.result.source_kind || 'pasta',
+            source_ref: this.result.source_ref || this.pastaXml,
+            pasta_xml: this.result.source_kind === 'pasta'
+              ? (this.result.source_ref || this.pastaXml)
+              : '',
+            cliente_cnpj: this.processClienteCnpj || '',
+            encoding: this.encoding,
+            ajustes,
+          }),
+        });
+        const data = await this.parseApiResponse(resp);
+        this.result = data;
+        if (this.result.ok) {
+          const recebidos = Number(this.result.ajustes_recebidos || 0);
+          const porRegras = Number(this.result.ajustes_aplicados || 0);
+          const forcados = Number(this.result.ajustes_forcados_itens || 0);
+          this.result.message = `Ajustes recebidos: ${recebidos} | Regras atualizadas: ${porRegras} | Itens forçados no TXT: ${forcados}.`;
+          this.reviewActive = false;
+          this.processScreen = 'operacao';
+          if (this.result.uid) {
+            this.baixarTxtGerado(this.result.uid);
+          }
+          await this.loadStats();
+        }
+      } catch (e) {
+        this.result = { ok: false, message: 'Erro de conexão: ' + e.message };
+      } finally {
+        this.reviewSaving = false;
+      }
+    },
+
+    baixarTxtGerado(uid) {
+      const token = String(uid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
+      if (!token) return;
+      const a = document.createElement('a');
+      a.href = `/api/download/${token}`;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    },
+
+    async requestApiWithFallback(urls, init) {
+      const list = Array.isArray(urls) ? urls : [urls];
+      let last = { ok: false, message: 'Nenhum endpoint informado.' };
+
+      for (let i = 0; i < list.length; i++) {
+        const url = list[i];
+        let resp;
+        try {
+          resp = await fetch(url, init);
+        } catch (e) {
+          last = { ok: false, message: `Erro de conexão em ${url}: ${e.message}` };
+          continue;
+        }
+
+        const data = await this.parseApiResponse(resp, url);
+        last = data;
+
+        if (resp.status === 404 && i < list.length - 1) {
+          continue;
+        }
+        return data;
+      }
+
+      return last;
+    },
+
+    async parseApiResponse(resp, endpoint = '') {
+      const ct = (resp.headers.get('content-type') || '').toLowerCase();
+      if (ct.includes('application/json')) {
+        const data = await resp.json();
+        if (data && typeof data === 'object') {
+          if (!data.message && data.erro) data.message = data.erro;
+          return data;
+        }
+        return { ok: false, message: 'Resposta JSON inválida.' };
+      }
+
+      const raw = await resp.text();
+      const preview = String(raw || '').trim().slice(0, 120);
+      return {
+        ok: false,
+        message: `Resposta inválida do servidor (${resp.status})${endpoint ? ` em ${endpoint}` : ''}. ${preview || 'Sem conteúdo.'}`,
+      };
     },
 
 
@@ -832,11 +1187,31 @@ function app() {
             cfop:       s.cfops,
             acumulador: acum,
           });
+
+        } else if ((tipo === 'fornecedor_ncm' || tipo === 'forn_ncm') && s.cnpj && s.ncms) {
+          this.rules.regras_por_fornecedor_ncm.push({
+            descricao:  s.motivo,
+            cnpj:       s.cnpj.replace(/\D/g, ''),
+            ncm:        s.ncms,
+            acumulador: acum,
+          });
+
+        } else if ((tipo === 'fornecedor_cfop_ncm' || tipo === 'especifica' || tipo === 'especifica_forn') && s.cnpj && s.cfops) {
+          const regra = {
+            descricao:  s.motivo,
+            cnpj:       s.cnpj.replace(/\D/g, ''),
+            cfop:       s.cfops,
+            acumulador: acum,
+          };
+          if (s.ncms && s.ncms.length > 0) regra.ncm = s.ncms;
+          if (s.codigo_item) regra.codigo_item = [s.codigo_item];
+          if (s.razao_social) regra.razao_social_contains = [s.razao_social];
+          this.rules.regras_especificas.push(regra);
         }
       }
 
       await this.saveRules();
-      await this.iaRegistrarFeedback('ia_salvar_regras_ui');
+      await this.iaRegistrarFeedback('ia_salvar_regras_ui', true);
       this.iaSalvoMsg = `${aceitas.length} regra(s) adicionada(s) e salvas!`;
       setTimeout(() => this.iaSalvoMsg = '', 4000);
       // Clear accepted suggestions
@@ -892,7 +1267,7 @@ function app() {
         }
 
         this.iaPipelineResult = r.resultado || null;
-        await this.iaRegistrarFeedback('ia_aplicar_gerar');
+        await this.iaRegistrarFeedback('ia_aplicar_gerar', true);
         this.iaSalvoMsg = `${r.regras_adicionadas || 0} regra(s) aplicada(s). TXT gerado com sucesso.`;
         setTimeout(() => this.iaSalvoMsg = '', 5000);
         await this.loadStats();
@@ -995,7 +1370,7 @@ function app() {
       return URL.createObjectURL(blob);
     },
 
-    async iaRegistrarFeedback(origem = 'ui') {
+    async iaRegistrarFeedback(origem = 'ui', aplicarRegras = false) {
       const cnpj = this.iaClienteContextCnpj || this.processClienteCnpj || '';
       if (!cnpj || !this.iaSugestoes.length) return;
 
@@ -1011,6 +1386,7 @@ function app() {
           body: JSON.stringify({
             cnpj,
             origem,
+            aplicar_regras: aplicarRegras,
             decisoes,
             contexto: {
               modo_ia: this.iaModo,
@@ -1028,10 +1404,79 @@ function app() {
 
 
     // ════════════════════════════════════════════════════════
+    // Configurações
+    // ════════════════════════════════════════════════════════
+
+    async loadSettings() {
+      if (!this.hasPermission('settings.read')) return;
+      this.settingsLoading = true;
+      this.settingsErr = '';
+      try {
+        const r = await fetch('/api/settings').then(r => r.json());
+        if (r.ok) {
+          this.settings = r.settings || { pasta_base_downloads: '' };
+          this.settingsFormPastaBase = this.settings.pasta_base_downloads || '';
+        } else {
+          this.settingsErr = r.erro || 'Erro ao carregar configurações.';
+        }
+      } catch (e) {
+        this.settingsErr = e.message;
+        console.error('loadSettings:', e);
+      } finally {
+        this.settingsLoading = false;
+      }
+    },
+
+
+
+    async saveSettings() {
+      if (!this.hasPermission('settings.write')) {
+        this.settingsErr = 'Acesso negado para alterar configurações.';
+        return;
+      }
+      this.settingsSaving = true;
+      this.settingsErr = '';
+      const pastaBase = String(this.settingsFormPastaBase || '').trim();
+      
+      if (!pastaBase) {
+        this.settingsErr = 'Informe a pasta base para downloads.';
+        this.settingsSaving = false;
+        return;
+      }
+
+      try {
+        const r = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pasta_base_downloads: pastaBase }),
+        }).then(r => r.json());
+
+        if (r.ok) {
+          this.settings = r.settings || {};
+          this.saveMsg = 'Configurações salvas com sucesso.';
+          this.saveOk = true;
+          setTimeout(() => { this.saveMsg = ''; }, 3000);
+        } else {
+          this.settingsErr = r.erro || 'Erro ao salvar configurações.';
+        }
+      } catch (e) {
+        this.settingsErr = e.message;
+        console.error('saveSettings:', e);
+      } finally {
+        this.settingsSaving = false;
+      }
+    },
+
+
+    // ════════════════════════════════════════════════════════
     // Clientes
     // ════════════════════════════════════════════════════════
 
     async loadClientes() {
+      if (!this.hasPermission('clientes.read')) {
+        this.clientes = [];
+        return;
+      }
       try {
         const r = await fetch('/api/clientes').then(r => r.json());
         this.clientes = r.clientes || [];
@@ -1040,10 +1485,370 @@ function app() {
       }
     },
 
+    async loadCertificados() {
+      if (!this.hasPermission('certificados.manage')) {
+        this.certListaTodos = [];
+        return;
+      }
+      try {
+        const r = await fetch('/api/certificados/status').then(r => r.json());
+        this.certListaTodos = r.certificados || [];
+      } catch (e) {
+        console.error('loadCertificados:', e);
+        this.certListaTodos = [];
+      }
+    },
+
+    certListaFiltrada() {
+      return this.certListaTodos.filter(c => {
+        const buscaMatch = !this.certFiltroBusca.trim() || 
+          c.cnpj.includes(this.certFiltroBusca) || 
+          c.razao_social.toLowerCase().includes(this.certFiltroBusca.toLowerCase());
+        
+        const statusMatch = this.certFiltroStatus === 'todos' ||
+          (this.certFiltroStatus === 'com' && c.tem_certificado) ||
+          (this.certFiltroStatus === 'sem' && !c.tem_certificado);
+        
+        const ativoMatch = this.certFiltroAtivo === 'todos' ||
+          (this.certFiltroAtivo === 'ativo' && c.ativo) ||
+          (this.certFiltroAtivo === 'inativo' && !c.ativo);
+        
+        return buscaMatch && statusMatch && ativoMatch;
+      });
+    },
+
+    certUploadModalAbrir(cnpj = '') {
+      this.certUploadCnpj = cnpj || '';
+      this.certUploadFile = null;
+      this.certUploadSenha = '';
+      this.certUploadErro = '';
+      this.certUploadSucesso = '';
+      this.certUploadEnviando = false;
+      this.certAutoBasePath = '';
+      this.certAutoLocalFolderLabel = '';
+      this.certAutoErr = '';
+      this.certAutoInfo = '';
+      this.certAutoWarnings = [];
+      this.certAutoCandidates = [];
+
+        this.loadCertificados().finally(() => {
+          const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUploadCert'));
+          modal.show();
+        });
+    },
+
+    certUploadFileChanged(e) {
+      const file = e.target.files?.[0];
+      if (file && file.size > 10 * 1024 * 1024) {
+        this.certUploadErro = 'Arquivo maior que 10 MB.';
+        this.certUploadFile = null;
+      } else {
+        this.certUploadFile = file || null;
+        this.certUploadErro = '';
+      }
+    },
+
+    certAutoPickLocalFolder() {
+      if (this.certAutoScanning) return;
+      if (this.$refs && this.$refs.certAutoLocalFolderInput) {
+        this.$refs.certAutoLocalFolderInput.value = '';
+        this.$refs.certAutoLocalFolderInput.click();
+      }
+    },
+
+    certAutoLocalFolderChanged(event) {
+      const files = Array.from(event?.target?.files || []);
+      if (!files.length) return;
+      const firstRel = String(files[0].webkitRelativePath || '').trim();
+      const rootFolder = firstRel ? firstRel.split('/')[0] : '';
+      this.certAutoLocalFolderLabel = rootFolder || 'Pasta local selecionada';
+      this.certAutoBasePath = rootFolder || '';
+    },
+
+
+
+    async certAutoScan() {
+      if (!this.certAutoBasePath.trim()) return;
+      this.certAutoErr = '';
+      this.certAutoInfo = '';
+      this.certAutoWarnings = [];
+      this.certAutoCandidates = [];
+      this.certAutoScanning = true;
+      try {
+        const r = await fetch('/api/clientes/importar/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ base_path: this.certAutoBasePath }),
+        }).then(x => x.json());
+
+        if (!r.ok) {
+          this.certAutoErr = r.erro || 'Erro ao varrer pastas de certificados.';
+          return;
+        }
+
+        const candidatos = (r.clientes || []).filter(c => c.ja_cadastrado && c.cert_encontrado);
+        this.certAutoCandidates = candidatos.map(c => ({ ...c }));
+        this.certAutoWarnings = r.avisos || [];
+        const semSenha = candidatos.filter(c => !c.cert_senha).length;
+        this.certAutoInfo = `${candidatos.length} cliente(s) cadastrados com certificado encontrado. ${semSenha} sem senha detectada no nome do arquivo.`;
+      } catch (e) {
+        this.certAutoErr = String(e);
+      } finally {
+        this.certAutoScanning = false;
+      }
+    },
+
+    async certAutoImportar() {
+      const candidatosEnvio = this.certAutoCandidates.filter(c => c.cert_encontrado);
+      if (!candidatosEnvio.length) {
+        this.certAutoErr = 'Nenhum certificado encontrado para importar automaticamente.';
+        return;
+      }
+
+      this.certAutoApplying = true;
+      this.certAutoErr = '';
+      try {
+        const r = await fetch('/api/clientes/importar/aplicar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            clientes: candidatosEnvio,
+            importar_certificados: true,
+            atualizar_certificados_existentes: true,
+            usar_subpasta_destino: false,
+            subpasta_destino: '',
+          }),
+        }).then(x => x.json());
+
+        if (!r.ok) {
+          this.certAutoErr = r.erro || 'Erro ao importar certificados automaticamente.';
+          return;
+        }
+
+        const atualizados = r.cert_atualizados || 0;
+        const importados = r.cert_importados || 0;
+        const falhas = (r.cert_falhas || []).length;
+        const ignorados = (r.ignorados || []).length;
+        this.certAutoInfo = `${atualizados} certificado(s) atualizados, ${importados} importado(s), ${ignorados} ignorado(s) e ${falhas} falha(s).`;
+        this.certAutoWarnings = [
+          ...(r.ignorados || []).map(item => `${item.cnpj}: ${item.motivo}.`),
+          ...(r.cert_falhas || []).map(item => `${item.cnpj}: ${item.erro}.`),
+        ];
+        await this.loadCertificados();
+        await this.loadClientes();
+      } catch (e) {
+        this.certAutoErr = String(e);
+      } finally {
+        this.certAutoApplying = false;
+      }
+    },
+
+    async certDoUpload() {
+      if (!this.certUploadCnpj || !this.certUploadFile) {
+        this.certUploadErro = 'Selecione cliente e arquivo.';
+        return;
+      }
+
+      this.certUploadEnviando = true;
+      this.certUploadErro = '';
+      this.certUploadSucesso = '';
+
+      try {
+        const formData = new FormData();
+        formData.append('cert', this.certUploadFile);
+        formData.append('senha', this.certUploadSenha || '');
+
+        const r = await fetch(`/api/clientes/${this.certUploadCnpj}/cert`, {
+          method: 'POST',
+          body: formData,
+        }).then(x => x.json());
+
+        if (!r.ok) {
+          this.certUploadErro = r.erro || 'Erro ao fazer upload.';
+        } else {
+          this.certUploadSucesso = `Certificado enviado com sucesso! Válido até ${r.valido_ate || '?'}`;
+          await this.loadCertificados();
+          setTimeout(() => {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('modalUploadCert'));
+            modal?.hide();
+          }, 2000);
+        }
+      } catch (e) {
+        this.certUploadErro = String(e);
+      } finally {
+        this.certUploadEnviando = false;
+      }
+    },
+
+    async certDelete(cnpj) {
+      if (!confirm(`Remover certificado de ${cnpj}?`)) return;
+      try {
+        await fetch(`/api/clientes/${cnpj}/cert`, { method: 'DELETE' });
+        await this.loadCertificados();
+      } catch (e) {
+        console.error('certDelete:', e);
+      }
+    },
+
+    async loadUsers() {
+      if (!this.hasPermission('usuarios.manage')) return;
+      this.usersLoading = true;
+      this.usersErr = '';
+      try {
+        const r = await fetch('/api/usuarios').then((res) => res.json());
+        if (!r.ok) {
+          this.usersErr = r.erro || 'Erro ao carregar usuários.';
+          return;
+        }
+        this.users = r.usuarios || [];
+        this.userRoles = r.roles || [];
+        this.rolePermissions = r.role_permissions || {};
+        this.permissionCatalog = r.permission_catalog || [];
+      } catch (e) {
+        this.usersErr = String(e);
+      } finally {
+        this.usersLoading = false;
+      }
+    },
+
+    userFormPadrao() {
+      return {
+        id: null,
+        username: '',
+        password: '',
+        role: 'consulta',
+        ativo: true,
+        permissions: [],
+      };
+    },
+
+    userModalAbrir(user = null) {
+      this.usersErr = '';
+      this.usersMsg = '';
+      if (user) {
+        this.userForm = {
+          id: user.id,
+          username: user.username || '',
+          password: '',
+          role: user.role || 'consulta',
+          ativo: user.ativo !== false,
+          permissions: Array.isArray(user.permissions) ? [...user.permissions] : [],
+        };
+      } else {
+        this.userForm = this.userFormPadrao();
+      }
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUsuario')).show();
+    },
+
+    async saveUser() {
+      if (!this.hasPermission('usuarios.manage')) return;
+      this.usersErr = '';
+      this.usersMsg = '';
+      this.userSaving = true;
+      try {
+        const isEdit = !!this.userForm.id;
+        const url = isEdit ? `/api/usuarios/${this.userForm.id}` : '/api/usuarios';
+        const method = isEdit ? 'PUT' : 'POST';
+        const body = {
+          username: String(this.userForm.username || '').trim(),
+          role: String(this.userForm.role || 'consulta').trim(),
+          ativo: !!this.userForm.ativo,
+          permissions: Array.isArray(this.userForm.permissions) ? this.userForm.permissions : [],
+        };
+
+        if (this.userForm.password) body.password = this.userForm.password;
+
+        const r = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }).then((res) => res.json());
+
+        if (!r.ok) {
+          this.usersErr = r.erro || 'Erro ao salvar usuário.';
+          return;
+        }
+
+        await this.loadUsers();
+        bootstrap.Modal.getInstance(document.getElementById('modalUsuario'))?.hide();
+        this.usersMsg = isEdit ? 'Usuário atualizado com sucesso.' : 'Usuário criado com sucesso.';
+      } catch (e) {
+        this.usersErr = String(e);
+      } finally {
+        this.userSaving = false;
+      }
+    },
+
+    async deleteUser(user) {
+      if (!this.hasPermission('usuarios.manage')) return;
+      if (!user || !user.id) return;
+      if (!confirm(`Remover o usuário ${user.username}?`)) return;
+      this.usersErr = '';
+      this.usersMsg = '';
+      try {
+        const r = await fetch(`/api/usuarios/${user.id}`, { method: 'DELETE' }).then((res) => res.json());
+        if (!r.ok) {
+          this.usersErr = r.erro || 'Erro ao remover usuário.';
+          return;
+        }
+        await this.loadUsers();
+        this.usersMsg = 'Usuário removido com sucesso.';
+      } catch (e) {
+        this.usersErr = String(e);
+      }
+    },
+
+    clientesFiltradosOrdenados() {
+      const busca = String(this.clienteFiltroBusca || '').trim().toLowerCase();
+      const filtroCert = String(this.clienteFiltroCertificado || 'todos');
+      const sortKey = String(this.clienteOrdenarPor || 'razao_social');
+      const sortDir = String(this.clienteOrdenarDir || 'asc') === 'desc' ? -1 : 1;
+
+      const filtered = (this.clientes || []).filter((c) => {
+        const temCert = !!c.cert_path;
+        if (filtroCert === 'com' && !temCert) return false;
+        if (filtroCert === 'sem' && temCert) return false;
+
+        if (!busca) return true;
+        const cnae = c.cnae_principal_codigo ? `${c.cnae_principal_codigo} ${c.cnae_principal_descricao || ''}` : '';
+        const haystack = [
+          c.cnpj || '',
+          c.razao_social || '',
+          c.uf || '',
+          c.tp_amb === '1' ? 'producao' : 'homologacao',
+          cnae,
+        ].join(' ').toLowerCase();
+        return haystack.includes(busca);
+      });
+
+      const getSortValue = (c) => {
+        if (sortKey === 'cnpj') return String(c.cnpj || '');
+        if (sortKey === 'cnae') return String(c.cnae_principal_codigo || '');
+        if (sortKey === 'uf') return String(c.uf || '');
+        if (sortKey === 'tp_amb') return String(c.tp_amb || '');
+        if (sortKey === 'certificado') return c.cert_path ? 1 : 0;
+        if (sortKey === 'ult_nsu') return Number(String(c.ult_nsu || '0')) || 0;
+        if (sortKey === 'ativo') return c.ativo ? 1 : 0;
+        return String(c.razao_social || '');
+      };
+
+      return filtered.slice().sort((a, b) => {
+        const av = getSortValue(a);
+        const bv = getSortValue(b);
+        if (typeof av === 'number' && typeof bv === 'number') {
+          return (av - bv) * sortDir;
+        }
+        return String(av).localeCompare(String(bv), 'pt-BR', { numeric: true, sensitivity: 'base' }) * sortDir;
+      });
+    },
+
     clienteFormAbrir(c) {
       this.clienteErr    = '';
       this.certFileNovo  = null;
       this.certSenhaNovo = '';
+      if (this.$refs && this.$refs.certFileNovoInput) {
+        this.$refs.certFileNovoInput.value = '';
+      }
       if (c) {
         this.clienteForm = {
           id:            c.id,
@@ -1082,18 +1887,7 @@ function app() {
       modal.show();
     },
 
-    async pickFolder() {
-      this.pickingFolder = true;
-      try {
-        const r = await fetch('/api/utils/pick-folder', { method: 'POST' }).then(r => r.json());
-        if (r.ok) this.clienteForm.pasta_destino = r.pasta;
-        else if (r.erro && r.erro !== 'Seleção cancelada.') this.clienteErr = r.erro;
-      } catch (e) {
-        console.error('pickFolder:', e);
-      } finally {
-        this.pickingFolder = false;
-      }
-    },
+
 
     async saveCliente() {
       this.clienteErr    = '';
@@ -1144,33 +1938,38 @@ function app() {
 
     importModalAbrir() {
       this.importBasePath   = '';
-      this.importPickLoading = false;
       this.importScanning   = false;
       this.importApplying   = false;
       this.importCandidates = [];
       this.importWarnings   = [];
       this.importBaseUsed   = '';
+      this.importLocalFolderLabel = '';
       this.importErr        = '';
       this.importInfo       = '';
       this.importCertificados = true;
       this.importUpdateExistingCerts = true;
       this.importUseSubfolder = true;
-      this.importSubfolder  = 'XML/NF-e';
+      this.importSubfolder  = 'XML\\NF-e';
       const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalImportClientes'));
       modal.show();
     },
 
-    async importPickBasePath() {
-      this.importPickLoading = true;
-      try {
-        const r = await fetch('/api/utils/pick-folder', { method: 'POST' }).then(x => x.json());
-        if (r.ok) this.importBasePath = r.pasta;
-      } catch (e) {
-        this.importErr = String(e);
-      } finally {
-        this.importPickLoading = false;
+
+    importPickLocalFolder() {
+      if (this.importScanning) return;
+      if (this.$refs && this.$refs.importLocalFolderInput) {
+        this.$refs.importLocalFolderInput.value = '';
+        this.$refs.importLocalFolderInput.click();
       }
     },
+
+    _applyImportScanResult(r) {
+      this.importCandidates = (r.clientes || []).map(c => ({ ...c }));
+      this.importWarnings = r.avisos || [];
+      this.importBaseUsed = r.base_utilizada || '';
+      this.importInfo = `${this.importCandidates.length} cliente(s) encontrado(s).`;
+    },
+
 
     async importScanClientes() {
       if (!this.importBasePath.trim()) return;
@@ -1191,10 +1990,48 @@ function app() {
           return;
         }
 
-        this.importCandidates = (r.clientes || []).map(c => ({ ...c }));
-        this.importWarnings = r.avisos || [];
-        this.importBaseUsed = r.base_utilizada || '';
-        this.importInfo = `${this.importCandidates.length} cliente(s) encontrado(s).`;
+        this._applyImportScanResult(r);
+      } catch (e) {
+        this.importErr = String(e);
+      } finally {
+        this.importScanning = false;
+      }
+    },
+
+    async importScanClientesLocal(event) {
+      const files = Array.from(event?.target?.files || []);
+      if (!files.length) return;
+
+      this.importErr = '';
+      this.importInfo = '';
+      this.importWarnings = [];
+      this.importCandidates = [];
+      this.importScanning = true;
+      try {
+        const fd = new FormData();
+        const firstRel = String(files[0].webkitRelativePath || '').trim();
+        this.importLocalFolderLabel = firstRel ? firstRel.split('/')[0] : 'Pasta local selecionada';
+
+        files.forEach((f) => {
+          if (!f || !f.name) return;
+          fd.append('files', f, f.name);
+          fd.append('rel_paths', String(f.webkitRelativePath || f.name || ''));
+        });
+
+        const r = await fetch('/api/clientes/importar/scan-upload', {
+          method: 'POST',
+          body: fd,
+        }).then(x => x.json());
+
+        if (!r.ok) {
+          this.importErr = r.erro || 'Erro ao varrer pasta local.';
+          return;
+        }
+
+        this._applyImportScanResult(r);
+        if (this.importLocalFolderLabel) {
+          this.importInfo = `${this.importInfo} Origem local: ${this.importLocalFolderLabel}.`;
+        }
       } catch (e) {
         this.importErr = String(e);
       } finally {
@@ -1306,6 +2143,9 @@ function app() {
       this.certOkMsg  = '';
       this.certInfo   = null;
       this.certTemCert = !!c.cert_path;
+      if (this.$refs && this.$refs.certFileInput) {
+        this.$refs.certFileInput.value = '';
+      }
       const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCert'));
       modal.show();
     },
@@ -1326,6 +2166,9 @@ function app() {
         this.certTemCert = true;
         this.certOkMsg   = `Certificado carregado. Válido até ${data.valido_ate}.`;
         this.certFile    = null;
+        if (this.$refs && this.$refs.certFileInput) {
+          this.$refs.certFileInput.value = '';
+        }
         await this.loadClientes();
       } catch (e) {
         this.certErr = String(e);
@@ -1351,10 +2194,6 @@ function app() {
       this.baixarMesAno = '';
       this.baixarCooldownUntil = String((c && c.sefaz_cooldown_until) || '').trim();
       this.baixarResult = null;
-      const pre = this.selectedCooldownPreview();
-      if (pre) {
-        this.baixarResult = pre;
-      }
       this.baixandoXml  = false;
       const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalBaixar'));
       modal.show();
@@ -1440,64 +2279,196 @@ function app() {
     },
 
     baixarLoteModalAbrir() {
-      this.baixarLoteSenha = '';
       this.baixarLoteResult = null;
       this.baixandoXmlLote = false;
+      this.baixarLoteJobId = '';
+      this.baixarLotePercentual = 0;
+      this.baixarLoteTotalClientes = 0;
+      this.baixarLoteProcessados = 0;
+      this.baixarLoteClienteAtual = null;
       this.baixarLoteModo = 'continuar';
       this.baixarLoteMesAno = '';
+      this.baixarLoteEscopo = 'todos';
+      this.baixarLoteClientesSelecionados = [];
       const modalEl = document.getElementById('modalBaixarLote');
       const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
       // Garante que fechar o modal sempre libera estado visual de processamento.
       modalEl.addEventListener('hidden.bs.modal', () => {
         this.baixandoXmlLote = false;
+        this.baixarLoteJobId = '';
       }, { once: true });
       modal.show();
     },
 
+    async baixarXmlLoteAcompanhar(jobId) {
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      while (this.baixandoXmlLote && this.baixarLoteJobId === jobId) {
+        const resp = await fetch(`/api/clientes/baixar-lote/status/${jobId}`);
+        const payload = await resp.json();
+
+        if (!resp.ok || !payload || !payload.ok) {
+          this.baixarLoteResult = {
+            ok: false,
+            erro: (payload && payload.erro) || `Falha ao consultar status do lote (HTTP ${resp.status}).`,
+            processados: 0,
+            resultados: [],
+          };
+          return;
+        }
+
+        const job = payload.job || {};
+        this.baixarLotePercentual = Number(job.percentual || 0);
+        this.baixarLoteTotalClientes = Number(job.total_clientes || 0);
+        this.baixarLoteProcessados = Number(job.processados || 0);
+        this.baixarLoteClienteAtual = job.cliente_atual || null;
+
+        if (job.status === 'done') {
+          this.baixarLoteResult = {
+            ok: !!job.ok,
+            processados: Number(job.processados || 0),
+            sucessos: Number(job.sucessos || 0),
+            falhas: Number(job.falhas || 0),
+            cooldowns: Number(job.cooldowns || 0),
+            motivos: job.motivos || {},
+            total_notas_baixadas: Number(job.total_notas_baixadas || 0),
+            ignorados: job.ignorados || [],
+            resultados: job.resultados || [],
+          };
+          return;
+        }
+
+        if (job.status === 'error') {
+          this.baixarLoteResult = {
+            ok: false,
+            erro: job.erro || 'O lote foi finalizado com erro interno.',
+            processados: Number(job.processados || 0),
+            resultados: job.resultados || [],
+            ignorados: job.ignorados || [],
+          };
+          return;
+        }
+
+        await wait(1200);
+      }
+    },
+
     async baixarXmlLote() {
       if (this.baixandoXmlLote) return;
+      if (this.baixarLoteEscopo === 'selecionados' && !this.baixarLoteClientesSelecionados.length) {
+        this.baixarLoteResult = {
+          ok: false,
+          erro: 'Selecione ao menos um cliente para o lote.',
+          processados: 0,
+          resultados: [],
+        };
+        return;
+      }
       this.baixandoXmlLote = true;
       this.baixarLoteResult = null;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), this.baixarLoteTimeoutMs);
+      this.baixarLoteFiltroResultado = 'todos';
+      this.baixarLotePercentual = 0;
+      this.baixarLoteTotalClientes = 0;
+      this.baixarLoteProcessados = 0;
+      this.baixarLoteClienteAtual = null;
       try {
-        const resp = await fetch('/api/clientes/baixar-lote', {
+        const resp = await fetch('/api/clientes/baixar-lote/iniciar', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
           body: JSON.stringify({
-            cert_senha: this.baixarLoteSenha,
             apenas_ativos: true,
             mes_ano: this.baixarLoteModo === 'mes' ? this.baixarLoteMesAno : '',
+            escopo: this.baixarLoteEscopo,
+            clientes_cnpj: this.baixarLoteEscopo === 'selecionados' ? this.baixarLoteClientesSelecionados : [],
           }),
         });
 
-        let r = null;
-        const contentType = resp.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          r = await resp.json();
-        } else {
-          const txt = await resp.text();
-          r = { ok: false, erro: txt || `Resposta inesperada (HTTP ${resp.status}).`, processados: 0, resultados: [] };
+        const r = await resp.json();
+        if (!resp.ok || !r || !r.ok || !r.job_id) {
+          this.baixarLoteResult = {
+            ok: false,
+            erro: (r && r.erro) || `Falha ao iniciar lote (HTTP ${resp.status}).`,
+            processados: 0,
+            resultados: [],
+          };
+          return;
         }
 
-        if (!resp.ok && (!r || typeof r !== 'object')) {
-          r = { ok: false, erro: `Falha HTTP ${resp.status}`, processados: 0, resultados: [] };
-        }
+        this.baixarLoteJobId = String(r.job_id);
+        await this.baixarXmlLoteAcompanhar(this.baixarLoteJobId);
 
-        this.baixarLoteResult = r;
-        if (r && (r.processados || 0) > 0) {
+        if (this.baixarLoteResult && (this.baixarLoteResult.processados || 0) > 0) {
           await this.loadClientes();
         }
       } catch (e) {
-        const msg = (e && e.name === 'AbortError')
-          ? 'Tempo limite excedido no lote. O botão foi liberado; verifique os logs e tente novamente.'
-          : String(e);
-        this.baixarLoteResult = { ok: false, erro: msg, processados: 0, resultados: [] };
+        this.baixarLoteResult = {
+          ok: false,
+          erro: 'Falha ao executar o lote. Verifique a conexão e tente novamente.',
+          detalhe: String(e),
+          processados: 0,
+          resultados: [],
+        };
       } finally {
-        clearTimeout(timeoutId);
+        this.baixarLoteJobId = '';
         this.baixandoXmlLote = false;
       }
+    },
+
+    baixarLoteClientesElegiveis() {
+      return (this.clientes || []).filter((c) => !!c.cert_path && c.ativo !== false);
+    },
+
+    baixarLoteSelecionarTodosElegiveis() {
+      this.baixarLoteClientesSelecionados = this.baixarLoteClientesElegiveis().map((c) => c.cnpj);
+    },
+
+    baixarLoteLimparSelecao() {
+      this.baixarLoteClientesSelecionados = [];
+    },
+
+    baixarLoteResultadosFiltrados() {
+      const resultado = this.baixarLoteResult || {};
+      const filtro = String(this.baixarLoteFiltroResultado || 'todos');
+      const resultados = Array.isArray(resultado.resultados) ? resultado.resultados : [];
+
+      return resultados.filter((r) => {
+        if (filtro === 'ok') return !!r.ok && !r.cooldown;
+        if (filtro === 'falhou') return !r.ok && !r.cooldown;
+        if (filtro === 'cooldown') return !!r.cooldown;
+        return true;
+      });
+    },
+
+    baixarLoteMotivosResumo() {
+      const motivos = (this.baixarLoteResult && this.baixarLoteResult.motivos) || {};
+      return Object.entries(motivos)
+        .map(([chave, total]) => ({ chave, total: Number(total || 0) }))
+        .filter((item) => item.total > 0)
+        .sort((a, b) => b.total - a.total || a.chave.localeCompare(b.chave));
+    },
+
+    baixarLoteMotivoLabel(chave) {
+      const labels = {
+        cooldown: 'SEFAZ em cooldown (cStat 656)',
+        acesso_negado: 'HTTP 403 – Acesso negado (certificado/ambiente)',
+        cert_cpf: 'cStat 472 – CPF do certificado não corresponde',
+        certificado: 'Problema com certificado digital',
+        senha: 'Senha do certificado ausente/incorreta',
+        sefaz: 'Retorno SEFAZ com rejeição/erro',
+        timeout: 'Tempo limite/indisponibilidade',
+        erro: 'Erro técnico não classificado',
+      };
+      return labels[String(chave || '').toLowerCase()] || String(chave || 'outros');
+    },
+
+    baixarLoteFalhasReais() {
+      const resultado = this.baixarLoteResult || {};
+      const resultados = Array.isArray(resultado.resultados) ? resultado.resultados : [];
+      return resultados.filter((r) => !r.cooldown && !r.ok);
+    },
+
+    baixarLoteFalhasReaisTop(limit = 8) {
+      return this.baixarLoteFalhasReais().slice(0, Math.max(1, Number(limit || 8)));
     },
 
     pastaLabel(pasta) {
@@ -1544,6 +2515,7 @@ function app() {
 
     setPage(p) {
       if (!this.authUser) return;
+      if (!this.canAccessPage(p)) return;
       this.page = p;
       if (p === 'regras') this.loadRules();
       if (p === 'ia') {
@@ -1552,6 +2524,9 @@ function app() {
         this._carregarItensIa();
       }
       if (p === 'clientes') this.loadClientes();
+      if (p === 'certificados') this.loadCertificados();
+      if (p === 'usuarios') this.loadUsers();
+      if (p === 'configuracoes') this.loadSettings();
       if (p === 'processar') {
         this.loadClientes().then(() => {
           if (!this.processClienteCnpj && this.clientes.length === 1) {
@@ -1561,6 +2536,129 @@ function app() {
           return null;
         });
       }
+    },
+
+    async openFolderBrowser(target, initialPath = '') {
+      this.folderBrowserTarget = target;
+      this.folderBrowserErr = '';
+      this.folderBrowserEntries = [];
+      this.folderBrowserCurrentPath = '';
+      this.folderBrowserParentPath = '';
+      this.folderBrowserInputPath = initialPath || '/';
+
+      const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalFolderBrowser'));
+      modal.show();
+      await this.loadFolderBrowser(initialPath || '/');
+    },
+
+    _setFolderTargetValue(target, chosenPath) {
+      switch (target) {
+        case 'pastaXml':
+          this.pastaXml = chosenPath;
+          break;
+        case 'settingsFormPastaBase':
+          this.settingsFormPastaBase = chosenPath;
+          break;
+        case 'clienteForm.pasta_destino':
+          this.clienteForm.pasta_destino = chosenPath;
+          break;
+        case 'importBasePath':
+          this.importBasePath = chosenPath;
+          break;
+        case 'certAutoBasePath':
+          this.certAutoBasePath = chosenPath;
+          break;
+        default:
+          break;
+      }
+    },
+
+    async chooseFolder(target, initialPath = '') {
+      const currentPath = String(initialPath || '').trim();
+      try {
+        const r = await fetch('/api/utils/pick-folder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: currentPath }),
+        }).then(x => x.json());
+
+        if (r && r.ok && r.pasta) {
+          this._setFolderTargetValue(target, String(r.pasta));
+          return;
+        }
+
+        const erro = String((r && r.erro) || '').toLowerCase();
+        // Em cancelamento do seletor nativo, mantém o campo sem alterar.
+        if (erro.includes('cancelada')) return;
+      } catch (e) {
+        // Ignora erro do seletor nativo e usa fallback web.
+      }
+
+      await this.openFolderBrowser(target, currentPath);
+    },
+
+    async loadFolderBrowser(path = '/') {
+      this.folderBrowserLoading = true;
+      this.folderBrowserErr = '';
+      const requestedPath = String(path || '').trim() || '/';
+      try {
+        const r = await fetch('/api/utils/list-folders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: requestedPath }),
+        }).then(x => x.json());
+
+        if (!r.ok) {
+          const baseErr = r.erro || 'Erro ao listar pastas do servidor.';
+          const isLikelyLocalPath = requestedPath.startsWith('/Volumes/') || /^[A-Za-z]:[\\/]/.test(requestedPath);
+          this.folderBrowserErr = isLikelyLocalPath
+            ? `${baseErr} Caminho local detectado. Neste seletor, use apenas caminhos do servidor.`
+            : baseErr;
+          this.folderBrowserCurrentPath = '';
+          this.folderBrowserParentPath = '';
+          this.folderBrowserEntries = [];
+          this.folderBrowserInputPath = requestedPath;
+          return;
+        }
+
+        this.folderBrowserCurrentPath = r.current_path || '/';
+        this.folderBrowserParentPath = r.parent_path || '';
+        this.folderBrowserEntries = r.dirs || [];
+        this.folderBrowserInputPath = this.folderBrowserCurrentPath;
+      } catch (e) {
+        this.folderBrowserErr = String(e);
+      } finally {
+        this.folderBrowserLoading = false;
+      }
+    },
+
+    async folderBrowserOpenTypedPath() {
+      if (!this.folderBrowserInputPath.trim()) return;
+      await this.loadFolderBrowser(this.folderBrowserInputPath.trim());
+    },
+
+    async folderBrowserGoUp() {
+      if (!this.folderBrowserParentPath) return;
+      await this.loadFolderBrowser(this.folderBrowserParentPath);
+    },
+
+    async folderBrowserOpenEntry(path) {
+      await this.loadFolderBrowser(path);
+    },
+
+    folderBrowserChoosePath(path) {
+      const chosenPath = String(path || '').trim();
+      if (!chosenPath) return;
+
+      this._setFolderTargetValue(this.folderBrowserTarget, chosenPath);
+
+      const modal = bootstrap.Modal.getInstance(document.getElementById('modalFolderBrowser'));
+      modal?.hide();
+    },
+
+    folderBrowserChooseCurrent() {
+      const path = this.folderBrowserCurrentPath || this.folderBrowserInputPath;
+      this.folderBrowserChoosePath(path);
     },
 
     setTab(t) {

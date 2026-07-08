@@ -241,7 +241,16 @@ def baixar_nfes(
                 break
 
             if resp.status_code != 200:
-                erros.append(f"SEFAZ retornou HTTP {resp.status_code}: {resp.text[:200]}")
+                body_preview = resp.text[:200].strip()
+                # Se a resposta for HTML (bloqueio de firewall/WAF/proxy), não exibe o HTML cru
+                if resp.status_code == 403 or body_preview.lstrip().startswith(("<", "<!")):  
+                    erros.append(
+                        f"HTTP {resp.status_code} – Acesso negado pelo endpoint SEFAZ. "
+                        "Verifique o certificado (vigência e cadeia), o ambiente "
+                        "(produção/homologação) e se o CNPJ está autorizado no webservice."
+                    )
+                else:
+                    erros.append(f"SEFAZ retornou HTTP {resp.status_code}: {body_preview}")
                 break
 
             # ── Parse da resposta SOAP ──────────────────────────────────
@@ -284,7 +293,14 @@ def baixar_nfes(
 
             # Erros não recuperáveis
             if c_stat not in ("138",):
-                erros.append(f"SEFAZ recusou: cStat={c_stat} – {x_motivo}")
+                msg = f"SEFAZ recusou: cStat={c_stat} – {x_motivo}"
+                # cStat 472: CPF do certificado não corresponde ao consultado
+                if c_stat == "472":
+                    msg += (
+                        " | Ação: verifique se o certificado digital cadastrado pertence "
+                        "ao CNPJ/CPF correto ou atualize o certificado do cliente."
+                    )
+                erros.append(msg)
                 break
 
             # ── Processar documentos recebidos ──────────────────────────
@@ -306,13 +322,16 @@ def baixar_nfes(
                         ignoradas += 1
                         continue  # mês diferente, ignora sem contar como erro
 
+                # Baixa somente XML completo de NF-e; ignora resumos/eventos.
+                if "procNFe" not in schema_id:
+                    ignoradas += 1
+                    continue
+
                 try:
                     _salvar_doc(xml_content, schema_id, nsu_doc, output_dir, arquivos)
                     if "procNFe" in schema_id:
                         notas_baixadas += 1
                         _log(f"NF-e baixada – NSU {nsu_doc} (mês {_extrair_mes_ano_xml(xml_content) or '?'})")
-                    elif "resNFe" in schema_id:
-                        avisos.append(f"NSU {nsu_doc}: apenas resumo disponível (procNFe não liberado ainda).")
                 except Exception as e:
                     erros.append(f"Erro ao salvar doc NSU={nsu_doc}: {e}")
 
@@ -378,7 +397,7 @@ def _salvar_doc(
     output_dir: str,
     arquivos: list,
 ) -> None:
-    """Salva o documento XML em subpastas por tipo de documento."""
+    """Salva somente XML de NF-e processada (procNFe)."""
     # Extrair chave de acesso para usar como nome do arquivo
     chave = ""
     try:
@@ -391,21 +410,11 @@ def _salvar_doc(
     except ET.ParseError:
         pass
 
-    if "procNFe" in schema_id:
-        subdir = "nfe"
-        filename = f"{chave or nsu_doc}.xml"
-    elif "resNFe" in schema_id:
-        subdir = "resumo_nfe"
-        filename = f"res_{chave or nsu_doc}.xml"
-    elif "resEvento" in schema_id:
-        subdir = "evento_resumo"
-        filename = f"evt_{chave or nsu_doc}.xml"
-    elif "procEventoNFe" in schema_id:
-        subdir = "evento_processo"
-        filename = f"doc_{chave or nsu_doc}.xml"
-    else:
-        subdir = "outros"
-        filename = f"doc_{nsu_doc}.xml"
+    if "procNFe" not in schema_id:
+        return
+
+    subdir = "nfe"
+    filename = f"{chave or nsu_doc}.xml"
 
     target_dir = Path(output_dir) / subdir
     target_dir.mkdir(parents=True, exist_ok=True)

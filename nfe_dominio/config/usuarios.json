@@ -3,7 +3,7 @@
     {
       "id": "1e1ffa87-3aa4-4ebb-8567-54c62f9d8963",
       "username": "admin",
-      "senha_hash": "scrypt:32768:8:1$qJnBBVOxzTkJvtQl$0a202cdc89b555cfbb74707b7686479cddb8606c2fa054452676728f9d6a9d7072dcf9a412082bcb060be4d62b0652477d8e268fb2704effb76c5373a7ecc140",
+      "senha_hash": "scrypt:32768:8:1$In0kBd13MF4YBDFK$1b9a4c47316be60f95cf69d9b27541cacf44b1bcac0070b48d24f8ad58697878cdebef1522f5200ddb76448f9545153488bb053a152c8e43d796387d277be50a",
       "role": "admin",
       "permissions": [],
       "ativo": true

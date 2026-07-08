@@ -1,26 +1,494 @@
 {
-  "_instrucoes": [
-    "Este arquivo define as regras de acumuladores para importação de NF-e no Domínio.",
-    "As regras podem ser globais ou por cliente em 'regras_por_cliente.{CNPJ}'.",
-    "Quando houver regras por cliente, elas têm prioridade sobre as globais.",
-    "PRIORIDADE (da mais específica para a mais geral):",
-    "  1. regras_especificas    → CNPJ + CFOP + NCM",
-    "  2. regras_por_fornecedor_cfop → CNPJ + CFOP",
-    "  3. regras_por_fornecedor_ncm  → CNPJ + NCM",
-    "  4. regras_por_fornecedor      → CNPJ (qualquer nota deste fornecedor)",
-    "  5. regras_por_cfop_ncm        → CFOP + NCM",
-    "  6. regras_por_cfop            → CFOP (regra geral por natureza de operação)",
-    "  7. acumulador_padrao          → fallback quando nenhuma regra se aplica",
-    "",
-    "DICA: Consulte o Domínio (Contabilidade > Acumuladores) para obter os códigos.",
-    "CNPJ deve ser informado somente com dígitos (14 caracteres).",
-    "CFOP pode ser string '1102' ou número 1102.",
-    "NCM pode ser '01012100' ou qualquer código sem pontos."
-  ],
   "acumulador_padrao": 0,
   "regras_por_cliente": {
     "52087749000111": {
-      "regras_especificas": [],
+      "regras_especificas": [
+        {
+          "descricao": "Ajuste manual: Detergente Liquido o produto então produto de limpeza",
+          "cnpj": "02837072000202",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34025000"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00002855"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Esponja produto de limpeza",
+          "cnpj": "02837072000202",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "68053090"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00002808"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Papel higienico higiene e limpeza",
+          "cnpj": "02837072000202",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "48181000"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00003026"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Sacos para Lixo, higiene e limpeza",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "39232110"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00003042"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Sacos para Lixo, higiene e limpeza",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "39232110"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00002830"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Sacos para Lixo, higiene e limpeza",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "39232110"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00002831"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Sacos para Lixo, higiene e limpeza",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34025000"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00002989"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Sacos para Lixo, higiene e limpeza",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "39232110"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00002832"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Pastilhas para vaso, higiene e limpeza",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34025000"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00003338"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Agua sanitária, higiene e limpeza",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "28289011"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "08061104"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Sabonete, higiene e limpeza",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34012010"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00002912"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Papel higiênico, higiene e limpeza",
+          "cnpj": "02837072000202",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "48181000"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00003027"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Teclado para computador, COMPUTADORES E ACESSPORIOS",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84716052"
+          ],
+          "acumulador": 2126,
+          "codigo_item": [
+            "TC1190"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: DESPESAS COM VEÍCULOS",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38119090"
+          ],
+          "acumulador": 2137,
+          "codigo_item": [
+            "9818"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: oleo para motor, DESPESAS COM VEÍCULOS",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "27101932"
+          ],
+          "acumulador": 2137,
+          "codigo_item": [
+            "18590"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: filtro de oleo para motor, DESPESAS COM VEÍCULOS",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84219999"
+          ],
+          "acumulador": 2137,
+          "codigo_item": [
+            "6393"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Filtro de Ar, veicular, DESPESAS COM VEÍCULOS",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213100"
+          ],
+          "acumulador": 2137,
+          "codigo_item": [
+            "13603"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Filtro de combustivel, DESPESAS COM VEÍCULOS",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84212300"
+          ],
+          "acumulador": 2137,
+          "codigo_item": [
+            "9060"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: filtro de ar cabina, DESPESAS COM VEÍCULOS",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213990"
+          ],
+          "acumulador": 2137,
+          "codigo_item": [
+            "4929"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: filtro de ar cabine, DESPESAS COM VEÍCULOS",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213990"
+          ],
+          "acumulador": 2137,
+          "codigo_item": [
+            "2814"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: aditivo de combustivel, DESPESAS COM VEÍCULOS",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38249941"
+          ],
+          "acumulador": 2137,
+          "codigo_item": [
+            "15168"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: fita adesiva, uso e consumo",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "39191090"
+          ],
+          "acumulador": 2115,
+          "codigo_item": [
+            "23575"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: copo para agua",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "22011000"
+          ],
+          "acumulador": 3034,
+          "codigo_item": [
+            "112"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: caderno, IMPRESSOS E MATERIAL DE EXPEDIENTE",
+          "cnpj": "52087749000111",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "48202000"
+          ],
+          "acumulador": 2113,
+          "codigo_item": [
+            "7891027116675"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: materia de limpeza",
+          "cnpj": "02837072000202",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34025000"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00002855"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: material de limpeza",
+          "cnpj": "02837072000202",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "68053090"
+          ],
+          "acumulador": 1512,
+          "codigo_item": [
+            "00002808"
+          ]
+        },
+        {
+          "descricao": "Ajuste manual: Teclado, Computadores e ACessórios, é um acessório para computador",
+          "cnpj": "11027350000753",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84716052"
+          ],
+          "acumulador": 2116
+        },
+        {
+          "descricao": "Ajuste manual: este item é para manutenção de veículos",
+          "cnpj": "21875491000194",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38119090"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual: este item é para manutenção de veículos",
+          "cnpj": "21875491000194",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "27101932"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual: este item é para manutenção de veículos",
+          "cnpj": "21875491000194",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84219999"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual: este item é para manutenção de veículos",
+          "cnpj": "21875491000194",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213100"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual: este item é para manutenção de veículos",
+          "cnpj": "21875491000194",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84212300"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual: este item é para manutenção de veículos",
+          "cnpj": "21875491000194",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213990"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual: este item é para manutenção de veículos",
+          "cnpj": "21875491000194",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38249941"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual: item é um filtro para o bebedouro de água, portando despesa de copa e cozinha",
+          "cnpj": "37631810000156",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84219999"
+          ],
+          "acumulador": 3034
+        },
+        {
+          "descricao": "Ajuste manual: Copo para água, portanto despesa com copa e cozinha",
+          "cnpj": "50753274000120",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "22011000"
+          ],
+          "acumulador": 3034
+        },
+        {
+          "descricao": "Ajuste manual: Cadarne, portanto Impressos e Material de Expediente",
+          "cnpj": "59669194000165",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "48202000"
+          ],
+          "acumulador": 2113
+        }
+      ],
       "regras_por_fornecedor_cfop": [],
       "regras_por_fornecedor_ncm": [],
       "regras_por_fornecedor": [],
@@ -33,7 +501,7 @@
           "ncm": [
             "34052000"
           ],
-          "acumulador": 1
+          "acumulador": 1512
         },
         {
           "descricao": "CFOP 5101, NCM de produto de limpeza, perfil revenda, fornecedor de produtos de limpeza.",
@@ -43,17 +511,7 @@
           "ncm": [
             "34029090"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de detergente, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "34025000"
-          ],
-          "acumulador": 3
+          "acumulador": 1512
         },
         {
           "descricao": "CFOP 5101, NCM de álcool perfumado, perfil revenda, fornecedor de produtos de limpeza.",
@@ -63,27 +521,7 @@
           "ncm": [
             "22072019"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de esponja, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "68053090"
-          ],
-          "acumulador": 3
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de papel higiênico, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "48181000"
-          ],
-          "acumulador": 3
+          "acumulador": 1512
         },
         {
           "descricao": "CFOP 5102, NCM de papel toalha, perfil revenda, fornecedor de produtos de limpeza.",
@@ -93,7 +531,7 @@
           "ncm": [
             "48182000"
           ],
-          "acumulador": 1
+          "acumulador": 1512
         },
         {
           "descricao": "CFOP 5101, NCM de sabonete, perfil revenda, fornecedor de produtos de limpeza.",
@@ -103,17 +541,7 @@
           "ncm": [
             "34012010"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de sacos para lixo, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "39232110"
-          ],
-          "acumulador": 3
+          "acumulador": 1512
         },
         {
           "descricao": "CFOP 5102, NCM de vassoura, perfil revenda, fornecedor de produtos de limpeza.",
@@ -123,7 +551,7 @@
           "ncm": [
             "96039000"
           ],
-          "acumulador": 1
+          "acumulador": 1512
         },
         {
           "descricao": "CFOP 5102, NCM de luva, perfil revenda, fornecedor de produtos de limpeza.",
@@ -133,17 +561,7 @@
           "ncm": [
             "40151900"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de água sanitária, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "28289011"
-          ],
-          "acumulador": 3
+          "acumulador": 1512
         },
         {
           "descricao": "CFOP 5102, NCM de copo descartável, perfil revenda, fornecedor de produtos de limpeza.",
@@ -153,17 +571,7 @@
           "ncm": [
             "39241000"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de sabonete, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "34012010"
-          ],
-          "acumulador": 3
+          "acumulador": 1512
         },
         {
           "descricao": "CFOP 5102, NCM de pano multiuso, perfil revenda, fornecedor de produtos de limpeza.",
@@ -173,7 +581,7 @@
           "ncm": [
             "56039240"
           ],
-          "acumulador": 1
+          "acumulador": 1512
         },
         {
           "descricao": "CFOP 5102, NCM de pano microfibra, perfil revenda, fornecedor de produtos de limpeza.",
@@ -183,17 +591,7 @@
           "ncm": [
             "63029300"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de teclado, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "84716052"
-          ],
-          "acumulador": 3
+          "acumulador": 1512
         },
         {
           "descricao": "CFOP 5102, NCM de MDF, perfil revenda, fornecedor de madeiras.",
@@ -203,7 +601,7 @@
           "ncm": [
             "44111399"
           ],
-          "acumulador": 1
+          "acumulador": 2125
         },
         {
           "descricao": "CFOP 5102, NCM de pulsador magnético, perfil revenda, fornecedor de madeiras.",
@@ -213,7 +611,7 @@
           "ncm": [
             "39263000"
           ],
-          "acumulador": 1
+          "acumulador": 2125
         },
         {
           "descricao": "CFOP 5102, NCM de fita PVC, perfil revenda, fornecedor de madeiras.",
@@ -223,7 +621,7 @@
           "ncm": [
             "39204900"
           ],
-          "acumulador": 1
+          "acumulador": 2125
         },
         {
           "descricao": "CFOP 5102, NCM de corrediça telescópica, perfil revenda, fornecedor de madeiras.",
@@ -233,7 +631,7 @@
           "ncm": [
             "83024200"
           ],
-          "acumulador": 1
+          "acumulador": 2125
         },
         {
           "descricao": "CFOP 5102, NCM de fita PVC, perfil revenda, fornecedor de madeiras.",
@@ -243,7 +641,7 @@
           "ncm": [
             "39162000"
           ],
-          "acumulador": 1
+          "acumulador": 2125
         },
         {
           "descricao": "CFOP 5102, NCM de MDF, perfil revenda, fornecedor de madeiras.",
@@ -253,7 +651,7 @@
           "ncm": [
             "44111490"
           ],
-          "acumulador": 1
+          "acumulador": 2125
         },
         {
           "descricao": "CFOP 5102, NCM de dobradiça, perfil revenda, fornecedor de madeiras.",
@@ -263,17 +661,7 @@
           "ncm": [
             "83021000"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de câmera, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "85258913"
-          ],
-          "acumulador": 3
+          "acumulador": 2125
         },
         {
           "descricao": "CFOP 5102, NCM de injetor POE, perfil revenda, fornecedor de segurança.",
@@ -283,87 +671,7 @@
           "ncm": [
             "85044021"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de cabo LAN, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "85444900"
-          ],
-          "acumulador": 3
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de produto automotivo, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "38119090"
-          ],
-          "acumulador": 3
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de óleo automotivo, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "27101932"
-          ],
-          "acumulador": 3
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de filtro de óleo, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "84219999"
-          ],
-          "acumulador": 3
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de filtro de ar, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "84213100"
-          ],
-          "acumulador": 3
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de filtro combustível, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "84212300"
-          ],
-          "acumulador": 3
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de filtro ar cabine, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "84213990"
-          ],
-          "acumulador": 3
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de aditivo automotivo, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "38249941"
-          ],
-          "acumulador": 3
+          "acumulador": 2126
         },
         {
           "descricao": "CFOP 5102, NCM de pão, perfil revenda, fornecedor padaria.",
@@ -373,7 +681,7 @@
           "ncm": [
             "19059090"
           ],
-          "acumulador": 1
+          "acumulador": 2140
         },
         {
           "descricao": "CFOP 5102, NCM de batata palha, perfil revenda, fornecedor alimentos.",
@@ -383,7 +691,7 @@
           "ncm": [
             "20052000"
           ],
-          "acumulador": 1
+          "acumulador": 2140
         },
         {
           "descricao": "CFOP 5102, NCM de gelo, perfil revenda, fornecedor alimentos.",
@@ -393,7 +701,7 @@
           "ncm": [
             "22019000"
           ],
-          "acumulador": 1
+          "acumulador": 2140
         },
         {
           "descricao": "CFOP 5101, NCM de calha, perfil revenda, fornecedor siderúrgico.",
@@ -403,7 +711,7 @@
           "ncm": [
             "73089010"
           ],
-          "acumulador": 1
+          "acumulador": 2138
         },
         {
           "descricao": "CFOP 5102, NCM de carregador, perfil revenda, fornecedor eletrônicos.",
@@ -413,7 +721,7 @@
           "ncm": [
             "85044010"
           ],
-          "acumulador": 1
+          "acumulador": 2126
         },
         {
           "descricao": "CFOP 5102, NCM de biscoito, perfil revenda, fornecedor alimentos.",
@@ -423,7 +731,7 @@
           "ncm": [
             "19053100"
           ],
-          "acumulador": 1
+          "acumulador": 2140
         },
         {
           "descricao": "CFOP 5102, NCM de aromatizante, perfil revenda, fornecedor posto.",
@@ -433,17 +741,7 @@
           "ncm": [
             "33074900"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de fita dupla face, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "39191090"
-          ],
-          "acumulador": 3
+          "acumulador": 2137
         },
         {
           "descricao": "CFOP 5102, NCM de escada, perfil revenda, fornecedor ferragens.",
@@ -453,17 +751,7 @@
           "ncm": [
             "76169900"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de água mineral, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "22011000"
-          ],
-          "acumulador": 3
+          "acumulador": 2128
         },
         {
           "descricao": "CFOP 5102, NCM de papel sulfite, perfil revenda, fornecedor de escritório.",
@@ -473,7 +761,7 @@
           "ncm": [
             "48025610"
           ],
-          "acumulador": 1
+          "acumulador": 2113
         },
         {
           "descricao": "CFOP 5102, NCM de pincel atômico, perfil revenda, fornecedor de escritório.",
@@ -483,7 +771,7 @@
           "ncm": [
             "96082000"
           ],
-          "acumulador": 1
+          "acumulador": 2113
         },
         {
           "descricao": "CFOP 5102, NCM de etiqueta adesiva, perfil revenda, fornecedor de escritório.",
@@ -493,7 +781,7 @@
           "ncm": [
             "48211000"
           ],
-          "acumulador": 1
+          "acumulador": 2113
         },
         {
           "descricao": "CFOP 5102, NCM de grampo, perfil revenda, fornecedor de escritório.",
@@ -503,7 +791,7 @@
           "ncm": [
             "83052000"
           ],
-          "acumulador": 1
+          "acumulador": 2113
         },
         {
           "descricao": "CFOP 5102, NCM de lápis, perfil revenda, fornecedor de escritório.",
@@ -513,7 +801,7 @@
           "ncm": [
             "96091000"
           ],
-          "acumulador": 1
+          "acumulador": 2113
         },
         {
           "descricao": "CFOP 5102, NCM de grampeador, perfil revenda, fornecedor de escritório.",
@@ -523,7 +811,7 @@
           "ncm": [
             "84729040"
           ],
-          "acumulador": 1
+          "acumulador": 2113
         },
         {
           "descricao": "CFOP 5102, NCM de calculadora, perfil revenda, fornecedor de escritório.",
@@ -533,7 +821,7 @@
           "ncm": [
             "84701000"
           ],
-          "acumulador": 1
+          "acumulador": 2113
         },
         {
           "descricao": "CFOP 5102, NCM de caneta, perfil revenda, fornecedor de escritório.",
@@ -543,7 +831,7 @@
           "ncm": [
             "96081000"
           ],
-          "acumulador": 1
+          "acumulador": 2113
         },
         {
           "descricao": "CFOP 5102, NCM de estilete, perfil revenda, fornecedor de escritório.",
@@ -553,7 +841,7 @@
           "ncm": [
             "82119390"
           ],
-          "acumulador": 1
+          "acumulador": 2113
         },
         {
           "descricao": "CFOP 5102, NCM de fita adesiva, perfil revenda, fornecedor de escritório.",
@@ -563,17 +851,7 @@
           "ncm": [
             "39191090"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 indica compra com substituição tributária, NCM de caderno brochura, perfil revenda.",
-          "cfop": [
-            "5405"
-          ],
-          "ncm": [
-            "48202000"
-          ],
-          "acumulador": 3
+          "acumulador": 2113
         },
         {
           "descricao": "CFOP 6101, NCM de calça, perfil revenda, fornecedor de confecções.",
@@ -583,7 +861,7 @@
           "ncm": [
             "62034200"
           ],
-          "acumulador": 1
+          "acumulador": 2121
         },
         {
           "descricao": "CFOP 6101, NCM de blusa, perfil revenda, fornecedor de confecções.",
@@ -593,17 +871,7 @@
           "ncm": [
             "61069000"
           ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 6101, NCM de calça, perfil revenda, fornecedor de confecções.",
-          "cfop": [
-            "6101"
-          ],
-          "ncm": [
-            "61034900"
-          ],
-          "acumulador": 1
+          "acumulador": 2121
         },
         {
           "descricao": "CFOP 6102, NCM de bolsa, perfil revenda, fornecedor de confecções.",
@@ -613,7 +881,7 @@
           "ncm": [
             "42022220"
           ],
-          "acumulador": 1
+          "acumulador": 2121
         },
         {
           "descricao": "CFOP 5656 (compra para uso e consumo de combustíveis), perfil revenda não comercializa combustíveis, regra cfop_ncm prioritária.",
@@ -754,17 +1022,363 @@
             "84716053"
           ],
           "acumulador": 2114
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: material de limpeza e higiene em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34025000"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: esponja e abrasivos de limpeza em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "68053090"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: papel higiênico em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "48181000"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: água sanitária em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "28289011"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: sabonete em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34012010"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: sacos para lixo em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "39232110"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: Teclado, Computadores e ACessórios, é um acessório para computador",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84716052"
+          ],
+          "acumulador": 2116
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38119090"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "27101932"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: item é um filtro para o bebedouro de água, portando despesa de copa e cozinha",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84219999"
+          ],
+          "acumulador": 3034
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213100"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84212300"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213990"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38249941"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: Copo para água, portanto despesa com copa e cozinha",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "22011000"
+          ],
+          "acumulador": 3034
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: Cadarne, portanto Impressos e Material de Expediente",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "48202000"
+          ],
+          "acumulador": 2113
         }
       ],
-      "regras_por_descricao": [],
-      "regras_por_cfop": [
+      "regras_por_descricao": [
         {
-          "descricao": "CFOP 5102 (compra para comercialização), perfil revenda, regra cfop.",
+          "descricao": "Ajuste manual por semelhanca de descricao: esponja de limpeza.",
           "cfop": [
-            "5102"
+            "5405"
           ],
-          "acumulador": 1
+          "palavras_chave": [
+            "ESPONJA",
+            "DUPLA FACE",
+            "ESFREBOM"
+          ],
+          "acumulador": 1512
         },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: papel higienico e itens de higiene.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "PAPEL HIGIENICO",
+            "P HIG",
+            "DUETTO"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: detergentes e multiuso de limpeza.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "DETERGENTE",
+            "LIMPOL",
+            "MULTIUSO",
+            "VEJA"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: sacos para lixo e higiene.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "SACOS",
+            "LIXO"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: Teclado, Computadores e ACessórios, é um acessório para computador",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "TECLADO",
+            "PARA",
+            "NOTEBOOK",
+            "ABNT2",
+            "CINZA",
+            "CLARO"
+          ],
+          "acumulador": 2116
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "TUNAP",
+            "INJETOR",
+            "DIRETO",
+            "DIESEL"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "OLEO",
+            "MOTUL",
+            "CLEAN",
+            "5W30"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "FILTRO",
+            "OLEO",
+            "MOTOR"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "FILTRO",
+            "MOTOR"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "FILTRO",
+            "COMBUSTIVEL",
+            "SENSOR"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "FILTRO",
+            "CABINE"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "ADITIVO",
+            "MOTUL",
+            "AUTO",
+            "COOL",
+            "INUGEL",
+            "OPTIMAL"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: item é um filtro para o bebedouro de água, portando despesa de copa e cozinha",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "REFIL",
+            "COMPATIVEL",
+            "FILTRO",
+            "AQUALAR",
+            "AP200",
+            "FIT"
+          ],
+          "acumulador": 3034
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: Copo para água, portanto despesa com copa e cozinha",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "LEVE",
+            "AGUA",
+            "MINERAL",
+            "COPO"
+          ],
+          "acumulador": 3034
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: Cadarne, portanto Impressos e Material de Expediente",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "CAD",
+            "BROCHURA",
+            "TILIBRA",
+            "CORES",
+            "VERDE"
+          ],
+          "acumulador": 2113
+        }
+      ],
+      "regras_por_cfop": [
         {
           "descricao": "CFOP 5910 (compra para uso e consumo), perfil revenda, regra cfop.",
           "cfop": [
@@ -780,27 +1394,6 @@
           "acumulador": 2115
         },
         {
-          "descricao": "CFOP 5106 (compra para comercialização), perfil revenda, regra cfop.",
-          "cfop": [
-            "5106"
-          ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5405 (compra para comercialização), perfil revenda, regra cfop.",
-          "cfop": [
-            "5405"
-          ],
-          "acumulador": 1
-        },
-        {
-          "descricao": "CFOP 5104 (compra para comercialização), perfil revenda, regra cfop.",
-          "cfop": [
-            "5104"
-          ],
-          "acumulador": 1
-        },
-        {
           "descricao": "CFOP 6101 (compra para uso e consumo), perfil revenda, regra cfop.",
           "cfop": [
             "6101"
@@ -808,6 +1401,524 @@
           "acumulador": 2115
         }
       ]
+    },
+    "12345678000199": {
+      "regras_especificas": [
+        {
+          "descricao": "Ajuste manual: Teste automatizado end-to-end",
+          "cnpj": "12345678000199",
+          "cfop": [
+            "5102"
+          ],
+          "ncm": [
+            "84716052"
+          ],
+          "acumulador": 2116,
+          "codigo_item": [
+            "ABC123"
+          ]
+        }
+      ],
+      "regras_por_fornecedor_cfop": [],
+      "regras_por_fornecedor_ncm": [],
+      "regras_por_fornecedor": [],
+      "regras_por_cfop_ncm": [],
+      "regras_por_descricao": [],
+      "regras_por_cfop": []
+    }
+  },
+  "regras_por_atividade": {
+    "revenda": {
+      "regras_especificas": [],
+      "regras_por_fornecedor_cfop": [],
+      "regras_por_fornecedor_ncm": [],
+      "regras_por_fornecedor": [],
+      "regras_por_cfop_ncm": [
+        {
+          "descricao": "Perfil revenda: material de limpeza e higiene em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34025000"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Perfil revenda: esponja e abrasivos de limpeza em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "68053090"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Perfil revenda: papel higienico em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "48181000"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Perfil revenda: agua sanitaria em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "28289011"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Perfil revenda: sabonete em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "34012010"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Perfil revenda: sacos para lixo em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "39232110"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: Teclado, Computadores e ACessórios, é um acessório para computador",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84716052"
+          ],
+          "acumulador": 2116
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38119090"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "27101932"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: item é um filtro para o bebedouro de água, portando despesa de copa e cozinha",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84219999"
+          ],
+          "acumulador": 3034
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213100"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84212300"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213990"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38249941"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: Copo para água, portanto despesa com copa e cozinha",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "22011000"
+          ],
+          "acumulador": 3034
+        },
+        {
+          "descricao": "Ajuste manual generalizado por CFOP+NCM: Cadarne, portanto Impressos e Material de Expediente",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "48202000"
+          ],
+          "acumulador": 2113
+        }
+      ],
+      "regras_por_descricao": [
+        {
+          "descricao": "Perfil revenda: esponja de limpeza por descricao.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "ESPONJA",
+            "DUPLA FACE",
+            "ESFREBOM"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Perfil revenda: papel higienico e itens de higiene por descricao.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "PAPEL HIGIENICO",
+            "P HIG",
+            "DUETTO"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Perfil revenda: detergentes e multiuso por descricao.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "DETERGENTE",
+            "LIMPOL",
+            "MULTIUSO",
+            "VEJA"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Perfil revenda: sacos para lixo por descricao.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "SACOS",
+            "LIXO"
+          ],
+          "acumulador": 1512
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: Teclado, Computadores e ACessórios, é um acessório para computador",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "TECLADO",
+            "PARA",
+            "NOTEBOOK",
+            "ABNT2",
+            "CINZA",
+            "CLARO"
+          ],
+          "acumulador": 2116
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "TUNAP",
+            "INJETOR",
+            "DIRETO",
+            "DIESEL"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "OLEO",
+            "MOTUL",
+            "CLEAN",
+            "5W30"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "FILTRO",
+            "OLEO",
+            "MOTOR"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "FILTRO",
+            "MOTOR"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "FILTRO",
+            "COMBUSTIVEL",
+            "SENSOR"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "FILTRO",
+            "CABINE"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: este item é para manutenção de veículos",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "ADITIVO",
+            "MOTUL",
+            "AUTO",
+            "COOL",
+            "INUGEL",
+            "OPTIMAL"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: item é um filtro para o bebedouro de água, portando despesa de copa e cozinha",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "REFIL",
+            "COMPATIVEL",
+            "FILTRO",
+            "AQUALAR",
+            "AP200",
+            "FIT"
+          ],
+          "acumulador": 3034
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: Copo para água, portanto despesa com copa e cozinha",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "LEVE",
+            "AGUA",
+            "MINERAL",
+            "COPO"
+          ],
+          "acumulador": 3034
+        },
+        {
+          "descricao": "Ajuste manual por semelhanca de descricao: Cadarne, portanto Impressos e Material de Expediente",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "CAD",
+            "BROCHURA",
+            "TILIBRA",
+            "CORES",
+            "VERDE"
+          ],
+          "acumulador": 2113
+        }
+      ],
+      "regras_por_cfop": []
+    },
+    "uso_consumo": {
+      "regras_especificas": [],
+      "regras_por_fornecedor_cfop": [],
+      "regras_por_fornecedor_ncm": [],
+      "regras_por_fornecedor": [],
+      "regras_por_cfop_ncm": [
+        {
+          "descricao": "Perfil uso_consumo: filtro de oleo em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84219999"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Perfil uso_consumo: filtro de ar em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213100"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Perfil uso_consumo: filtro de ar cabine em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84213990"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Perfil uso_consumo: filtro de combustivel em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "84212300"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Perfil uso_consumo: oleo motor em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "27101932"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Perfil uso_consumo: aditivo combustivel em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38249941"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Perfil uso_consumo: outros aditivos em compras CFOP 5405.",
+          "cfop": [
+            "5405"
+          ],
+          "ncm": [
+            "38119090"
+          ],
+          "acumulador": 2137
+        }
+      ],
+      "regras_por_descricao": [
+        {
+          "descricao": "Perfil uso_consumo: filtro de oleo por descricao.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "FILTRO",
+            "OLEO",
+            "MOTOR"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Perfil uso_consumo: filtro de ar por descricao.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "FILTRO",
+            "AR",
+            "CABINE"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Perfil uso_consumo: oleos para veiculo por descricao.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "OLEO",
+            "MOTUL",
+            "DIESEL"
+          ],
+          "acumulador": 2137
+        },
+        {
+          "descricao": "Perfil uso_consumo: aditivos de combustivel por descricao.",
+          "cfop": [
+            "5405"
+          ],
+          "palavras_chave": [
+            "ADITIVO",
+            "COMBUSTIVEL",
+            "INJETOR"
+          ],
+          "acumulador": 2137
+        }
+      ],
+      "regras_por_cfop": []
     }
   },
   "regras_por_cfop": [
@@ -818,7 +1929,7 @@
         "1113",
         "1118"
       ],
-      "acumulador": 1
+      "acumulador": 2115
     },
     {
       "descricao": "Compra de mercadorias para comercialização (fora do estado)",
@@ -827,37 +1938,7 @@
         "2113",
         "2118"
       ],
-      "acumulador": 1
-    },
-    {
-      "descricao": "Compra de mercadorias para industrialização (dentro do estado)",
-      "cfop": [
-        "1101",
-        "1111"
-      ],
-      "acumulador": 2
-    },
-    {
-      "descricao": "Compra de mercadorias para industrialização (fora do estado)",
-      "cfop": [
-        "2101",
-        "2111"
-      ],
-      "acumulador": 2
-    },
-    {
-      "descricao": "Compra com substituição tributária (dentro do estado)",
-      "cfop": [
-        "1403"
-      ],
-      "acumulador": 3
-    },
-    {
-      "descricao": "Compra com substituição tributária (fora do estado)",
-      "cfop": [
-        "2403"
-      ],
-      "acumulador": 3
+      "acumulador": 2115
     },
     {
       "descricao": "Compra de ativo imobilizado",
@@ -880,34 +1961,6 @@
       "acumulador": 2115
     },
     {
-      "descricao": "Devolução de venda de mercadorias",
-      "cfop": [
-        "1201",
-        "2201",
-        "1202",
-        "2202",
-        "1411",
-        "2411"
-      ],
-      "acumulador": 6
-    },
-    {
-      "descricao": "Retorno de mercadorias remetidas para industrialização",
-      "cfop": [
-        "1901",
-        "2901"
-      ],
-      "acumulador": 7
-    },
-    {
-      "descricao": "Transferência de mercadorias entre estabelecimentos",
-      "cfop": [
-        "1152",
-        "2152"
-      ],
-      "acumulador": 8
-    },
-    {
       "descricao": "Serviços tomados (CFOP 1.933/2.933 com ISS/INSS)",
       "cfop": [
         "1933",
@@ -926,6 +1979,13 @@
         "2932"
       ],
       "acumulador": 2123
+    },
+    {
+      "descricao": "Combustíveis para revenda ou frota (CFOP 5656)",
+      "cfop": [
+        "5656"
+      ],
+      "acumulador": 1602
     }
   ],
   "regras_por_descricao": [
@@ -934,12 +1994,6 @@
     },
     {
       "descricao": "Combustível",
-      "cfop": [
-        "1556",
-        "2556",
-        "1407",
-        "2407"
-      ],
       "palavras_chave": [
         "COMBUST",
         "GASOLINA",
@@ -948,7 +2002,7 @@
         "GLP",
         "ABASTEC"
       ],
-      "acumulador": 1603
+      "acumulador": 1602
     },
     {
       "descricao": "Energia elétrica",
@@ -1593,6 +2647,345 @@
   "regras_por_fornecedor": [],
   "regras_por_fornecedor_cfop": [
     {
+      "descricao": "Fornecedor J. Domingos Cocenzo: compras de revenda com CFOP 5102 classificadas como propaganda/publicidade na revisão fiscal.",
+      "cnpj": "26555099000181",
+      "razao_social_contains": [
+        "J. DOMINGOS COCENZO"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "acumulador": 2139
+    },
+    {
+      "descricao": "Auto Posto J D Cocenzo: combustíveis CFOP 5656 classificados como acumulador de combustível na revisão fiscal.",
+      "cnpj": "48297519000100",
+      "razao_social_contains": [
+        "AUTO POSTO J D COCENZO"
+      ],
+      "cfop": [
+        "5656"
+      ],
+      "acumulador": 1602
+    },
+    {
+      "descricao": "Fornecedor Loja Cacau Show (07853960000143): CFOP 6101 classificado como despesas com uniforme na revisão fiscal.",
+      "cnpj": "07853960000143",
+      "cfop": [
+        "6101"
+      ],
+      "acumulador": 2121
+    },
+    {
+      "descricao": "AFC Auto Pecas: CFOP 5102 classificado como conservação de bens/imóveis na revisão fiscal.",
+      "cnpj": "41681646000169",
+      "razao_social_contains": [
+        "P C BORGES DA SILVA"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "acumulador": 2138
+    },
+    {
+      "descricao": "Fornecedor Artefacto: CFOP 5102 classificado como despesas com copa/cozinha na revisão fiscal.",
+      "cnpj": "76430438013079",
+      "razao_social_contains": [
+        "IRMAOS MUFFATO"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "acumulador": 3034
+    },
+    {
+      "descricao": "JN Casa da Embalagem: CFOP 5102 classificado como despesa com farmacia na revisão fiscal.",
+      "cnpj": "14472615000206",
+      "razao_social_contains": [
+        "JN CASA DA EMBALAGEM"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "acumulador": 3035
+    },
+    {
+      "descricao": "Fornecedor de informatica (16097767000110): CFOP 6102 classificado como computadores e acessorios na revisão fiscal.",
+      "cnpj": "16097767000110",
+      "razao_social_contains": [
+        "SMART2",
+        "SOLUCOES E SERVICOS EM T.I"
+      ],
+      "cfop": [
+        "6102"
+      ],
+      "acumulador": 2126
+    },
+    {
+      "descricao": "J. Domingos Cocenzo: combustíveis CFOP 5656 classificados como combustível na revisão fiscal.",
+      "cnpj": "26555099000181",
+      "razao_social_contains": [
+        "J. DOMINGOS COCENZO"
+      ],
+      "cfop": [
+        "5656"
+      ],
+      "acumulador": 1602
+    },
+    {
+      "descricao": "FF Madeiras e Ferragens: CFOP 5102 classificado como impressos/material de expediente na revisão fiscal.",
+      "cnpj": "15098716000140",
+      "razao_social_contains": [
+        "FF MADEIRAS E FERRAGENS"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "acumulador": 2113
+    },
+    {
+      "descricao": "Auto Posto Tropical Canaa: CFOP 5656 classificado como combustível na revisão fiscal.",
+      "cnpj": "02099769000134",
+      "razao_social_contains": [
+        "AUTO POSTO TROPICAL CANAA"
+      ],
+      "cfop": [
+        "5656"
+      ],
+      "acumulador": 1602
+    },
+    {
+      "descricao": "AFC Auto Pecas: CFOP 5405 classificado como conservação de bens/imóveis na revisão fiscal.",
+      "cnpj": "41681646000169",
+      "razao_social_contains": [
+        "P C BORGES DA SILVA"
+      ],
+      "cfop": [
+        "5405"
+      ],
+      "acumulador": 2138
+    },
+    {
+      "descricao": "Fornecedor Artefacto: CFOP 5405 classificado como despesas com copa/cozinha na revisão fiscal.",
+      "cnpj": "76430438013079",
+      "razao_social_contains": [
+        "IRMAOS MUFFATO"
+      ],
+      "cfop": [
+        "5405"
+      ],
+      "acumulador": 3034
+    },
+    {
+      "descricao": "2R Distribuidora: CFOP 5102 classificado como impressos/material de expediente na revisão fiscal.",
+      "cnpj": "59669194000165",
+      "razao_social_contains": [
+        "2R DISTRIBUIDORA"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "acumulador": 2113
+    },
+    {
+      "descricao": "SERV-SEG: CFOP 5405 classificado como conservacao de bens/imoveis na revisão fiscal.",
+      "cnpj": "19563957000174",
+      "razao_social_contains": [
+        "SERV-SEG SAO JOSE DO RIO PRETO"
+      ],
+      "cfop": [
+        "5405"
+      ],
+      "acumulador": 2138
+    },
+    {
+      "descricao": "SERV-SEG: CFOP 5102 classificado como conservacao de bens/imoveis na revisão fiscal.",
+      "cnpj": "19563957000174",
+      "razao_social_contains": [
+        "SERV-SEG SAO JOSE DO RIO PRETO"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "acumulador": 2138
+    },
+    {
+      "descricao": "CNB Eletronico: CFOP 5106 classificado como gastos diversos na revisão fiscal.",
+      "cnpj": "22172110000173",
+      "razao_social_contains": [
+        "CNB ELETRONICO"
+      ],
+      "cfop": [
+        "5106"
+      ],
+      "acumulador": 2141
+    },
+    {
+      "descricao": "Paulo C Galante: CFOP 5106 classificado como bens de natureza permanente na revisão fiscal.",
+      "cnpj": "25062769000165",
+      "razao_social_contains": [
+        "PAULO C GALANTE"
+      ],
+      "cfop": [
+        "5106"
+      ],
+      "acumulador": 2114
+    },
+    {
+      "descricao": "J. Domingos Cocenzo: CFOP 5929 classificado como combustivel na revisão fiscal.",
+      "cnpj": "26555099000181",
+      "razao_social_contains": [
+        "J. DOMINGOS COCENZO"
+      ],
+      "cfop": [
+        "5929"
+      ],
+      "acumulador": 1602
+    },
+    {
+      "descricao": "MM Servicos: CFOP 5102 classificado como manutencao de computadores/perifericos na revisão fiscal.",
+      "cnpj": "30715702000112",
+      "razao_social_contains": [
+        "MM SERVICOS"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "acumulador": 2142
+    },
+    {
+      "descricao": "Glow Makeup: CFOP 5106 classificado como uso e consumo na revisão fiscal.",
+      "cnpj": "39319845000180",
+      "razao_social_contains": [
+        "GLOW MAKEUP"
+      ],
+      "cfop": [
+        "5106"
+      ],
+      "acumulador": 2115
+    },
+    {
+      "descricao": "Lojas Livia: CFOP 5102 classificado como uso e consumo na revisão fiscal.",
+      "cnpj": "49975923000310",
+      "razao_social_contains": [
+        "LOJAS LIVIA COSMETICOS"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "acumulador": 2115
+    },
+    {
+      "descricao": "Multinova Digital: CFOP 5104 classificado como propaganda/publicidade na revisão fiscal.",
+      "cnpj": "53760527000180",
+      "razao_social_contains": [
+        "MULTINOVA DIGITAL"
+      ],
+      "cfop": [
+        "5104"
+      ],
+      "acumulador": 2139
+    },
+    {
+      "descricao": "BFTech Equipamentos: CFOP 6102 classificado como manutencao de computadores/perifericos na revisão fiscal.",
+      "cnpj": "28490866000147",
+      "razao_social_contains": [
+        "BFTECH EQUIPAMENTOS"
+      ],
+      "cfop": [
+        "6102"
+      ],
+      "acumulador": 2142
+    },
+    {
+      "descricao": "Ebazar: CFOP 6403 classificado como manutencao de computadores/perifericos na revisão fiscal.",
+      "cnpj": "03007331001032",
+      "razao_social_contains": [
+        "EBAZAR.COM.BR"
+      ],
+      "cfop": [
+        "6403"
+      ],
+      "acumulador": 2142
+    },
+    {
+      "descricao": "Ebazar: CFOP 6403 classificado como manutencao de computadores/perifericos na revisão fiscal.",
+      "cnpj": "3007331001032",
+      "razao_social_contains": [
+        "EBAZAR.COM.BR"
+      ],
+      "cfop": [
+        "6403"
+      ],
+      "acumulador": 2142
+    },
+    {
+      "descricao": "P L Industria de Confeccoes: CFOP 6101 classificado como despesas com uniforme na revisão fiscal.",
+      "cnpj": "07853960000143",
+      "razao_social_contains": [
+        "P L INDUSTRIA DE CONFECCOES"
+      ],
+      "cfop": [
+        "6101"
+      ],
+      "acumulador": 2121
+    },
+    {
+      "descricao": "Agrometal: CFOP 5102 classificado como conservacao de bens/imoveis na revisão fiscal.",
+      "cnpj": "48539524000153",
+      "razao_social_contains": [
+        "AGROMETAL"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "acumulador": 2138
+    },
+    {
+      "descricao": "Kabum: CFOP 6102 classificado como bens de natureza permanente na revisão fiscal.",
+      "cnpj": "05570714000159",
+      "razao_social_contains": [
+        "KABUM"
+      ],
+      "cfop": [
+        "6102"
+      ],
+      "acumulador": 2114
+    },
+    {
+      "descricao": "Netcop: CFOP 1909 classificado como bens de natureza permanente na revisão fiscal.",
+      "cnpj": "01138904000158",
+      "razao_social_contains": [
+        "NETCOP TECHNOLOGY"
+      ],
+      "cfop": [
+        "1909"
+      ],
+      "acumulador": 2114
+    },
+    {
+      "descricao": "Netcop: CFOP 1949 classificado como bens de natureza permanente na revisão fiscal.",
+      "cnpj": "01138904000158",
+      "razao_social_contains": [
+        "NETCOP TECHNOLOGY"
+      ],
+      "cfop": [
+        "1949"
+      ],
+      "acumulador": 2114
+    },
+    {
+      "descricao": "Oficina Menechelli: CFOP 5405 classificado como manutencao de computadores/perifericos na revisão fiscal.",
+      "cnpj": "62291440000100",
+      "razao_social_contains": [
+        "OFICINA MECANICA MENECHELLI"
+      ],
+      "cfop": [
+        "5405"
+      ],
+      "acumulador": 2137
+    },
+    {
       "_exemplo": "Descomente e ajuste para fornecedores com regra específica",
       "descricao": "EXEMPLO – Fornecedor XYZ com CFOP diferente do padrão",
       "cnpj": "00000000000000",
@@ -1604,5 +2997,35 @@
     }
   ],
   "regras_por_fornecedor_ncm": [],
-  "regras_especificas": []
+  "regras_especificas": [
+    {
+      "descricao": "DELL: CFOP 5102 item 210-BTNY-0037 classificado como computadores e acessorios na revisão fiscal.",
+      "cnpj": "72381189001001",
+      "razao_social_contains": [
+        "DELL COMPUTADORES"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "codigo_item": [
+        "210-BTNY-0037"
+      ],
+      "acumulador": 2126
+    },
+    {
+      "descricao": "DELL: CFOP 5102 itens de acessorios (460-BDTF e 570-BBHM) classificados como manutencao de computadores/perifericos na revisão fiscal.",
+      "cnpj": "72381189001001",
+      "razao_social_contains": [
+        "DELL COMPUTADORES"
+      ],
+      "cfop": [
+        "5102"
+      ],
+      "codigo_item": [
+        "460-BDTF",
+        "570-BBHM"
+      ],
+      "acumulador": 2142
+    }
+  ]
 }
