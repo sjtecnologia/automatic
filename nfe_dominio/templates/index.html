@@ -935,6 +935,11 @@
                 </a>
               </li>
               <li class="nav-item">
+                <a class="nav-link" :class="{active: processTab==='lote'}" @click="processTab='lote'" href="#">
+                  <i class="bi bi-collection me-1"></i>Geração em Lote
+                </a>
+              </li>
+              <li class="nav-item">
                 <a class="nav-link" :class="{active: processTab==='upload'}" @click="processTab='upload'" href="#">
                   <i class="bi bi-upload me-1"></i>Upload de Arquivos
                 </a>
@@ -976,6 +981,39 @@
                   <span><span class="spinner-border spinner-border-sm me-2"></span>Processando…</span>
                 </template>
               </button>
+            </div>
+
+            <!-- Lote -->
+            <div x-show="processTab==='lote'">
+              <div class="alert alert-info small py-2">
+                Processa todos os clientes ativos com XML em
+                <code>PASTA_BASE/[CNPJ]/[ANO-MÊS]/nfe</code>
+                usando a pasta base definida em Configurações.
+              </div>
+              <label class="form-label fw-semibold small">Ano-Mês de referência</label>
+              <input type="text" class="form-control" x-model="processLoteMesAno" placeholder="AAAA-MM" inputmode="numeric" pattern="\\d{4}-\\d{2}">
+              <div class="text-secondary small mt-2">
+                Exemplo: <code>2026-07</code> (AAAA-MM). O sistema varre automaticamente as pastas dos clientes.
+              </div>
+              <button class="btn btn-primary w-100 mt-3"
+                      @click="processarLote()"
+                      :disabled="processing || !processLoteMesAno">
+                <template x-if="!processing">
+                  <span><i class="bi bi-play-fill me-1"></i>Processar lote (todos os clientes)</span>
+                </template>
+                <template x-if="processing">
+                  <span><span class="spinner-border spinner-border-sm me-2"></span>Processando lote…</span>
+                </template>
+              </button>
+              <div class="mt-3" x-show="processing && processTab==='lote'" x-transition>
+                <div class="d-flex justify-content-between align-items-center small mb-1">
+                  <span>Varrendo clientes e XMLs de entrada…</span>
+                  <span x-text="`${processingProgress}%`"></span>
+                </div>
+                <div class="progress" role="progressbar" aria-label="Progresso do lote" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="processingProgress">
+                  <div class="progress-bar progress-bar-striped progress-bar-animated" :style="`width: ${processingProgress}%`"></div>
+                </div>
+              </div>
             </div>
 
             <!-- Upload -->
@@ -1075,43 +1113,112 @@
                   </template>
 
                   <template x-if="!result.preparacao">
-                    <div class="card p-4 mb-3">
-                      <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h6 class="fw-bold mb-0 text-success">
-                          <i class="bi bi-check-circle-fill me-2"></i>Processado com sucesso!
-                        </h6>
-                        <div class="d-flex gap-2">
-                          <a :href="'/api/auditoria/'+result.uid" class="btn btn-outline-primary">
-                            <i class="bi bi-clipboard-data me-1"></i>Baixar auditoria
-                          </a>
-                          <a :href="'/api/download/'+result.uid" class="btn btn-primary">
-                            <i class="bi bi-download me-1"></i>Baixar TXT
-                          </a>
-                        </div>
-                      </div>
-                      <div class="alert alert-info py-2 small mb-3">
-                        A auditoria do arquivo gerado fica disponível neste bloco. Clique em <strong>Baixar auditoria</strong> para revisar as divergências.
-                      </div>
-                      <div class="row g-2 text-center">
-                        <div class="col-4">
-                          <div class="result-stat">
-                            <div class="n text-primary" x-text="result.notas"></div>
-                            <div class="l">Notas</div>
+                    <div>
+                      <template x-if="result.lote">
+                        <div class="card p-4 mb-3 border-info">
+                          <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold mb-0 text-info">
+                              <i class="bi bi-collection me-2"></i>Lote concluído
+                            </h6>
+                          </div>
+                          <div class="row g-2 text-center mb-3">
+                            <div class="col-4">
+                              <div class="result-stat">
+                                <div class="n text-primary" x-text="result.clientes_processados || 0"></div>
+                                <div class="l">Clientes processados</div>
+                              </div>
+                            </div>
+                            <div class="col-4">
+                              <div class="result-stat">
+                                <div class="n text-success" x-text="result.notas || 0"></div>
+                                <div class="l">Notas</div>
+                              </div>
+                            </div>
+                            <div class="col-4">
+                              <div class="result-stat">
+                                <div class="n text-secondary" x-text="result.itens || 0"></div>
+                                <div class="l">Itens</div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="table-responsive" x-show="Array.isArray(result.resultados)">
+                            <table class="table table-sm align-middle mb-0">
+                              <thead class="table-light">
+                                <tr>
+                                  <th>Cliente</th>
+                                  <th class="text-center">Notas</th>
+                                  <th class="text-center">Itens</th>
+                                  <th class="text-end">Arquivos</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <template x-for="(item, idx) in (result.resultados || [])" :key="idx">
+                                  <tr>
+                                    <td>
+                                      <div class="small fw-semibold" x-text="item.cliente_razao_social || '-' "></div>
+                                      <div class="text-secondary small" x-text="item.cliente_cnpj || ''"></div>
+                                    </td>
+                                    <td class="text-center" x-text="item.notas || 0"></td>
+                                    <td class="text-center" x-text="item.itens || 0"></td>
+                                    <td class="text-end">
+                                      <template x-if="item.ok && item.uid">
+                                        <div class="d-inline-flex gap-1">
+                                          <a :href="'/api/auditoria/'+item.uid" class="btn btn-outline-primary btn-sm">Auditoria</a>
+                                          <a :href="'/api/download/'+item.uid" class="btn btn-primary btn-sm">TXT</a>
+                                        </div>
+                                      </template>
+                                      <template x-if="!item.ok">
+                                        <span class="badge text-bg-danger">Falhou</span>
+                                      </template>
+                                    </td>
+                                  </tr>
+                                </template>
+                              </tbody>
+                            </table>
                           </div>
                         </div>
-                        <div class="col-4">
-                          <div class="result-stat">
-                            <div class="n text-success" x-text="result.itens"></div>
-                            <div class="l">Itens</div>
+                      </template>
+
+                      <template x-if="!result.lote">
+                        <div class="card p-4 mb-3">
+                          <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold mb-0 text-success">
+                              <i class="bi bi-check-circle-fill me-2"></i>Processado com sucesso!
+                            </h6>
+                            <div class="d-flex gap-2">
+                              <a :href="'/api/auditoria/'+result.uid" class="btn btn-outline-primary">
+                                <i class="bi bi-clipboard-data me-1"></i>Baixar auditoria
+                              </a>
+                              <a :href="'/api/download/'+result.uid" class="btn btn-primary">
+                                <i class="bi bi-download me-1"></i>Baixar TXT
+                              </a>
+                            </div>
+                          </div>
+                          <div class="alert alert-info py-2 small mb-3">
+                            A auditoria do arquivo gerado fica disponível neste bloco. Clique em <strong>Baixar auditoria</strong> para revisar as divergências.
+                          </div>
+                          <div class="row g-2 text-center">
+                            <div class="col-4">
+                              <div class="result-stat">
+                                <div class="n text-primary" x-text="result.notas"></div>
+                                <div class="l">Notas</div>
+                              </div>
+                            </div>
+                            <div class="col-4">
+                              <div class="result-stat">
+                                <div class="n text-success" x-text="result.itens"></div>
+                                <div class="l">Itens</div>
+                              </div>
+                            </div>
+                            <div class="col-4">
+                              <div class="result-stat">
+                                <div class="n text-secondary" x-text="result.canceladas"></div>
+                                <div class="l">Canceladas</div>
+                              </div>
+                            </div>
                           </div>
                         </div>
-                        <div class="col-4">
-                          <div class="result-stat">
-                            <div class="n text-secondary" x-text="result.canceladas"></div>
-                            <div class="l">Canceladas</div>
-                          </div>
-                        </div>
-                      </div>
+                      </template>
                     </div>
                   </template>
 
@@ -1216,22 +1323,68 @@
             </template>
 
             <div class="row g-2 text-center mb-3">
-              <div class="col-4">
+              <div class="col-3">
                 <div class="result-stat">
                   <div class="n text-primary" x-text="result.notas"></div>
                   <div class="l">Notas</div>
                 </div>
               </div>
-              <div class="col-4">
+              <div class="col-3">
                 <div class="result-stat">
                   <div class="n text-success" x-text="result.itens"></div>
                   <div class="l">Itens</div>
                 </div>
               </div>
-              <div class="col-4">
+              <div class="col-3">
+                <div class="result-stat">
+                  <div class="n text-info" x-text="filteredReviewRows().length"></div>
+                  <div class="l">Exibidos</div>
+                </div>
+              </div>
+              <div class="col-3">
                 <div class="result-stat">
                   <div class="n text-secondary" x-text="reviewRowsChanged().length"></div>
                   <div class="l">Alterados</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card border-0 bg-light-subtle mb-3">
+              <div class="card-body py-3">
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Cliente</label>
+                    <input type="text" class="form-control form-control-sm" x-model="reviewFilters.cliente" placeholder="Razão ou CNPJ">
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Fornecedor</label>
+                    <input type="text" class="form-control form-control-sm" x-model="reviewFilters.fornecedor" placeholder="Razão ou CNPJ">
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Produto</label>
+                    <input type="text" class="form-control form-control-sm" x-model="reviewFilters.produto" placeholder="Descrição">
+                  </div>
+                  <div class="col-md-1">
+                    <label class="form-label small fw-semibold">NF</label>
+                    <input type="text" class="form-control form-control-sm" x-model="reviewFilters.nf" placeholder="Número">
+                  </div>
+                  <div class="col-md-1">
+                    <label class="form-label small fw-semibold">NCM</label>
+                    <input type="text" class="form-control form-control-sm" x-model="reviewFilters.ncm" placeholder="NCM">
+                  </div>
+                  <div class="col-md-1">
+                    <label class="form-label small fw-semibold">CFOP</label>
+                    <input type="text" class="form-control form-control-sm" x-model="reviewFilters.cfop" placeholder="CFOP">
+                  </div>
+                  <div class="col-md-2">
+                    <div class="form-check mt-4">
+                      <input class="form-check-input" type="checkbox" id="reviewFiltroAtualZero" x-model="reviewFilters.atualZero">
+                      <label class="form-check-label small fw-semibold" for="reviewFiltroAtualZero">Atual 0</label>
+                    </div>
+                  </div>
+                  <div class="col-md-1 text-md-end">
+                    <button type="button" class="btn btn-outline-secondary btn-sm w-100" @click="resetReviewFilters()">Limpar</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1240,6 +1393,7 @@
               <table class="table table-sm align-middle mb-0 review-table">
                 <thead class="table-light sticky-top">
                   <tr>
+                    <th>Cliente Proc.</th>
                     <th>NF / Item</th>
                     <th>Fornecedor</th>
                     <th>Produto</th>
@@ -1250,8 +1404,12 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <template x-for="(row, idx) in result.review_rows" :key="idx">
+                  <template x-for="(row, idx) in filteredReviewRows()" :key="idx">
                     <tr :class="{'table-warning': String(row.acumulador_novo) !== String(row.acumulador_atual)}">
+                      <td>
+                        <div class="small fw-semibold" x-text="row.process_cliente_razao || '-' "></div>
+                        <div class="text-secondary small" x-text="row.process_cliente_cnpj || ''"></div>
+                      </td>
                       <td>
                         <div class="small fw-semibold" x-text="`NF ${row.n_nf || ''} / item ${row.item_indice || ''}`"></div>
                         <div class="text-secondary small" x-text="row.serie ? 'Série ' + row.serie : ''"></div>
@@ -1275,15 +1433,13 @@
                           <div class="flex-grow-1">
                             <input type="number" class="form-control form-control-sm"
                                    x-model.number="row.acumulador_novo">
-                            <div class="small text-muted mt-1" x-show="row.acumulador_sugerido !== undefined && row.acumulador_sugerido !== null && String(row.acumulador_sugerido) !== String(row.acumulador_atual)">
+                            <div class="small text-muted mt-1" x-show="row.acumulador_sugerido !== undefined && row.acumulador_sugerido !== null">
                               Sugestão IA: <span class="fw-semibold" x-text="row.acumulador_sugerido"></span>
                               <span class="badge text-bg-light ms-1"
                                     x-show="row.modo_sugerido"
                                     x-text="row.modo_sugerido === 'github' ? 'GitHub' : (row.modo_sugerido === 'ollama' ? 'Ollama' : (row.modo_sugerido === 'heuristica' ? 'Heurística' : 'Regras'))">
                               </span>
                             </div>
-                            <div class="small text-muted" x-show="row.motivo_sugerido && String(row.acumulador_sugerido) !== String(row.acumulador_atual)" x-text="row.motivo_sugerido"></div>
-                            <div class="small mt-1 text-secondary" x-show="row.sugestao_feedback" x-text="row.sugestao_feedback"></div>
                           </div>
                           <button type="button"
                                   class="btn btn-outline-secondary btn-sm"
@@ -1780,6 +1936,8 @@
                 <option value="todos">Todos</option>
                 <option value="com">Somente com certificado</option>
                 <option value="sem">Somente sem certificado</option>
+                <option value="vencido">Somente vencido</option>
+                <option value="senha_errada">Somente senha errada</option>
               </select>
             </div>
             <div class="col-md-3">
@@ -1835,8 +1993,20 @@
                             x-text="c.tp_amb==='1' ? 'Produção' : 'Homologação'"></span>
                     </td>
                     <td>
-                      <span x-show="c.cert_path" class="badge bg-info text-dark">
-                        <i class="bi bi-shield-check me-1"></i>Carregado
+                      <span x-show="c.cert_path && c.cert_status === 'ok'" class="badge bg-info text-dark">
+                        <i class="bi bi-shield-check me-1"></i>Válido
+                      </span>
+                      <span x-show="c.cert_path && c.cert_status === 'vencido'" class="badge bg-warning text-dark" :title="c.cert_valido_ate ? ('Válido até ' + c.cert_valido_ate) : ''">
+                        <i class="bi bi-exclamation-triangle me-1"></i>Vencido
+                      </span>
+                      <span x-show="c.cert_path && c.cert_status === 'senha_errada'" class="badge bg-danger" :title="c.cert_erro || ''">
+                        <i class="bi bi-key-fill me-1"></i>Senha errada
+                      </span>
+                      <span x-show="c.cert_path && c.cert_status === 'sem_senha'" class="badge bg-secondary" title="Certificado carregado sem senha válida cadastrada">
+                        <i class="bi bi-key me-1"></i>Sem senha
+                      </span>
+                      <span x-show="c.cert_path && c.cert_status === 'erro_certificado'" class="badge bg-danger" :title="c.cert_erro || ''">
+                        <i class="bi bi-exclamation-octagon me-1"></i>Erro cert
                       </span>
                       <span x-show="!c.cert_path" class="badge bg-secondary">Sem cert</span>
                     </td>
@@ -2075,7 +2245,7 @@
       <div class="card p-4 mb-4">
         <h6 class="fw-bold mb-3"><i class="bi bi-folder2-open me-2"></i>Pasta Base para Downloads</h6>
         <p class="small text-secondary mb-3">
-          Configure o diretório onde todos os downloads de NF-e serão salvos.
+          Configure o diretório do servidor local mapeado (rede da empresa) onde todos os downloads de NF-e serão salvos.
           <br>Estrutura: <code class="small">[PASTA_BASE]/[CNPJ_CLIENTE]/[YYYY-MM]/nfe/</code>
           <br>Além disso, os arquivos TXT e auditorias serão organizados em subpastas: <code class="small">txt/</code> e <code class="small">auditoria/</code>
         </p>
@@ -2091,22 +2261,40 @@
         <template x-if="!settingsLoading">
           <div class="row g-3">
             <div class="col-12">
-              <label class="form-label small fw-semibold">Caminho da Pasta Base (Windows)</label>
+              <label class="form-label small fw-semibold">Caminho da Pasta Base (Servidor local mapeado)</label>
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-folder2"></i></span>
-                <input type="text" class="form-control" x-model="pastaXml"
-                       placeholder="C:\XMLs\Empresa\NF-e"
-                       @keydown.enter="processar()">
+                <input type="text" class="form-control" x-model="settingsFormPastaBase"
+                       placeholder="Ex.: /Volumes/OneDrive .../08 - XMLS"
+                       @keydown.enter="saveSettings()">
                 <button class="btn btn-outline-secondary" type="button"
-                        @click="chooseFolder('pastaXml', pastaXml)" :disabled="folderBrowserLoading" title="Selecionar pasta">
+                        @click="chooseFolder('settingsFormPastaBase', settingsFormPastaBase)" :disabled="folderBrowserLoading" title="Selecionar pasta">
                   <span x-show="folderBrowserLoading" class="spinner-border spinner-border-sm me-1"></span>
                   <i x-show="!folderBrowserLoading" class="bi bi-search me-1"></i>
                   Pesquisar
                 </button>
               </div>
               <div class="form-text text-muted">
-                Insira o caminho completo da pasta onde deseja centralizar todos os downloads de NF-e.
-                <br>Ex: <code>C:\\NFeDOM\\XMLs</code> ou <code>D:\\Dados\\XMLs_NFeDOM</code>
+                Insira o caminho completo da pasta mapeada na máquina onde o sistema está rodando.
+                <br>Ex: <code>/Volumes/OneDrive - Empresa/08 - XMLS</code> ou <code>C:\\NFeDOM\\XMLs</code>
+              </div>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Pasta Base para Atualização de Certificados (opcional)</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
+                <input type="text" class="form-control" x-model="settingsFormPastaBaseCert"
+                       placeholder="Ex.: /Volumes/OneDrive .../03 - EMPRESAS ATIVAS"
+                       @keydown.enter="saveSettings()">
+                <button class="btn btn-outline-secondary" type="button"
+                        @click="chooseFolder('settingsFormPastaBaseCert', settingsFormPastaBaseCert)" :disabled="folderBrowserLoading" title="Selecionar pasta">
+                  <span x-show="folderBrowserLoading" class="spinner-border spinner-border-sm me-1"></span>
+                  <i x-show="!folderBrowserLoading" class="bi bi-search me-1"></i>
+                  Pesquisar
+                </button>
+              </div>
+              <div class="form-text text-muted">
+                Se informado, o botão <strong>Atualizar Certificados</strong> já abre com esse caminho e inicia a varredura automaticamente.
               </div>
             </div>
             <div class="col-12">
@@ -2165,7 +2353,7 @@
             </div>
 
             <div class="form-text mb-2">
-              Selecione a pasta da sua máquina (Windows, macOS ou Linux). Não use caminho manual do servidor neste fluxo.
+              Selecione a pasta da sua máquina (Windows, macOS ou Linux). Não use caminho da VPS neste fluxo.
             </div>
 
             <div x-show="importLocalFolderLabel" class="small text-muted mb-2">
@@ -2573,8 +2761,8 @@
 
             <!-- Seletor de mês (só no modo "mes") -->
             <div class="mb-3" x-show="baixarModo === 'mes'" x-transition>
-              <label class="form-label small fw-semibold">Mês de emissão</label>
-              <input type="month" class="form-control" x-model="baixarMesAno">
+              <label class="form-label small fw-semibold">Ano-Mês de emissão</label>
+              <input type="text" class="form-control" x-model="baixarMesAno" placeholder="AAAA-MM" inputmode="numeric" pattern="\\d{4}-\\d{2}">
               <div class="form-text text-warning">
                 <i class="bi bi-info-circle me-1"></i>
                 O sistema pode percorrer muitos documentos para localizar o mês selecionado.
@@ -2783,8 +2971,8 @@
 
             <!-- Seletor de mês (só no modo "mes") -->
             <div class="mb-3" x-show="baixarLoteModo === 'mes'" x-transition>
-              <label class="form-label small fw-semibold">Mês de emissão</label>
-              <input type="month" class="form-control" x-model="baixarLoteMesAno">
+              <label class="form-label small fw-semibold">Ano-Mês de emissão</label>
+              <input type="text" class="form-control" x-model="baixarLoteMesAno" placeholder="AAAA-MM" inputmode="numeric" pattern="\\d{4}-\\d{2}">
               <div class="form-text text-warning">
                 <i class="bi bi-info-circle me-1"></i>
                 O sistema pode percorrer muitos documentos para cada empresa ao buscar por mês.
@@ -2793,7 +2981,10 @@
             </div>
 
             <div class="mb-3" x-show="baixandoXmlLote" x-transition>
-              <label class="form-label small fw-semibold">Processamento em andamento</label>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small fw-semibold mb-0">Processamento em andamento</label>
+                <span class="small text-secondary fw-semibold" x-text="baixarLoteResumoProgresso()"></span>
+              </div>
               <div class="progress" style="height: 18px;">
                 <div class="progress-bar progress-bar-striped progress-bar-animated bg-success"
                      role="progressbar"
@@ -2805,7 +2996,7 @@
                 </div>
               </div>
               <div class="form-text mt-1 text-secondary">
-                <span x-text="'Processados: ' + (baixarLoteProcessados || 0) + ' / ' + (baixarLoteTotalClientes || 0)"></span>
+                <span x-text="'Progresso total: ' + (baixarLoteProcessados || 0) + ' de ' + (baixarLoteTotalClientes || 0) + ' clientes'"></span>
                 <span x-show="baixarLoteClienteAtual && baixarLoteClienteAtual.cnpj">
                   | Cliente atual: <strong x-text="((baixarLoteClienteAtual && baixarLoteClienteAtual.razao_social) || 'Sem razão social') + ' - ' + ((baixarLoteClienteAtual && baixarLoteClienteAtual.cnpj) || '')"></strong>
                 </span>
@@ -2926,6 +3117,15 @@
                         <td class="small" x-text="r.notas_baixadas || 0"></td>
                         <td class="font-monospace small" style="word-break:break-all" x-text="r.pasta_destino"></td>
                         <td class="small" style="max-width: 360px; word-break: break-word;">
+                          <span x-show="(!r.erros || !r.erros.length) && (r.arquivos_confirmados || 0) > 0" class="text-success">
+                            XMLs confirmados nesta execução: <strong x-text="r.arquivos_confirmados || 0"></strong>
+                          </span>
+                          <span x-show="(!r.erros || !r.erros.length) && (r.notas_baixadas || 0) > 0 && (r.arquivos_confirmados || 0) === 0" class="text-danger">
+                            Inconsistência: notas baixadas sem confirmação de XML salvo.
+                          </span>
+                          <span x-show="(!r.erros || !r.erros.length) && r.pasta_destino_exists === false" class="text-danger d-block">
+                            Pasta destino não encontrada na instância que executou o lote.
+                          </span>
                           <span x-show="r.erros && r.erros.length" class="text-danger" x-text="r.erros[0]"></span>
                           <span x-show="(!r.erros || !r.erros.length) && r.avisos && r.avisos.length" class="text-warning" x-text="r.avisos[0]"></span>
                           <span x-show="(!r.erros || !r.erros.length) && (!r.avisos || !r.avisos.length)" class="text-muted">-</span>
@@ -2964,23 +3164,101 @@
           <div class="modal-body">
             <div class="mb-3">
               <label class="form-label small fw-semibold">Pasta base da varredura</label>
-              <input x-ref="certAutoLocalFolderInput" type="file" class="d-none"
+              <input id="certAutoLocalFolderInput" x-ref="certAutoLocalFolderInput" type="file" class="d-none"
                      webkitdirectory directory multiple
                      @change="certAutoLocalFolderChanged($event)">
               <div class="input-group">
-                <input type="text" class="form-control form-control-sm font-monospace" x-model="certAutoBasePath"
-                    placeholder="Ex.: C:\\Empresas\\03 - EMPRESAS ATIVAS">
-                <button type="button" class="btn btn-outline-secondary btn-sm" @click="certAutoPickLocalFolder()"
-                        :disabled="certAutoScanning">
+                <button type="button" class="btn btn-outline-secondary btn-sm"
+                  @click="certAutoPickLocalFolder($event)"
+                  :disabled="certAutoApplying">
                   <span x-show="certAutoScanning" class="spinner-border spinner-border-sm me-1"></span>
-                  <i x-show="!certAutoScanning" class="bi bi-folder2-open me-1"></i>
+                  <i class="bi bi-folder2-open me-1"></i>
                   Escolher pasta local
                 </button>
               </div>
               <div x-show="certAutoLocalFolderLabel" class="small text-muted mt-1">
                 Pasta local selecionada: <span class="fw-semibold" x-text="certAutoLocalFolderLabel"></span>
               </div>
-              <div class="form-text">Selecione a pasta para localizar certificados (.pfx/.p12) dos clientes.</div>
+              <div class="form-text">Selecione a pasta local para localizar certificados (.pfx/.p12) dos clientes. Este modal não usa caminho textual do servidor.</div>
+
+              <div x-show="certAutoScanning || certAutoApplying || certAutoStage || certAutoServerStage" class="mt-2 border rounded p-2 bg-light">
+                 <div class="small fw-semibold mb-1">Etapa local</div>
+                 <div class="small mb-1" x-text="certAutoStage || 'Preparando arquivos locais...' "></div>
+                <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                     :aria-valuenow="(certAutoProgressTotal > 0 ? Math.round((certAutoProgressCurrent / certAutoProgressTotal) * 100) : 100)">
+                  <div class="progress-bar progress-bar-striped progress-bar-animated"
+                       :style="`width: ${certAutoProgressTotal > 0 ? Math.max(5, Math.min(100, Math.round((certAutoProgressCurrent / certAutoProgressTotal) * 100))) : 100}%`"></div>
+                </div>
+                <div class="small text-muted mt-1" x-show="certAutoProgressTotal > 0"
+                     x-text="`${certAutoProgressCurrent} de ${certAutoProgressTotal} arquivo(s)`"></div>
+
+                 <div class="small fw-semibold mt-3 mb-1">Etapa servidor</div>
+                 <div class="small mb-1" x-text="certAutoServerStage || 'Aguardando envio para o servidor...' "></div>
+                 <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                   :aria-valuenow="Math.max(0, Math.min(100, Math.round(certAutoServerProgress || 0)))">
+                   <div class="progress-bar bg-info progress-bar-striped progress-bar-animated"
+                     :style="`width: ${Math.max(5, Math.min(100, Math.round(certAutoServerProgress || 0)))}%`"></div>
+                 </div>
+              </div>
+
+              <div class="d-flex gap-2 mt-2">
+                <button type="button" class="btn btn-outline-primary btn-sm" @click="certAutoScan()"
+                        :disabled="certAutoScanning || !(certAutoLocalFiles && certAutoLocalFiles.length)">
+                  <span x-show="certAutoScanning" class="spinner-border spinner-border-sm me-1"></span>
+                  <i x-show="!certAutoScanning" class="bi bi-arrow-repeat me-1"></i>
+                  Varrer Certificados
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" @click="certAutoCancelProcess()"
+                        :disabled="!(certAutoScanning || certAutoApplying)">
+                  <i class="bi bi-x-circle me-1"></i>
+                  Cancelar
+                </button>
+                <button type="button" class="btn btn-success btn-sm" @click="certAutoImportar()"
+                        :disabled="certAutoApplying || !certAutoCandidates.length">
+                  <span x-show="certAutoApplying" class="spinner-border spinner-border-sm me-1"></span>
+                  <i x-show="!certAutoApplying" class="bi bi-cloud-upload me-1"></i>
+                  Importar Certificados Encontrados
+                </button>
+              </div>
+
+              <div x-show="certAutoErr" class="alert alert-danger small py-2 mt-2" x-text="certAutoErr"></div>
+              <div x-show="certAutoInfo" class="alert alert-info small py-2 mt-2" x-text="certAutoInfo"></div>
+
+              <div x-show="certAutoWarnings.length > 0" class="alert alert-warning small py-2 mt-2">
+                <strong>Avisos da varredura:</strong>
+                <ul class="mb-0 ps-3">
+                  <template x-for="w in certAutoWarnings" :key="w">
+                    <li x-text="w"></li>
+                  </template>
+                </ul>
+              </div>
+
+              <div x-show="certAutoCandidates.length > 0" class="table-wrap border rounded mt-2">
+                <table class="table table-sm mb-0 align-middle">
+                  <thead>
+                    <tr>
+                      <th>CNPJ</th>
+                      <th>Razão Social</th>
+                      <th>Arquivo</th>
+                      <th>Senha</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="c in certAutoCandidates" :key="c.cnpj + c.cert_arquivo">
+                      <tr>
+                        <td class="font-monospace" x-text="c.cnpj"></td>
+                        <td x-text="c.razao_social"></td>
+                        <td class="small" style="max-width:260px; word-break:break-all" x-text="c.cert_arquivo || '—'"></td>
+                        <td>
+                          <span x-show="c.cert_senha" class="badge bg-success">Detectada</span>
+                          <span x-show="!c.cert_senha" class="badge bg-warning text-dark">Não detectada</span>
+                          <span x-show="c.cert_senha_origem" class="small text-muted ms-1" x-text="c.cert_senha_origem"></span>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <div class="row mb-3">
@@ -3041,7 +3319,7 @@
       <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title"><i class="bi bi-folder2-open me-2"></i>Pastas do Servidor</h5>
+            <h5 class="modal-title"><i class="bi bi-folder2-open me-2"></i>Pastas da Máquina Local</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
           </div>
           <div class="modal-body">
@@ -3049,7 +3327,7 @@
               <div class="col-md-8">
                 <label class="form-label small fw-semibold">Caminho atual</label>
                 <input type="text" class="form-control form-control-sm font-monospace" x-model="folderBrowserInputPath"
-                    placeholder="Digite um caminho absoluto do servidor, ex.: C:\\Dados ou D:\\Empresas">
+                    placeholder="Digite um caminho absoluto local, ex.: /Volumes/Servidor ou C:\\Dados">
               </div>
               <div class="col-md-4 d-flex gap-2">
                 <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" @click="folderBrowserGoUp()"

@@ -24,11 +24,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/34482371000179/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnuyLtmjdEiLnCFc_lSMxRY-YSe1sIiuyr7HPXGuPFBpbvGMDYAaLR5FW63gWsBFmILyOW6Pz1Ksanx_1FG2ifjBQ==",
-      "ult_nsu": "000000000000887",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Users/renato/Documents/XML",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "78511a36-7810-428c-8323-ab8674ec887a",
@@ -90,11 +91,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/46840224000102/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnubQtB8stjsc-H3GPSb6152DzS_yMvmVxxmYSXGJ7Mpf-i5IoGQg3wJf0e8wtHMMX8NPByUeY5ts26hfngIOJ1Sg==",
-      "ult_nsu": "000000000000008",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/4YOUPET MARKETING PLACE E TECNOLOGIA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "a5472ae3-6abc-4159-852d-f377a44b4607",
@@ -107,16 +109,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/36357858000155/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnu00VSPNT7lWnv8FScfPPybAzy_E_EbqqHpSrsCbFHtBlhIYD_U-3tgsemoc_CfYdufxG8bFNjfROmoGHkHy5nTQ==",
-      "ult_nsu": "000000000001891",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/A.A.S.M.S COMERCIO DE PLACAS LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T11:57:16Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000001891",
-        "updated_at": "2026-06-17T17:29:38Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "99375bef-12f6-4c25-96b9-995f51607513",
@@ -170,12 +168,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/03045539000155/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnvd88W7e1GiYB1SeH5It8cOJYHoo4m0fWlfZErD9TKxPyDqAOAVXHiGtsT2LRV5E6-abjhUrPhgMGQ-1cIzrDh7A==",
-      "ult_nsu": "000000000003220",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/AJ BRAMBILA/XML/NF-e",
       "ativo": true,
       "month_scan_state": {},
-      "sefaz_cooldown_until": "2026-06-19T11:57:24Z"
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "90e86ed4-e574-490f-b67a-58e20689ff7c",
@@ -208,7 +206,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ALEMAO ELETRONICOS LTDA - FL03/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "b72126d9-05c4-431f-be02-0334d87c6848",
@@ -261,7 +261,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ALEMAO ELETRONICOS LTDA - FL04/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "85abcc10-1d01-446e-9543-55bf8b195d93",
@@ -291,11 +293,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/51248609000115/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnv3CX9xcMoJvBkjjmJ6aX0WHvt7Y9RcJQYFkGS8PNS1PW09VlDvrLRBl55MaBxuGoYNqaCUBxv_Xt4uHP1SorJZw==",
-      "ult_nsu": "000000000000113",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ALEMAO ELETRONICOS LTDA - MATRIZ/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "50a57dd1-909c-42d5-a5db-d026211890ff",
@@ -332,7 +335,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ALLE PARTICIPACOES LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "1eaaf0e4-7091-4db2-a59a-1165a125ff24",
@@ -345,11 +350,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/08965074000174/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnvP5coQkFbT-2qyxDotjaw_3XJfw0EIGGQZmhEsZpm2pbgjLBMoHGk4QY2utAP_7F4TuYBsWNUCfoI-VQLNW8_GA==",
-      "ult_nsu": "000000000000200",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ALMEIDA & TORRES ANALISES AUTOMOTIVAS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "32566227-9d10-40db-8005-d810c8fe1e77",
@@ -375,11 +381,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/50339950000113/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnvFcPZj3h10X3b5oWk_I2w8NjXdZ2Vw-f0vvUj5G94MLADA0cpP88Dpd1zg7pjc9pJRTfpXyRyUSmsKCZ1CFkg1w==",
-      "ult_nsu": "000000000001822",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ARENA VIGNA BEACH SPORTS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "10594f3b-38b2-4148-a803-1830759be1c7",
@@ -409,16 +416,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/18048179000112/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnvSoWysGmFAsuNx54bIdHwx5Opu1GllS4dVxBRZAhBu4pVL99cDhnF8GAoOniJmIAXdz4VVzSmTmyNyuc56ELSeQ==",
-      "ult_nsu": "000000000016543",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ARJ INDUSTRIA (01)/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T11:57:41Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000016537",
-        "updated_at": "2026-06-17T17:29:47Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "23ad6bd3-646d-475f-bf1c-672e2ebe2ad1",
@@ -439,7 +442,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ARJ INDUSTRIA (02)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "e29f1ac2-b285-480b-92c9-db8510a21d8c",
@@ -468,7 +473,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ARJ INDUSTRIA (03)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "38980dc3-11d5-4303-8214-702cb3c13c77",
@@ -489,7 +496,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ARJ INDUSTRIA (04)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "9e5e16a7-7577-4779-be91-4283d769b950",
@@ -502,16 +511,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/51848326000104/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnvh9cGZlG56HtCXKJ-C4EbTYEfxLX3Jtd-6sYUUcLNa44Po8j8ao2qQgxxm77n8oy0-WXKsIGdd1SnQaPYDBcNRg==",
-      "ult_nsu": "000000000000014",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ASSOCIAÇÃO DE PROPRIETARIOS DE AERONAVES - A2S/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T11:57:49Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000014",
-        "updated_at": "2026-06-17T17:29:47Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "fccc911b-c051-4045-9c76-2f38317c4045",
@@ -557,11 +562,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/52717299000101/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnv-LKUY5D4_IWUgmOHxuj15q1_gbvl-Y2GiJzpNjJGylfkAG9ZneBWkm5HqS7mZsRfLsDCA0HNnwjFIZHMFvD4EQ==",
-      "ult_nsu": "000000000003406",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/AUTO CENTER POWER CHIP LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "851de5d5-bdc2-484e-acb0-71dd932de080",
@@ -583,11 +589,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/AVIOESNET COMERCIO IMPORTAÇÃO E EXPORTAÇÃO DE AERONAVES LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:30:23Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "dd4f7a73-47a1-4315-8a28-381b6387e5c6",
@@ -600,15 +603,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/35966162000163/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnvkBqy2JpmCqAWT4b025XDObIT7MoJcyEA3rdEtoTu20Zglsf_zr7dwIau30AkBUO3pls6pYo4sYX-SQdMb0stEA==",
-      "ult_nsu": "000000000097938",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/B&B TRANSPORTES RIO PRETO LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000090438",
-        "updated_at": "2026-06-17T17:36:28Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "8383ea87-6e90-4ae3-a456-f73be8f37d1d",
@@ -621,11 +621,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/03766569000150/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnvGXETKp4UBsLAyUC2SL4ZgqzUhuhmEPat6CXSFUXdPNSodLZRa7zH_4ZMzjZ_5YfL1blFZkHHp7M4-GVVk4xYsg==",
-      "ult_nsu": "000000000004230",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/B.S.J. COMERCIO DE SEMIJOIAS E EMBALAGENS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "dbc76792-97ed-45e6-a964-f8761c9ac0d2",
@@ -650,7 +651,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (01)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "7a98c421-bab4-4a52-9f38-439703969bca",
@@ -675,7 +678,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (02)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "2735324d-aae0-4b60-8813-c1d04cb0e5d5",
@@ -700,7 +705,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (03)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "411de487-2bc3-42e1-8689-2118db12a604",
@@ -725,7 +732,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (04)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "e393fb34-2e04-49ac-8bf1-f2ca7f9297d6",
@@ -750,7 +759,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (05)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "36e8ef5b-ee11-4523-8221-cc698524bbd0",
@@ -775,7 +786,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (06)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "c66d173e-72c2-4d47-a902-d9f44fc1839a",
@@ -800,7 +813,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (07)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "c1d78086-1542-48f6-8944-5d43d3f6a802",
@@ -825,7 +840,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (08)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "fa7cd4a4-0366-4565-8e99-0eb406e7cbdb",
@@ -850,7 +867,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (09)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "bfd67e7d-d75e-4576-832f-2bbbdab15788",
@@ -875,7 +894,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (10)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "bdb70639-6b18-423a-a5a2-29d3b02e7694",
@@ -900,7 +921,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (11)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "2a100c59-fa30-45f6-b902-5dd41115e2ca",
@@ -925,7 +948,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (12)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "0a822a50-0bb0-4efb-a11a-a799341ffa85",
@@ -950,7 +975,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (13)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "ef5328b7-d015-403f-b028-9fce59f02a71",
@@ -975,7 +1002,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (14)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "0d520917-bc95-4362-a2d5-ab76976b29ec",
@@ -1000,7 +1029,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (15)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "01f7cfdd-3cdd-4ee1-89eb-4c4726b41bf7",
@@ -1025,7 +1056,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (16)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "5837dade-86f0-45fa-a977-874838ca9280",
@@ -1050,7 +1083,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (17)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "d486806c-fd18-4d9d-8d57-f64b7d2f7772",
@@ -1075,7 +1110,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (18)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "ef32b66b-1fd5-48dc-89e8-bf02255890a8",
@@ -1100,7 +1137,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN & AFFINI LTDA (19)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "17a22f7f-7b0b-44a8-9e0e-65ea3f23aa8a",
@@ -1121,7 +1160,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BAGDASARYAN COSMÉTICOS LTDA (01)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "a041a252-7fa6-487b-80ce-951246860a20",
@@ -1147,16 +1188,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/14100412000108/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnvwxBRdoGJTynIOnl7EEK3aqE3Q6edbFd0ZSvvzE1lBuLyVuPY5e2yTDb5wCY-D2Exikej1ITOprbaGG3hn6htKg==",
-      "ult_nsu": "000000000000774",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BARRADAS E THIAGO/XML/NF-e",
       "ativo": true,
       "sefaz_cooldown_until": "",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000768",
-        "updated_at": "2026-06-17T17:36:36Z"
-      }
+      "month_scan_state": {}
     },
     {
       "id": "de5d86a9-c58c-4048-9470-718eb998617c",
@@ -1169,11 +1206,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/04684854000195/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnvphgmbhFNdyFiBWgpxndPUueq1Mshp4jsUjmWjJEEZJQecY0BvJPZuM1e2-3Zp4kL_WQ2adGL4zB1Y-dD8TXwMw==",
-      "ult_nsu": "000000000000200",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BARRADAS SERVIÇOS DE APOIO ADMINISTRATIVO LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "80cc823f-3ab3-4570-b484-858ca7511bf1",
@@ -1195,11 +1233,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BASSAN E FILHOS ADMINISTRACAO DE BENS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:36:36Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "ffaa4750-45ca-432d-baa5-9af7bcf5c836",
@@ -1240,7 +1275,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BASSAN SERVICOS DE APOIO ADMINISTRATIVO LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "9c87a01a-63e8-4938-ba97-42dc9081bf63",
@@ -1258,11 +1295,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/52015841000176/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnvX6eE_ejGF_sBWD-F7bJAVUJuHU_Z3VDwZFxHt7jShMAwMEk51Xb0CedPpGHP71YZw9EQUuxbcw7CujU9h20HPw==",
-      "ult_nsu": "000000000000323",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BLACK RIVER CARGO LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "f850a8ea-5632-4961-b619-47c17caace5f",
@@ -1304,7 +1342,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BRAMBILA ADMINISTRAÇÃO DE BENS PROPRIOS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "0e8bbb59-fc91-4e72-9794-bcd90315219e",
@@ -1317,11 +1356,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/51674201000105/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwWy84Jl-lMvWmrDzYvVCguxJVcnxsWgD1osp7B024h0Ok29B-sN5HFn3KUZiHRAfx4BffzDogPYifK8sMTssg1w==",
-      "ult_nsu": "000000000000026",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/BUNGEE BOX LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "94c2672a-37f9-42c6-a1a3-1ce7f5b400c0",
@@ -1338,11 +1378,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/C. A. SEICENTO TRANSPORTADORA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:36:38Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "341389dd-619d-4909-927e-118c050e1948",
@@ -1388,7 +1425,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/C. FERNANDO. G. B. ENGENHARIA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "cf352092-5cb2-4afb-859b-84afd30deccb",
@@ -1401,16 +1439,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/57127941000108/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwjuE6RGswnJycdaRwZqt4ddvpRrEKZUXzbD4o5rb9EwRd28CT_i5DL7qxJ0ltovOEL9qsgskZBAhn0mOeUnNwuQ==",
-      "ult_nsu": "000000000000191",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CAFFE FIORANO LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T11:59:17Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000189",
-        "updated_at": "2026-06-17T17:36:39Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "bd4b414d-dabb-4bfb-a16d-7b47c195a580",
@@ -1427,7 +1461,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CAMILA TALHETI GUELLERO/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "3d411e81-36a9-4dee-8615-6f86471a913a",
@@ -1445,11 +1480,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/39887362000181/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwP-21apQCKR1DwaPTpsi8M5Vt-2CNtIUtwzGUs9thfaOUi8SLkPT02ZpYIbYPPxsiaWkEutNQBT2RwcAC9kaSEg==",
-      "ult_nsu": "000000000000200",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CATENA SERVICOS ADMINISTRATIVOS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "edc7a27c-e18f-4a47-bcbe-9d5e4ab08982",
@@ -1467,16 +1503,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/44231393000110/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwgGtSCnRxUj7o4HW5LxYeDsOVEK7aWJpGeqjK3mBHmy8xmx77cRZjyOIPG_vzVH3yuLvqaD3GGOyZTb8_Rz682g==",
-      "ult_nsu": "000000000004400",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CENTRAL DO AÇO RIO PRETO LTDA/XML/NF-e",
       "ativo": true,
       "sefaz_cooldown_until": "",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000004391",
-        "updated_at": "2026-06-17T17:36:40Z"
-      }
+      "month_scan_state": {}
     },
     {
       "id": "40aafa89-96bf-4c00-b496-ebb26a47577c",
@@ -1522,11 +1554,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/17673563000143/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnw5hnn8YlMine1RgjA4aYxzsfFw1Ct_4sahHOnVIY32cXeO_qaQ9F0P0suJmuUncmRf1SNqpW3phLVob42IsSnRg==",
-      "ult_nsu": "000000000030765",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CENTRO AUTOMOTIVO NET BRASIL LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "49235573-eece-4d29-8b74-848615204033",
@@ -1544,16 +1577,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/56357601000100/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwe1Ey473rT2M22_X6CvH1djPSxLg2IQGp2K6G-fD4tCykJa3Xs2B2pZgxqYdjc3b0oEP150r47CbgYNagYoStYA==",
-      "ult_nsu": "000000000001107",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CENTRO ESPIRITA FRANCISCO DE ASSIS/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T11:59:37Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000001105",
-        "updated_at": "2026-06-17T17:36:43Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "262d6096-cc55-40be-9791-cbc2460cf0b0",
@@ -1571,16 +1600,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/04885592000127/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwmfUM5lYW3UUHF9Z7Rq62IoNjInxZquHKn4K44w7KAAPKPLZhcH2Z9VbrzCjLehmZbgipizOsflr9V5ENoIno-Q==",
-      "ult_nsu": "000000000000008",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CENTRO MEDICO ONCOLOGICO/XML/NF-e",
       "ativo": true,
       "sefaz_cooldown_until": "",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000008",
-        "updated_at": "2026-06-17T17:36:44Z"
-      }
+      "month_scan_state": {}
     },
     {
       "id": "a994172b-3eed-4682-ae18-509e195b4878",
@@ -1618,12 +1643,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/25341524000177/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwfVkRO6FxZy7iVuz_wnVQ_31w-JUNZ0vhOgc_RDHoBfUdJ6IzLMgUTSUUekL5wnc1iwf3i0dP2nT17XuV8KnsOA==",
-      "ult_nsu": "000000000021936",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CERTSOFT SOFTWARES E CERTIFICAÇÃO DIGITAL LTDA/XML/NF-e",
       "ativo": true,
       "month_scan_state": {},
-      "sefaz_cooldown_until": "2026-06-19T11:59:48Z"
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "5f0cb7e8-db1b-40b5-ba52-544631ac41f8",
@@ -1636,16 +1661,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/29758467000187/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwuQ62u9v3rYLKau3Pp2piwAoGTi-Mfn7f9Fl9BEuq3DkoVyRjUOfj7VSZ9ndeVye8JN_WWBFIOwgn2jn51JE6XQ==",
-      "ult_nsu": "000000000000745",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CLINICA CASAGRANDE RIO PRETO LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T11:59:57Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000745",
-        "updated_at": "2026-06-17T17:36:44Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "0904de93-3a28-40ce-b073-9ca0d7c61991",
@@ -1658,11 +1679,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/30405060000155/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwlgz-AA_30TNSI9n3R42HJbLe53tlvaXfV6Y0resQBejujo34IkTvzpkctNuyx3Kx_r02ND6jpaU378yrOIGMAQ==",
-      "ult_nsu": "000000000000013",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CLINICA DE PSICOLOGIA CASSEB EIRELI ME/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "4c5473e1-43b1-43b9-97ea-9bc81323c067",
@@ -1684,11 +1706,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/08915226000124/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwbT_6cLawarQy2MWyFcui3Ygr4fD7P8nBuG4GAa5OzSdXISCzarT569zm0WDqkGQMl75OEjcE5yxUx3WhPnh2AA==",
-      "ult_nsu": "000000000000068",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CLINICA PAPA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "50830dcd-8725-46eb-ab8d-9afe9dc0301d",
@@ -1746,11 +1769,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/COCOESTE IND E COM DE DERIVADOS DO COCO EIRELI - EPP/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:36:45Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "a2fb7968-de91-4a18-ad02-c62369254cea",
@@ -1766,7 +1786,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/COCOESTE INDUSTRIA E COMERCIO DE DERIVADOS DO COCO EIRELI FILIAL/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "89615fa7-4850-4910-8434-4b7adb232866",
@@ -1792,16 +1814,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/37206681000159/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnwqMSLTZKibyq_aNRYek__nR6tOrnk_q8Ik7HJr8Mti_5t1xlQcrmQxomaYQ6_qwT2JOP-uVpcxBi3YQAk_qXhZw==",
-      "ult_nsu": "000000000000135",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/COLEGIO FUTURA EDUCACAO KIDS LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:00:15Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000135",
-        "updated_at": "2026-06-17T17:36:45Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "238c42f7-23ab-424f-b869-39342f1003db",
@@ -1818,11 +1836,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CONTROL A ASSESSORIA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:36:46Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "52ac1d5c-521b-449b-b38d-2bbf905c974f",
@@ -1848,16 +1863,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/01002920000101/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxFKkPWCln0vAbuykSyNkRrMA1orSd9SNFt_dEYIRZX-1UcQfnQJaIWyGx1IxVs_zUCncykJhcerhj7dBKOo2Ayg==",
-      "ult_nsu": "000000000005828",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/CSA COMERCIO E SERVICOS EM ALIMENTACAO LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:00:28Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000005799",
-        "updated_at": "2026-06-17T17:36:46Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "ae620501-e85a-4ba7-9fba-1163f0ad8139",
@@ -1883,11 +1894,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/27236982000171/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxderkcAr-8r9gmS9HEwNd9iF7LO7ASFbwC2ciaQfFOWJK44BXE9mPzKDgGf9bVJAA2zBbP8UKLDpS17aBEEjJnQ==",
-      "ult_nsu": "000000000023605",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/D. A. Q. MENDES CONFECÇÕES/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "c64e66e9-3dbf-4243-8f6a-79815dda545c",
@@ -1917,11 +1929,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/13673944000171/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxex39c2-Hx9zEKbfCNae1hXKv8ZM8Eqvf98lbfshI0l_fGePcXf6w0BdEYZ2DS69bAADLk_2GnqT5EKuN_4flmg==",
-      "ult_nsu": "000000000001582",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/DE CARVALHO E NADOTTI INDUSTRIA E COMERCIO DE JOIAS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "eec53f0e-1cb2-435a-b04f-eb4b8696e401",
@@ -1939,11 +1952,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/22237725000130/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxX7KcvhVHPGwaLaYjYqS2klH4q8X_5vKPX-Igr2S0Y8VO4OAehiF_C7e4zRmMtYnNvEALYl4oND9WrBRSJJ3cTg==",
-      "ult_nsu": "000000000000084",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/DE SANTI CONSULT E SERV MEDICOS EIRELI/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "4a811ea3-d8ee-4e05-b80d-dfb3ef1f4829",
@@ -1988,7 +2002,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/DGLL BEACH SPORTS EVENTOS ESPORTIVOS LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "304dc018-c11a-4ddd-8e73-2df60924b4ef",
@@ -2034,11 +2050,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/DIELLO E CORREA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:37:31Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "0ff4df23-9889-4eeb-a34f-e81e9e5984c2",
@@ -2068,15 +2081,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/05506376000196/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxj3OSYr_zdyXROvl-HEhl9wgQ9KkXPxjDJ8q2nJX11tiVBSOTJlwGvgLCdX5hl_fBFc6BPU4alQGCBfoGjFgtGQ==",
-      "ult_nsu": "000000000210259",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/DISK SILK SERIGRAFIA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000208148",
-        "updated_at": "2026-06-17T17:43:05Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "caa9fc0b-fb3e-4603-835c-12d2caacd1cb",
@@ -2098,16 +2108,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/59821918000144/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxVlrnOT9djyIQIi0S7Hm7CDIdvuoXkZ4KgHj9i9QNFLqhaRYfogZPrOBm5KWPxPUpHz0oooJKu013IiQ4ZGhyqw==",
-      "ult_nsu": "000000000040652",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/DOMENICO RAVELLI IND METALURG/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:00:59Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000040612",
-        "updated_at": "2026-06-17T17:43:05Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "9a3e9a7d-6bf0-4a7d-90ab-8668ac82c342",
@@ -2173,11 +2179,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/53674674000138/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxouwb9dLhbBzvNNCCARN2S9PenPqMMfaCvamsoPDYX61Ug3YHL39YCUpqT3LbEBkmArsXebMumYIpaifp6Cgdcg==",
-      "ult_nsu": "000000000004932",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/DS SERIGRAFIA RIO PRETO LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "6689fcf8-5e57-451d-ad5e-c5ba8c267fd0",
@@ -2190,11 +2197,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/61429962000155/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxTPC9hF81Ln7N9X-kdKevgLI8X7A-3rC5E3SEWvQjWb7swVzB9AE1f4QJi3zKug4B00qE0UiBkkBlLws1KMH9nQ==",
-      "ult_nsu": "000000000002192",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/E&L TRANSPORTES RIO PRETO LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "8c5f91e0-7c7a-4b1d-85b2-1753e381e1c1",
@@ -2224,11 +2232,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/42458965000172/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxHcxlx5UhN51ed17GZtPfHVucGlgw5aVmPgc7AnF4n10O6gDDiorVZ4ZIycYYJHkUuIZJDyFc0aGJ0OCx7tzCSA==",
-      "ult_nsu": "000000000000006",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ECORESULT RIO PRETO ASSESSORIA AMBIENTAL LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "7850d1d9-17f1-4b6d-a422-ca841612408f",
@@ -2258,11 +2267,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/EMG ADMINISTRAÇÃO DE IMÓVEIS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:43:58Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "7e952d0a-7581-489f-8f59-285f7b561b8a",
@@ -2299,7 +2305,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/EMPRESA BRASILEIRA DE AUTOMAÇÃO E CONTROLE LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "f17b637a-c935-428d-981e-89097df3110f",
@@ -2320,7 +2328,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ESCOLA DE MUSICAS BELAS ARTES/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "acd60626-5a04-4dd6-a727-8d3f2cea7521",
@@ -2354,12 +2364,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ESJ SERVIÇOS DE APOIO ADMINISTRATIVO LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:01:19Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:43:58Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "fc5c5039-7f4f-4741-9554-8ac823b69794",
@@ -2389,16 +2395,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/09432764000120/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxXYAsgI8Omry852yFep0Pt7nXFFC59Rv15m0ALBFbJg8wa045hNnNeR5fiTRpc22pvLArm0sbOy9mw2mtBRxz2g==",
-      "ult_nsu": "000000000000688",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ESTRUCEL MONTAGEM DE ESTRUTURAS METALICAS RIO PRETO LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:01:28Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000684",
-        "updated_at": "2026-06-17T17:43:58Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "46d14d9a-9509-4c4f-861a-3958d7046605",
@@ -2411,16 +2413,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/61904588000100/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxEzHDxiA5mYcW_WMEWnk6IbzgDdAti6rvPeXo2tLe1y6odDW1DstfwYB2UVSYi0wuKKBQ5PAOQI2yI9FP9YLnTw==",
-      "ult_nsu": "000000000001569",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ESTUDIO VXT LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:01:36Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000001548",
-        "updated_at": "2026-06-17T17:43:59Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "a40b82fa-046d-4cb9-ad18-726a4074f5fb",
@@ -2436,7 +2434,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/FACULDADE E COLEGIOS INTEGRADOS DE RIO PRETO LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "cca77b18-f0cc-4c0d-be31-c5526f5b6b66",
@@ -2457,7 +2457,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/FERNANDO ZOILO JUNIOR/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "d619a327-2329-4984-bf0c-0f10f8df7cc2",
@@ -2479,11 +2481,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/42149339000102/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnxdnkvI89eyyq43JmcvOmplldLNw3bkx2O1RSqmzx3wH113EAeEiAKrv52s8g1utrqpQRu2vNNoKqGxWTFfX1ZRw==",
-      "ult_nsu": "000000000000119",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/FLAVIA M. L. CLINICA MEDICA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "3e7ec3b8-1c2f-45e4-a252-ade7ffb79a23",
@@ -2505,11 +2508,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/12637736000154/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnyjCgsLsw9H3SJz3KKRYd05ELIfpWpWa6aTf5y3em0kGpW5ISggu17VdO-M7Hory4hoeIMDNsHeeL9a9QIrGNTQw==",
-      "ult_nsu": "000000000000598",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/FRATERNA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "2c215e31-1ee7-463d-9ef0-63937ecdbeff",
@@ -2526,11 +2530,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/G M BRAMBILA REPRESENTAÇÃO COMERCIAL LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:00Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "fb27ffdc-5aac-4e0b-87e7-8b00bd73dc7b",
@@ -2548,11 +2549,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/15727699000163/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnyF5-SyQACUEHQXY14FlwwaavQZjbJkGxGgtxNm0kdS4t28yfKp-wqMed34luw4cPuNj24w9xEIoZ31RbjwcnyzQ==",
-      "ult_nsu": "000000000000015",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/GALEAZZI ARQUITETURA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "afb1b67b-e3e6-4283-8799-10edd3f6a647",
@@ -2569,7 +2571,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/HELEN DE ALMEIDA MARQUES FIDLER LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "714ffe00-8ae9-4784-b610-f425ac137a5d",
@@ -2586,11 +2589,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/IARA CORDENONSSI CAMARGO/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:01Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "68a7efcc-3adf-40f6-9b12-52fd7ebaf574",
@@ -2620,16 +2620,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/05468904000160/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnyNpMQCkyo_RdNysGzrSJJdsAl-q2UWd8KfkYmuZL_t3jfXbFLUEVh4eUJgdir3puFni8e1C5r9A4U1e3X2s0PSw==",
-      "ult_nsu": "000000000008233",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/IEFA - INSTITUTO EDUCACIONAL FRANCISCO ASSIS/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:02:04Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000008221",
-        "updated_at": "2026-06-17T17:44:01Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "4e32e6cb-b3cf-4f41-a35a-b6c3910afec0",
@@ -2662,7 +2658,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/IEFA - INSTITUTO EDUCACIONAL FRANCISCO ASSIS FILIAL UN2/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "5132992e-ae55-44e2-bde7-242b109b9982",
@@ -2695,7 +2693,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/IEFA - INSTITUTO EDUCACIONAL FRANCISCO ASSIS FILIAL UN3/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "7ac2a5cc-4cb7-4d67-a80c-190f79576b15",
@@ -2733,11 +2733,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/26711418000109/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnyB_Eq65OMNP_3JkneGr-ukcNXjUEwsDgsG_3yoHUoFDO48G4hZtAXyknPhipqnaxy4Lxw6yQ_rkd5-1YjEkyuKA==",
-      "ult_nsu": "000000000000013",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ILABORA EAD CORPORATIVO LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "8394fa8b-708a-4c57-97e8-2e599d735949",
@@ -2767,7 +2768,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/JEFERSOM ALVES DA CUNHA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "a45904ca-34f7-4e30-a072-691124b8332e",
@@ -2785,11 +2787,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/39958026000182/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnyLjrJhYdYOXKRp-xhTeGMrh_r9XrwwVGImj7YMUMmLKQ8Ene8IqZbYIVUWRIV_meeCIR89YKrzAGzbZy2CZKjLw==",
-      "ult_nsu": "000000000001814",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/JOCINEI MEIRELES/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "6c8766c1-e3f9-4d86-9939-2081dbc5920b",
@@ -2802,11 +2805,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/60995107000149/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnyoDYfrEwvBs59QTrf3iQyroCHfywNsEdzxrukae7ZvZNzT2ffXUtubvCHMXpJT6yt7oIGVEOD4I9P7Q6GH5jFPQ==",
-      "ult_nsu": "000000000000297",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/JULIANA REPRESENTACOES/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "2f2bda5a-3116-4bb2-b87b-cd941e131603",
@@ -2828,16 +2832,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/52087749000111/cert.pfx",
       "cert_password_enc": "gAAAAABqHxG6bTDvCZZriqZWt8azomV4fIpTphMLUlqS-koYIqurwDYNw2dxmtmvjHZ5QXndymlAWXSD-hd8j7rHGV-Rg6QTjg==",
-      "ult_nsu": "000000000015214",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Users/renato/Documents/52087749000111/",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:02:23Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000015184",
-        "updated_at": "2026-06-17T17:44:06Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "5f9e0dbd-706f-4122-9d99-adb29267e8de",
@@ -2855,16 +2855,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/52087749000383/cert.pfx",
       "cert_password_enc": "gAAAAABqMZb45LTgW3eyMnIevKDUhaqCfcbEVqM-YK2KhAhGyszIpGsgCBYT53EKEdstBer9_WrVeHIM8RMPxIeIsSZDAPzPTQ==",
-      "ult_nsu": "000000000012673",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Users/renato/Documents/",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:02:31Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000012652",
-        "updated_at": "2026-06-17T17:44:06Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "984cab99-c3c0-4e29-9a02-f7f93c23297b",
@@ -2885,7 +2881,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (04)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "33aec95c-beea-4fcb-a3ae-3e4ee90e617f",
@@ -2901,7 +2899,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (05)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "747b8e64-8ac5-4d3f-aab7-4a5784ffcc57",
@@ -2917,7 +2917,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (06)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "45af0b82-26b7-4c3a-918a-30f8e4f64972",
@@ -2938,7 +2940,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (07)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "39950680-3e9b-42f5-9e51-8020d2eeeaa9",
@@ -2959,7 +2963,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (08)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "6e02585e-5804-44ab-a37d-d1bdc32753a8",
@@ -2980,7 +2986,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (09)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "2f2ca34e-4f98-489e-95b0-cb73176fb47d",
@@ -3001,7 +3009,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (10)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "203efe66-4731-40e6-bdc8-446a063b9dd4",
@@ -3022,7 +3032,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (11)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "6d15b397-2238-4f76-9111-1d5bfbc014b6",
@@ -3038,7 +3050,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (13)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "32fcb0ba-4bf2-4337-adcd-873942a98602",
@@ -3059,7 +3073,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (14)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "0c7d0a63-c858-4898-97cb-e0544ef0d102",
@@ -3080,7 +3096,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (17)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "0f004165-11cc-4d7e-ae46-fe5fca302d34",
@@ -3101,7 +3119,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (18)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "a0d3443c-7fce-4725-99fb-2081b49a3499",
@@ -3122,7 +3142,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (19)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "61502d32-20f6-4a0e-bcf4-781bf55c81b9",
@@ -3143,7 +3165,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (20)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "780a3663-880d-4cf1-8f47-b0abb6993539",
@@ -3164,7 +3188,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (21)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "5ab8eaeb-2560-4907-ba9f-58f9d50963c6",
@@ -3185,7 +3211,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (22)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "c1a1cdd1-6ffd-46a8-b189-5c3b0bd59a19",
@@ -3206,7 +3234,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (23)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "e9d37079-33ba-463c-9ffb-72b1a3cf8191",
@@ -3227,7 +3257,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (24)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "8a28da01-4b97-4832-8d79-73d764fb1dc3",
@@ -3248,7 +3280,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (25)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "39dc92a7-bd97-47f7-9695-b191a1595941",
@@ -3269,7 +3303,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (26)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "e6e5de38-8c51-4523-9dd6-6dac151366e2",
@@ -3290,7 +3326,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (27)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "999fa26b-82af-47ed-94f4-4909f7d64df6",
@@ -3311,7 +3349,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (28)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "81f88682-0438-4ae1-9383-07423124c98b",
@@ -3332,7 +3372,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (29)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "807c4530-8bab-44ab-a8ce-8eb896cdb701",
@@ -3353,7 +3395,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (30)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "b6c6f94c-fa04-4076-aa36-84f50c7e29a4",
@@ -3374,7 +3418,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (31)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "cd1615b1-7e14-49a1-9a13-a45f54bf1974",
@@ -3395,7 +3441,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (32)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "afbd3f91-cdb7-48df-9672-856960bc0d11",
@@ -3420,7 +3468,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KARABET BAGDASARYAN (33)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "1be9db06-be3d-4720-b44b-49546f8f4794",
@@ -3453,7 +3503,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KMB COSMETICOS ARAÇATUBA LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "fb3351f3-7a0e-49cc-817a-a6946a50199f",
@@ -3486,7 +3538,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KMB COSMETICOS ARAÇATUBA LTDA - FILIAL BIRIGUI/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "72feb418-bd3d-442b-b3be-1a7f33bf7796",
@@ -3519,7 +3573,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KMB COSMETICOS CATANDUVA LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "df767791-fe95-4499-9d1a-a09cadf5c2b5",
@@ -3552,7 +3608,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KMB COSMETICOS JALES LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "890f2577-5c6c-49f3-9a69-004073aac2cf",
@@ -3586,11 +3644,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KMB COSMETICOS JALES LTDA - FILIAL FERNANDOPOLIS/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:07Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "99220186-1c6e-4b7e-9f3f-c09e8a51714f",
@@ -3615,7 +3670,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KMB COSMETICOS RIO PRETO LTDA - FL05/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "8e729a0b-8eaa-47d2-bb11-153f7f46ad37",
@@ -3636,7 +3693,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KMB DISTRIBUIDORA E COMERCIO LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "94b423ee-f063-430b-83ed-635a0c1e6466",
@@ -3652,7 +3711,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KMB PARTICIPACOES LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "75042e74-c1f0-44fe-9912-cb2dce85e5d0",
@@ -3681,7 +3742,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/KUDO RIO PRETO TRANSPORTES LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "136b02b3-989b-40bc-95a6-9fa3c1736aa7",
@@ -3694,11 +3757,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/61971557000164/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnypsBduMyHpZPaIaOHI2-wtLqjWk2JHWAnIFT_Nkgw3_h3URzAWXwZftY2LHn2_cP-gKeWxwFaxNr3rozuVUbjQg==",
-      "ult_nsu": "000000000000009",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LAOS ENGENHARIA E CONSULTORIA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "71c5e338-810b-4c7b-bc78-d97c4a64c9ba",
@@ -3716,16 +3780,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/19422251000192/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnyC0CH97EHxD7N7QdqyZD8HqV_G-CfxoZ3-MaSKh6yU3ExlorVICiDBwOTsfEqRuHECmEXcQPOH_BUlm-tSNNJtQ==",
-      "ult_nsu": "000000000000148",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LB DISTRIBUIDORA DE COSMETICOS RP LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:02:46Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000148",
-        "updated_at": "2026-06-17T17:44:07Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "0cf25e6f-a52c-482e-9383-0130fc88803a",
@@ -3741,7 +3801,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LEANDRO AFFINI BAGDASARYAN - EPP/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "20cea1eb-8b87-4119-8db4-9a3f67b03f0a",
@@ -3754,11 +3816,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/26096142000198/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnyol98opKbYsZRMeitDJBhgjeUY2pg76eeiccLA3wOS5BfzfOz10a3BHJGtsIt8SLAL15cgoOWw4hNyst31vWmEQ==",
-      "ult_nsu": "000000000000198",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LEANDRO PESSOA SOCIEDADE INDIVIDUAL DE ADVOCACIA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "59fb3251-fbca-42bb-9241-b05a35cea07c",
@@ -3779,7 +3842,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LISBOA E LOPES LANCHONETE LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "dbcf7e98-fa72-47f8-959e-1beb823afe97",
@@ -3801,11 +3866,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LLX LOCACAO DE MAQ/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:08Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "9b679785-abbd-450b-9349-a315ce6644a2",
@@ -3854,7 +3916,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LML LIMA LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "fc73f26c-0fa0-4213-8415-8e81796af4e9",
@@ -3880,11 +3944,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/18468931000184/cert.pfx",
       "cert_password_enc": "gAAAAABqGcny6Lj6HQzIEpyGta4XYMFaicrx8IYK2zSJZyeqU4l9MBzN9j-r-yTPxkW8FpCM7e2DCMCvTKA3twGWEYeZVOFuMQ==",
-      "ult_nsu": "000000000000053",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LOIS E CHIMELO EMPREEND IMOB/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "e0001d3c-497f-41e9-9aa4-71848f990e0b",
@@ -3914,11 +3979,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LPG ADMINISTRAÇÃO DE IMÓVEIS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:08Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "1e660d37-fc83-46f6-9e02-62e620600518",
@@ -3931,11 +3993,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/11316598000149/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnzTVRyZ15HzoSS5q2Q4Z6RmhHrcr61rSuJ-F0RcpIIXn9TdPdKNk3S-qCvsIg9JVOh7mqld-RfKlUsp0tfnTjSxg==",
-      "ult_nsu": "000000000000164",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LUA VIAGENS E TURISMO/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "8bbe87e9-d3e1-4789-87a4-20aba8b6cfd1",
@@ -3952,11 +4015,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LUCCA MATEUS BRAMBILA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:09Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "6b6c2572-97b8-4d4f-97fb-9030df6fd282",
@@ -3982,11 +4042,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LUIS FERNANDO RUIZ GOBBE - EPP/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:09Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "f23c55b5-025c-4db9-8de5-93eab97bdf9d",
@@ -4016,11 +4073,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/41929286000171/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnz7lCWyhVzzwwf_akPTAhdn5b7WFfLtl80TDi92nbUdfBIOQjtRoWqqqJlGGd0-0nGNLsteBtrz9EURnYTONnEag==",
-      "ult_nsu": "000000000001384",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/LUSA PET STORE LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "1a6efbef-147e-41e0-abbd-490b50e39833",
@@ -4038,16 +4096,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/44514926000170/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnz8mcH8QWtH3UoMPFoeS0f6C15ascI5z-YwjLgq7hGeQliXrr-3gF8Zg37oWHUqg4pOMrQbzeccYX0HwqKm84oug==",
-      "ult_nsu": "000000000003393",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/M.A. FAITA MADEIRAS LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:03:23Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000003390",
-        "updated_at": "2026-06-17T17:44:12Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "bb79c6b1-19dc-4408-ad00-5fab75c96c28",
@@ -4064,12 +4118,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MACH 1 AVIATION LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:03:31Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:12Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "44b95766-1f63-49c4-9de6-d1a51304ebde",
@@ -4086,11 +4136,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MACH 2 AVIATION LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:12Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "98a06244-9ec8-42fd-a7d1-9cf3c9961f58",
@@ -4124,7 +4171,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MACH 4 AVIATION LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "3c6ff740-e66f-4bf5-8767-defd5f58dd93",
@@ -4140,7 +4188,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MADEIREIRA RIO NORTE - F 05/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "0e10d3cd-895d-4837-8235-7c540a330d7b",
@@ -4173,7 +4223,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MARCIA AFFINI BAGDASARYAN/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "4a088f88-9966-437d-859e-d61fbf1948d5",
@@ -4195,7 +4247,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MARINA B. A. B. SESTITO LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "cf246fea-525b-475c-98ae-111065cc55ea",
@@ -4208,11 +4261,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/40382702000100/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnzdCIwTHKl_UM5DxcPqFGaOpXtZU9zgr7Msa1Th9y73gsMvfJOwW7fqoxv9cjZ9oRWSDM5r59y0k0wMT1jzbv1sg==",
-      "ult_nsu": "000000000000122",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MARINA GOBBE ESTÉTICA AVANÇADA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "371892ec-1071-4feb-aca1-20c1f8c06e18",
@@ -4234,11 +4288,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/49248824000174/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnzQg8NJEm24r_u9iU30mvyo7G82NQcIGxx6z6vfmBV1KYFN_CmoVupUAwGx13Bc2xMqgW6f4MEObhn8XrcLfHfZw==",
-      "ult_nsu": "000000000002816",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MASTER DIESEL BOMBAS INJETORAS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "72e41722-f794-48de-a38e-aff2e42f2241",
@@ -4268,7 +4323,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MCN NEGOCIOS IMOBILIARIOS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "2c783bb0-c50c-46e0-b3f8-e2334f8b530a",
@@ -4286,11 +4342,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/09191816000114/cert.pfx",
       "cert_password_enc": "gAAAAABqGcnzdeedtbYjQfSQRj2wbwuwqol7gUEVTJA7-wSHNJLOU7Prp4oJmBNUMFARiUG7XnnJcdsqGYc0U7K0oNiXF6HegA==",
-      "ult_nsu": "000000000000195",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MENDES E PRADO/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "f1278d34-9e0a-43e9-b6f8-d8e11f3a1e47",
@@ -4315,7 +4372,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MICROEMPREENDEDOR INDIVIDUAL E AUTONOMOS/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "6427a656-a2d9-468b-be60-fdff50e32007",
@@ -4332,7 +4391,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/MONTANARI REPRESENTAÇÕES COMERCIAIS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "7721efe3-76f2-446b-8999-18d5835f8f11",
@@ -4378,11 +4438,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/22881517000170/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn00gO1OMEq-3lY0x-tqheM_PE7AxBth0mUpjFH8UbBFfzRdwlPaUe3Qvp-ZM9TbYCXP4yaWuaE6twJIIOq6Gw51Q==",
-      "ult_nsu": "000000000000013",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/N-THERMO TESTES, PARECERES E PROJETOS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "133e6b24-1444-42c9-aa9d-2987e9a7e713",
@@ -4407,7 +4468,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/NIKKEY RIO PRETO LOGISTICA E TRANSPORTE LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "1c429f52-026a-4ded-8ed6-edc09b08268b",
@@ -4429,11 +4492,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/34500854000159/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn0vNUH0x1zNxDqmWBk4-Ozi_-wPjIHTnqZlUw5DNif5wdFObv02s3LGXYU6m_gUhgXy_ne5KAeb_AYkZRrNXZN6A==",
-      "ult_nsu": "000000000000001",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/NTC CONSULTORIA AGRONOMICA EIRELI/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "10a0119b-0b6a-480f-adc7-3bba3fc0e249",
@@ -4471,7 +4535,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/NTM ADMINISTRACAO DE IMOVEIS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "06e73afb-5bad-41c8-9a96-e3ef7b813adf",
@@ -4545,11 +4610,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/27595672000143/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn0KITLI8wvHrL9oHYrbFMsaVvyOaUcB5A8xruUNgFvJg11eBDchK5IHRm91vibmaW8Dg7ru0TpRx6v5FfmiaI1CA==",
-      "ult_nsu": "000000000000027",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/NW  COMERCIAL, IMPORTADORA E EXPORTADORA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "953ed165-22f2-4ffb-8da8-e40fee7142eb",
@@ -4562,16 +4628,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/49018492000131/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn0kwk_Xw1OzpPCK54VulNDcN6MKsyWk2ztSlj7Cn-KWDKUAzWHGQ9K58qsy05iYPZRqrPjf6d6gfo6QqJPkBYI0g==",
-      "ult_nsu": "000000000005109",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/OPTICAS AFA LTDA ME/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:04:14Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000005101",
-        "updated_at": "2026-06-17T17:44:19Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "50647143-e3a0-4313-911c-5e90a0aed041",
@@ -4584,11 +4646,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/13021112000170/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn0p4JK9gPGOsTfOdPdfOin9WYxHpOXyGpRr5usuV1Tp7JYTHItvXMM4gtdSLp8Mk2MKnNply-w7AfEukZM-q9j1A==",
-      "ult_nsu": "000000000000251",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/OSMAR DONIZETI DA SILVEIRA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "9e7e8905-5a26-455b-9a21-37d4b55d3355",
@@ -4601,11 +4664,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/22617394000164/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn0sctC0v5n3dRCOhyghbFXhKJIGji1uVsPD_kGgu_HVHQj0rZ-5dqrygipzfUBaNV3j8D2oCak23yWSfuBFplayw==",
-      "ult_nsu": "000000000000416",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/OV VISTORIAS AUTOMOTIVAS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "9958417b-23a5-407d-a542-25e077299623",
@@ -4627,11 +4691,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/62026920000136/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn0VHKpOeTzRKwZwQEwFXcEbGKla3xROwGrCb0EEhJAu-ce0f9WRWaBZwhDCuPW35JmG8jzFqZT_H47vi3TLHt9rA==",
-      "ult_nsu": "000000000000595",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/P&P FUNDAÇÕES ESPECIAIS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "f0926b72-4d80-4735-acd2-b6695951290d",
@@ -4653,7 +4718,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/PAPANI GESTÃO OPERACIONAL LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "f3d903fb-b30c-4be9-b066-26611e45da65",
@@ -4666,11 +4732,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/64590873000184/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn0bZi3yknfDMmnG76xuk8M964MxGu3y_y1izjRhdUSa1GO42hxrwBGjzPmaKmH6XvVpQfEVFipTTlDTrcBKlLTlw==",
-      "ult_nsu": "000000000000002",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/PARRA & PARA ESTUDIO DE PILATES LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "ff2eb869-4fa5-48cd-90e2-34716a6ea124",
@@ -4687,7 +4754,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/PARRA & PARRA BUNGEEBOX FRANQUEADORA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "bd3f465b-341d-46bb-b43b-37fea3fcaea5",
@@ -4721,16 +4789,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/11324257000115/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn0wP9gzxPOzSzWDfwimF3sgcZhJ81oMt1uZzW8kr5QGEpoVLo9vZgQmcUwMlfuf2OAdTgSAdhZ5n8Ex5NHsXUsCw==",
-      "ult_nsu": "000000000000352",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/PATRICIA R B ROMANCINI - TELECOMUNICAÇÕES/XML/NF-e",
       "ativo": true,
       "sefaz_cooldown_until": "",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000350",
-        "updated_at": "2026-06-17T17:44:35Z"
-      }
+      "month_scan_state": {}
     },
     {
       "id": "169c0621-83f7-4d84-a954-03911a1c36e2",
@@ -4747,7 +4811,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/PAULA CRISTINA CANIATO/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "52a21736-d894-4e63-9056-40d84ab8f621",
@@ -4772,7 +4837,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/PEDOTT & PEDOTT LTDA - FILIAL 02/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "b6ac6a55-1796-4d28-99b8-f02e25629474",
@@ -4802,16 +4869,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/05741274000155/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn078geFegWtuR9_wMh9ll-cMlaKOAk2VERMAFp99gnklXb4EVGhSM7ds2LCD9GtmkBo-WhIrC2H2fe4Ig81D1t2g==",
-      "ult_nsu": "000000000006430",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/PET SHOP MEDCAO RIO PRETO/XML/NF-e",
       "ativo": true,
       "sefaz_cooldown_until": "",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000006428",
-        "updated_at": "2026-06-17T17:44:35Z"
-      }
+      "month_scan_state": {}
     },
     {
       "id": "ffe2bf71-c969-4577-994d-888e98dc87b3",
@@ -4824,11 +4887,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/13778149000148/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn00EZZDQZGjGhkIcLxKadLW2pWvPKfJY06nPAmYBUHTajO2TWPhevLT9nIkRZbXP7PQppnfDlN1cg4G-lbMHYu_g==",
-      "ult_nsu": "000000000000436",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/PINHEIRO PRESTAÇÃO DE SERVIÇOS ELETRICOS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "a1d24511-25d5-4978-99b0-0f4ef077157f",
@@ -4841,16 +4905,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/43101347000133/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn0NnF-xMbaRGwg1s8a24_MGU_mf41bWQStOcFt7EQyf7zXBVDfscs8ZSeM0kU4GkljPeUNiGmR7nqPeAukCndpCg==",
-      "ult_nsu": "000000000000219",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/POP DRI COMERCIO DE PRODUTOS ALIMENTICIOS LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:04:50Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000219",
-        "updated_at": "2026-06-17T17:44:36Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "df7e6716-70bb-423e-856e-1156d1bdb054",
@@ -4863,11 +4923,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/16951298000155/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn1C4GsNayE5eFbl4SWPXHyr6KwS-Fdy4VA7IUeFcYhQifK92z5ZQKGSuCjIO7-TJ8ABHAkDL7r639C4GHdejHVcg==",
-      "ult_nsu": "000000000033332",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/PRATIK SERVIÇOS ADMINISTRATIVOS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "30e36348-9ad7-4e3e-8ed8-7ab003e10a1f",
@@ -4893,11 +4954,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/PROFUND ENGENHARIA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:36Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "72436369-10c8-4624-b074-b07be2af0a5f",
@@ -4923,11 +4981,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/63433294000165/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn1VHUJwIuCio4Q3mwfboMQqd7cDIu1YdthcckP1Kp6HF7f5zOlPEgMnEelSRDgNcFWYBtpD3ihMm6e9cQajg0ZJQ==",
-      "ult_nsu": "000000000000001",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/QUADROS ADMINISTRADORA DE FRANCHISING LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "46743eea-5fa0-4b7b-9e10-74b711f764bb",
@@ -4965,16 +5024,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/58529518000105/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn1s0u3j1AUSNeGncG18GkmWhh0b_ilud0Htmil1wjCZAdLkm4VEm0y4QUD4j59PUgi3tB8oOhexDIhGCbM4RBC9Q==",
-      "ult_nsu": "000000000001538",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/QUEIROZZ BEACH SPORT LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:05:08Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000001536",
-        "updated_at": "2026-06-17T17:44:37Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "da19ef00-fccd-4172-ac95-c78ce1b01208",
@@ -5024,11 +5079,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/61429424000160/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn15hCoNJ66rB33NmJrNHaE-l06mb2txI1wQIxZZZnSctL6sd7bzudT11p2zPaIm3orT5Z7lgURMWOBU8yErpxA6Q==",
-      "ult_nsu": "000000000000024",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/QUEIROZZ CALDEIRARIA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "7889e747-978d-4fb0-a4fe-05478703c2f0",
@@ -5049,7 +5105,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/REAL ALLIANCE ADMINISTRADORA DE BENS PROPRIOS LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "8541d68e-d7eb-4e97-8469-f91f7462740e",
@@ -5079,11 +5137,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/RENATA ANDREIA VILELA SEISCENTO/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:37Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "c15166ed-3339-4f4b-9195-2730829e276b",
@@ -5096,12 +5151,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/56126037000115/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn1ZBRW0An5WejMzkJZS-x-OtUKFPYqh8V_eiuIFXC5Zcd5zDdu0OmfBrCcFmhxB5F3jk3ZQSsZrsszo6Ztlt93Dw==",
-      "ult_nsu": "000000000003114",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/RESTAURANTE BRASILIDADE LTDA/XML/NF-e",
       "ativo": true,
       "month_scan_state": {},
-      "sefaz_cooldown_until": "2026-06-19T12:05:24Z"
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "cf39a459-26eb-495e-8787-6e09fc45edd9",
@@ -5114,11 +5169,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/58981593000102/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn1aXOLBGRAu7TnkVVuz69PYohYpMRzzBOK98ClbGVYk_octFgzjpzjP-IzD_O4A7kk5R-Usv0aCfWrqF2WJLlSRA==",
-      "ult_nsu": "000000000000466",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/RESTAURANTE SABOR DAS OLIVEIRAS/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "6e7f024c-92fc-4096-a8bc-64a21d560452",
@@ -5135,7 +5191,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/RIBEIRO CURY SOCIEDADE INDIVIDUAL DE ADVOCACIA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "0802d86f-8bd1-40e6-b82a-9f0c5e143860",
@@ -5173,11 +5230,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/RIBENE ADM DE IMOVEIS/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:57Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "afc98518-157f-4d72-8f81-b49555c52565",
@@ -5203,11 +5257,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/14599479000139/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn1P-Ol4l8Um_BV4jLRB9L9NRTtEuCJp4UXWQ10iPLL-A76h_DPWGmysIsyiIV3k4HI1GHYqlox3fYDRe_cDPglYw==",
-      "ult_nsu": "000000000000006",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/RIL ADMINISTRACAO DE IMOVEIS/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "b2accc32-a8be-4f2b-b965-ac25162ba54b",
@@ -5220,11 +5275,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/07306933000150/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn1Y99Dnh3KEqmS4aOsk64YxcQJ1xcWGFyQCg6aRrxDgraX0beRTgdAR6Xchs7xBpuT_bjmqTXFGqmeIw08CTFygw==",
-      "ult_nsu": "000000000000021",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/RIO PRETO PROJETOS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "e9b78a92-bf73-445f-9c59-02b15939667f",
@@ -5241,11 +5297,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SAO LUIZ ARTIGOS DE CACA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:58Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "e0deec4a-f26d-4f52-b3ac-7985d755b41f",
@@ -5295,11 +5348,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SENDIX COMERCIAL EXPORTADORA E IMPORTADORA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:58Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "a7bb03af-99ff-46e5-8892-ad5535cd2d9b",
@@ -5369,16 +5419,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/04437575000127/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn1Nd7ZnR79vC_99jNcs8RsbGfIOUn0dCLu8tydas2zpo8gLsBF6F5ayS3odOBZDP0MMycRHXgu9MhGEWxgF4W12w==",
-      "ult_nsu": "000000000219903",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SERDAL - FL 01 MATRIZ/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:05:56Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000219557",
-        "updated_at": "2026-06-17T17:44:59Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "f60352a9-8982-42a3-9caa-b8cd0e16a687",
@@ -5440,11 +5486,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SERDAL - FL 02 - BAZAR ALICE/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:59Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "f3e59c81-e30f-443d-9098-2b462addfcfd",
@@ -5506,11 +5549,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SERDAL - FL 03 - PAPELARIA CRIATIVA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:44:59Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "40c2785d-f681-4e3f-bd1e-3b589ff329cd",
@@ -5555,7 +5595,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SERVICE CODIFICACAO E AUTOMACAO INDUSTRIAL LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "f46db2e7-9204-49eb-a112-a57f5d8b6c48",
@@ -5568,11 +5610,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/31293542000123/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn2nrLNUeMSk-D0JyeorVNx7K5p-tvzyQsPozLv1LGBd8zm2O26nMg_OQkx6A9Oz_iTTRzFxsBezs5Ja9jIuSa_5A==",
-      "ult_nsu": "000000000000118",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SIDIMAR LUCIANO SARTI/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "705bcc8d-5b99-44b9-9a76-765fac15c53a",
@@ -5606,11 +5649,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SIGNARTEC COMERCIAL TECNICA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:45:00Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "24eefddf-6eb1-4f4c-ab32-ccbd9cd90ffe",
@@ -5632,11 +5672,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SNC NEGOCIOS IMOBILIARIOS LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:45:00Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "3c7b73aa-8232-489d-a440-6fcaf15c5fb9",
@@ -5658,11 +5695,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/02603252000130/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn2MqFXPyClENThLkXZpFBXtGbZ89hHCYCEvghEqELF2c7Z3B78znFoaUHbD-87dPRhDFUDznWWLDWlIm95VQG_pg==",
-      "ult_nsu": "000000000000662",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SOLESTACA FUNDACOES LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "73a87a5a-a18a-47fe-9e9d-858ef53cd591",
@@ -5700,11 +5738,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/51794088000100/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn2E_9ehIn-GnxBy_DGCY6kJmHfUo--RgBmQ1Z8JzhZ_Nd2ckZ7CHdjFKypQ5LSWPgMK7zeB2rrYv5MWPkBQpXN4g==",
-      "ult_nsu": "000000000000497",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SOLUX ENERGIA SOLAR LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "ec800a09-0e1f-4ccd-8c7f-fd9c44d7c0b6",
@@ -5737,7 +5776,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/STIVAL CONFECÇÕES LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "d3abfb13-9aaf-4151-a7de-67dc45fec14d",
@@ -5763,11 +5804,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/02256393000124/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn25JMc2xtPyoTphzTKOSIBPckKzjBHeSTUWC4opqSR3yyOhgLGteoRzVYCE53I9vSRxFoWvUtursWcr2IVfve_Dg==",
-      "ult_nsu": "000000000001396",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/STOKRIO ADMINISTRACAO/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "94ee897e-cb47-4b64-bab1-83a0b34db142",
@@ -5804,7 +5846,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SUZUKI CODIFICACOES INDUSTRIAIS LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "e5ed1a26-5352-4559-aceb-c634b023c536",
@@ -5837,7 +5881,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/SUZUKI CODIFICACOES INDUSTRIAIS LTDA - FL BH/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "47c37535-3bfd-433b-a447-865926915235",
@@ -5850,11 +5896,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/01517186000113/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn2U23RF-ciJHLnSy2kGgzR-JtupSlgqIJCKi90grC0jr834hPuCN7Nw2hL3bkMvVpmtFsKgEdkmgaESaE7I12cTg==",
-      "ult_nsu": "000000000022463",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/TAVARES & MIOLA MERCEARIA LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "0a5a9737-dd3e-485d-bfcf-c9348774d2e6",
@@ -5895,7 +5942,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/TESLA CAMPO GRANDE MARCAÇÕES INDUSTRIAIS LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "f9706c48-e58d-460a-a9df-0691d7426ba6",
@@ -5925,16 +5974,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/45609577000133/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn2Ou93r-QhN79-upXAM6tlr-_vN9MQGQArK-2cT6xNag2ZnfJn3T1pEwWM-niImMHXWgxMvbR6I0xIi0ETmYnVSQ==",
-      "ult_nsu": "000000000002941",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/TESLA JOINVILLE MARCACOES INDUSTRIAIS LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:06:35Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000002941",
-        "updated_at": "2026-06-17T17:45:49Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "b03b1d8e-e1e7-49c3-8165-270df6868009",
@@ -5979,7 +6024,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/TESLA TAUBATÉ MARCAÇÕES INDUSTRIAIS LTDA/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "fc34a677-7d0e-4de3-be13-72efe8ed4614",
@@ -5992,11 +6039,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/39904704000124/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn2TGC_OI3-ybsuZIqSz3tBaMpedRMicUCgHlXMMeIiLaiJOd_4OVLPpKS-6U6F5mJS9QXmSTSHfAhtMpECiZwxGg==",
-      "ult_nsu": "000000000000116",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/THIAGO MATHEUS - ODONTOLOGIA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "56b6d9ac-b6a5-45b0-a181-46298b8f01dd",
@@ -6013,7 +6061,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/THIAGO RIBEIRO ZANFORLIN SANTOS/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "f12d984d-d70e-416f-baac-5845496648e7",
@@ -6043,16 +6092,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/18229738000190/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn2tLnbr58VduB8lNuMVA9r78R1azX5MFgH1Jb0C7P27Llr7hWQP5hJuns2r6zbbwEm4KS3QS4xLnPQxSNYLtJNmQ==",
-      "ult_nsu": "000000000070525",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/TRIO RIO PRETO TRANSPORTE (01)/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:06:49Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000070489",
-        "updated_at": "2026-06-17T17:45:51Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "d4e1e954-f049-4c38-91aa-9054b1281c14",
@@ -6085,7 +6130,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/TRIO RIO PRETO TRANSPORTE (02)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "38458e95-0992-42fd-a88e-eac63421fdf8",
@@ -6110,7 +6157,9 @@
       "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/VANIA FERNANDA GRASSI MARTINS (02)/XML/NF-e",
-      "ativo": true
+      "ativo": true,
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "4bcacf2c-73f9-4c06-b250-09910d7f7f6b",
@@ -6152,16 +6201,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/10628498000195/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn21QHWShbUQWtKzWW83vL86fPEF-cJY1sOmN7VohG6XP94Yw5PeE43Z9wjX-dflr2sATmkKSdWuQTkOfe_0O-9yA==",
-      "ult_nsu": "000000000000050",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/VERDAZ/XML/NF-e",
       "ativo": true,
       "sefaz_cooldown_until": "",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000050",
-        "updated_at": "2026-06-17T17:45:51Z"
-      }
+      "month_scan_state": {}
     },
     {
       "id": "b5502531-8b8f-4b5b-9643-991f089c3c12",
@@ -6174,16 +6219,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/24796592000168/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn2qsVy5Y4BDiLmKzVjBNRXM-p5PCn_g_4mqn6ej_4WpEuhXINJTEFh1eDyfPn5HTD0zrj0zRhuOepD4kpRJMSuUQ==",
-      "ult_nsu": "000000000008530",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/VIDAL E LUCCA LTDA - EPP/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:07:00Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000008526",
-        "updated_at": "2026-06-17T17:45:51Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "5f699569-fabd-463e-bb42-41a2b5627a86",
@@ -6196,16 +6237,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/31678092000197/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn2U1ltCrPx45lVPdQOUqgM6Xdgv6CKWzMzsqSFHOhoGcdO60H8HvPOQfvNwUvoBXBNNjSO5HFA8-GNM553btBeHQ==",
-      "ult_nsu": "000000000000002",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/VIDAL SERVICOS MEDICOS SS LTDA/XML/NF-e",
       "ativo": true,
-      "sefaz_cooldown_until": "2026-06-19T12:07:08Z",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000002",
-        "updated_at": "2026-06-17T17:45:51Z"
-      }
+      "sefaz_cooldown_until": "",
+      "month_scan_state": {}
     },
     {
       "id": "d2e9ebc4-4da7-402f-ae2c-bbbf44545e70",
@@ -6218,11 +6255,12 @@
       "cnaes_secundarios": [],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/53211652000131/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn2yLHBppkYp8z7wKoYfjtCVVXsyCG5oBcGnsDYKYEOfw7YDpR96eVCgTKoCRN5pKyqzHest5JdChaaOSgXIsu2Gg==",
-      "ult_nsu": "000000000000303",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/WALDEMIR JESUS PAPA - ME/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {}
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "e1966ea6-624f-41e4-895b-f9ce13b54563",
@@ -6252,11 +6290,8 @@
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ZANINI TURISMO LTDA/XML/NF-e",
       "ativo": true,
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000000",
-        "updated_at": "2026-06-17T17:45:52Z"
-      }
+      "month_scan_state": {},
+      "sefaz_cooldown_until": ""
     },
     {
       "id": "8f8c1209-c271-46a6-83fe-30fa49c6cf82",
@@ -6350,16 +6385,12 @@
       ],
       "cert_path": "/Users/renato/Documents/Developement/automatic/nfe_dominio/certs/57308098000166/cert.pfx",
       "cert_password_enc": "gAAAAABqGcn3E9I81mVoOAej-ED-bZlCT8DEPXZDi717iDrwvqWUyk8O2hdnISygskrgM4yKo9gmBDyvYqy5TvrIJW-L4bz22A==",
-      "ult_nsu": "000000000000003",
+      "ult_nsu": "0",
       "tp_amb": "1",
       "pasta_destino": "/Volumes/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda/03 - EMPRESAS ATIVAS/ZOMN TECNOLOGIA LTDA/XML/NF-e",
       "ativo": true,
       "sefaz_cooldown_until": "",
-      "month_scan_state": {
-        "mes_ano": "2026-06",
-        "ult_nsu": "000000000000003",
-        "updated_at": "2026-06-17T17:45:52Z"
-      }
+      "month_scan_state": {}
     }
   ]
 }

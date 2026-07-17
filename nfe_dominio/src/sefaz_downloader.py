@@ -32,6 +32,65 @@ logger = logging.getLogger(__name__)
 NFE_NS  = "http://www.portalfiscal.inf.br/nfe"
 DIST_NS = "http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe"
 
+
+def _validar_nfe_entrada(xml_bytes: bytes, cnpj_cliente: str) -> bool:
+    """
+    Valida se o XML é uma NF-e de ENTRADA onde o cliente é o DESTINATÁRIO.
+    
+    Retorna True se:
+      - É NF-e modelo 55
+      - Cliente é destinatário (cnpj_dest)
+      - Cliente NÃO é emitente (cnpj_emit)
+    
+    Retorna False caso contrário (saída, resume, evento, etc).
+    """
+    import re as re_module
+    cnpj_cliente = re_module.sub(r"\D", "", str(cnpj_cliente or ""))
+    
+    try:
+        root = ET.fromstring(xml_bytes)
+        _t = f"{{{NFE_NS}}}"
+        
+        # Busca elemento infNFe (NF-e)
+        inf_nfe = root.find(f".//{_t}infNFe")
+        if inf_nfe is None:
+            return False  # Não é NF-e (pode ser evento, resumo, etc)
+        
+        # Verifica se é modelo 55
+        ide = root.find(f".//{_t}ide")
+        if ide is None:
+            return False
+        mod_elem = ide.find(f"{_t}mod")
+        if mod_elem is None or mod_elem.text != "55":
+            return False  # Não é modelo 55
+        
+        # Extrai CNPJ do emitente
+        emit = root.find(f".//{_t}emit")
+        if emit is None:
+            return False
+        cnpj_emit_elem = emit.find(f"{_t}CNPJ")
+        if cnpj_emit_elem is None:
+            cnpj_emit_elem = emit.find(f"{_t}CPF")
+        cnpj_emit = re_module.sub(r"\D", "", cnpj_emit_elem.text) if cnpj_emit_elem is not None else ""
+        
+        # Extrai CNPJ do destinatário
+        dest = root.find(f".//{_t}dest")
+        if dest is None:
+            return False  # NF-e sem destinatário
+        cnpj_dest_elem = dest.find(f"{_t}CNPJ")
+        if cnpj_dest_elem is None:
+            cnpj_dest_elem = dest.find(f"{_t}CPF")
+        cnpj_dest = re_module.sub(r"\D", "", cnpj_dest_elem.text) if cnpj_dest_elem is not None else ""
+        
+        # Valida se cliente é destinatário e não é emitente
+        eh_entrada = (cnpj_dest == cnpj_cliente) and (cnpj_emit != cnpj_cliente)
+        return eh_entrada
+        
+    except ET.ParseError:
+        return False
+    except Exception:
+        return False
+
 # Endpoints SEFAZ Nacional
 SEFAZ_URL = {
     "1": "https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx",
@@ -173,12 +232,23 @@ def baixar_nfes(
     cnpj = _apenas_digitos(cnpj)
     Path(output_dir).mkdir(parents=True, exist_ok=True)
 
+    nsu_inicial = str(ult_nsu or "0").zfill(15)
+
     # No modo mensal, permite retomada via ult_nsu e aumenta o limite.
     if mes_ano:
-        nsu_atual = str(ult_nsu or "0").zfill(15)
+        nsu_atual = nsu_inicial
         max_paginas = max(max_paginas, 200)
     else:
-        nsu_atual = str(ult_nsu).zfill(15)
+        nsu_atual = nsu_inicial
+
+    # Primeira consulta (NSU zero) tende a disparar cooldown se rodar agressivo em lote.
+    # Faz uma rodada mais conservadora e deixa continuidade para próximas execucoes.
+    if (not mes_ano) and nsu_inicial == "000000000000000":
+        try:
+            max_paginas_inicial = int(os.environ.get("NFE_SEFAZ_INITIAL_MAX_PAGINAS", "8"))
+        except Exception:
+            max_paginas_inicial = 8
+        max_paginas = max(1, min(max_paginas, max_paginas_inicial))
 
     # Reduz risco de cStat=656 em consultas longas, com pacing entre requisições.
     try:
@@ -192,12 +262,20 @@ def baixar_nfes(
     request_interval = monthly_interval if mes_ano else base_interval
     request_interval = max(0.0, min(request_interval, 10.0))
 
+    if (not mes_ano) and nsu_inicial == "000000000000000":
+        try:
+            initial_interval = float(os.environ.get("NFE_SEFAZ_INITIAL_REQUEST_INTERVAL_SECONDS", "1.8"))
+        except Exception:
+            initial_interval = 1.8
+        request_interval = max(request_interval, max(0.0, min(initial_interval, 15.0)))
+
     cert_pem = key_pem = None
     arquivos:   list[str] = []
     erros:      list[str] = []
     avisos:     list[str] = []
     notas_baixadas = 0
     ignoradas  = 0    # docs ignorados por não pertencerem ao mês filtrado
+    saidas_filtradas = 0  # NF-e de saída (cliente como emitente) que foram filtradas
     cooldown   = False  # True quando SEFAZ retorna 656 (rate-limit)
     scan_completo = False
 
@@ -327,6 +405,12 @@ def baixar_nfes(
                     ignoradas += 1
                     continue
 
+                # ── Filtro por entrada: cliente deve ser DESTINATÁRIO, não EMITENTE ──
+                if not _validar_nfe_entrada(xml_content, cnpj):
+                    saidas_filtradas += 1
+                    _log(f"NF-e de SAÍDA filtrada – NSU {nsu_doc} (cliente não é destinatário)")
+                    continue
+
                 try:
                     _salvar_doc(xml_content, schema_id, nsu_doc, output_dir, arquivos)
                     if "procNFe" in schema_id:
@@ -360,6 +444,7 @@ def baixar_nfes(
         "erros":          erros,
         "avisos":         avisos,
         "ignoradas":      ignoradas,
+        "saidas_filtradas": saidas_filtradas,
     }
 
 

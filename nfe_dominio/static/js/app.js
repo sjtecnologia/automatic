@@ -77,11 +77,24 @@ function app() {
     // ── Processing ─────────────────────────────────────────────
     pastaXml:   '',
     processClienteCnpj: '',
+    processLoteMesAno: '',
     encoding:   'cp1252',
     processing: false,
+    processingMode: '',
+    processingProgress: 0,
+    processingProgressTimer: null,
     reviewActive: false,
     reviewSaving: false,
     reviewSuggesting: false,
+    reviewFilters: {
+      atualZero: false,
+      cliente: '',
+      fornecedor: '',
+      produto: '',
+      nf: '',
+      ncm: '',
+      cfop: '',
+    },
     result:     null,
     dragOver:   false,
 
@@ -120,12 +133,13 @@ function app() {
     iaGerarRegrasLoading: false,
 
     // ── Configurações ──────────────────────────────────────────────
-    settings: { pasta_base_downloads: '' },
+    settings: { pasta_base_downloads: '', pasta_base_certificados: '' },
     settingsLoading: false,
     settingsSaving: false,
     folderPickerUnavailable: false,
     settingsErr: '',
     settingsFormPastaBase: '',
+    settingsFormPastaBaseCert: '',
 
     // ── Clientes ──────────────────────────────────────────────
     clientes:      [],
@@ -207,9 +221,17 @@ function app() {
     certUploadErro: '',
     certUploadSucesso: '',
       certAutoBasePath: '',
+      certAutoLocalFiles: [],
       certAutoLocalFolderLabel: '',
       certAutoScanning: false,
       certAutoApplying: false,
+      certAutoScanId: 0,
+      certAutoCancelRequested: false,
+      certAutoStage: '',
+      certAutoProgressCurrent: 0,
+      certAutoProgressTotal: 0,
+      certAutoServerStage: '',
+      certAutoServerProgress: 0,
       certAutoCandidates: [],
       certAutoWarnings: [],
       certAutoInfo: '',
@@ -229,6 +251,9 @@ function app() {
     async init() {
       await this.authCheck();
       if (!this.authUser) return;
+      if (!this.processLoteMesAno) {
+        this.processLoteMesAno = new Date().toISOString().slice(0, 7);
+      }
       this.page = this.firstAccessiblePage();
       this.loadUiPrefs();
       if (this.hasPermission('dashboard.view')) await this.loadStats();
@@ -446,6 +471,57 @@ function app() {
 
       this.saveUiPrefs();
       this.loadIaMetricas();
+    },
+
+    certAutoBaseStorageKey() {
+      const user = (this.authUser && this.authUser.username) ? String(this.authUser.username) : 'anon';
+      return `nfe_dominio_cert_auto_base_${user}`;
+    },
+
+    _isAbsolutePath(value) {
+      const v = String(value || '').trim();
+      if (!v) return false;
+      if (v.startsWith('/') || v.startsWith('\\\\')) return true;
+      if (v.startsWith('~/')) return true;
+      return /^[A-Za-z]:[\\/]/.test(v);
+    },
+
+    _persistCertAutoBasePath(value) {
+      const val = String(value || '').trim();
+      if (!val || !this._isAbsolutePath(val)) return;
+      const key = this.certAutoBaseStorageKey();
+      try {
+        localStorage.setItem(key, val);
+      } catch (e) {
+        // ignora indisponibilidade de storage
+      }
+      try {
+        sessionStorage.setItem(key, val);
+      } catch (e) {
+        // ignora indisponibilidade de storage
+      }
+    },
+
+    _resolveDefaultCertAutoBasePath() {
+      const fromSettingsCert = String(this.settingsFormPastaBaseCert || this.settings.pasta_base_certificados || '').trim();
+      if (this._isAbsolutePath(fromSettingsCert)) return fromSettingsCert;
+
+      const key = this.certAutoBaseStorageKey();
+      try {
+        const fromLocal = String(localStorage.getItem(key) || '').trim();
+        if (this._isAbsolutePath(fromLocal)) return fromLocal;
+      } catch (e) {
+        // ignora indisponibilidade de storage
+      }
+      try {
+        const fromSession = String(sessionStorage.getItem(key) || '').trim();
+        if (this._isAbsolutePath(fromSession)) return fromSession;
+      } catch (e) {
+        // ignora indisponibilidade de storage
+      }
+
+      const fromDownloads = String(this.settingsFormPastaBase || this.settings.pasta_base_downloads || '').trim();
+      return this._isAbsolutePath(fromDownloads) ? fromDownloads : '';
     },
 
 
@@ -769,6 +845,70 @@ function app() {
       }
     },
 
+    async processarLote() {
+      const mesAno = String(this.processLoteMesAno || '').trim();
+      if (!/^\d{4}-\d{2}$/.test(mesAno)) {
+        this.result = { ok: false, message: 'Informe o ano-mês no formato AAAA-MM.' };
+        return;
+      }
+
+      this.processScreen = 'operacao';
+      this.processing = true;
+      this.startProcessingProgress('lote');
+      this.result = null;
+      try {
+        const payload = {
+          mes_ano: mesAno,
+          encoding: this.encoding,
+        };
+        this.result = await this.requestApiWithFallback(
+          ['/api/processar/lote/previa'],
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          }
+        );
+        if (this.result.ok) {
+          if (this.result.preparacao || Array.isArray(this.result.review_rows)) {
+            this.prepareReviewRows();
+          }
+        }
+      } catch (e) {
+        this.result = { ok: false, message: 'Erro de conexão: ' + e.message };
+      } finally {
+        this.processing = false;
+        this.stopProcessingProgress();
+      }
+    },
+
+    startProcessingProgress(mode) {
+      this.stopProcessingProgress();
+      this.processingMode = mode || '';
+      this.processingProgress = mode === 'lote' ? 8 : 18;
+      if (mode !== 'lote') return;
+      this.processingProgressTimer = setInterval(() => {
+        const current = Number(this.processingProgress || 0);
+        const next = current < 45
+          ? current + 7
+          : current < 72
+            ? current + 4
+            : current < 90
+              ? current + 2
+              : current;
+        this.processingProgress = Math.min(next, 90);
+      }, 450);
+    },
+
+    stopProcessingProgress() {
+      if (this.processingProgressTimer) {
+        clearInterval(this.processingProgressTimer);
+        this.processingProgressTimer = null;
+      }
+      this.processingMode = '';
+      this.processingProgress = 0;
+    },
+
     async aplicarPastaClienteProcesso() {
       const c = this.clientes.find(x => x.cnpj === this.processClienteCnpj);
       if (c && c.pasta_destino) {
@@ -836,14 +976,64 @@ function app() {
         motivo_sugerido: row.motivo_sugerido || row.motivo_atual || '',
         modo_sugerido: row.modo_sugerido || 'regras',
         sugestao_feedback: row.sugestao_feedback || '',
+        _sugerindo: false,
       }));
+      this.resetReviewFilters();
       this.reviewActive = true;
       this.processScreen = 'revisao';
+    },
+
+    resetReviewFilters() {
+      this.reviewFilters = {
+        atualZero: false,
+        cliente: '',
+        fornecedor: '',
+        produto: '',
+        nf: '',
+        ncm: '',
+        cfop: '',
+      };
+    },
+
+    filteredReviewRows() {
+      if (!this.result || !Array.isArray(this.result.review_rows)) return [];
+      const filters = this.reviewFilters || {};
+      const cliente = String(filters.cliente || '').trim().toLowerCase();
+      const fornecedor = String(filters.fornecedor || '').trim().toLowerCase();
+      const produto = String(filters.produto || '').trim().toLowerCase();
+      const nf = String(filters.nf || '').trim().toLowerCase();
+      const ncm = String(filters.ncm || '').trim().toLowerCase();
+      const cfop = String(filters.cfop || '').trim().toLowerCase();
+      const atualZero = !!filters.atualZero;
+
+      return this.result.review_rows.filter((row) => {
+        if (atualZero && Number(row.acumulador_atual || 0) !== 0) return false;
+        if (cliente) {
+          const clienteText = `${row.process_cliente_razao || ''} ${row.process_cliente_cnpj || ''}`.toLowerCase();
+          if (!clienteText.includes(cliente)) return false;
+        }
+        if (fornecedor) {
+          const fornecedorText = `${row.razao_social || ''} ${row.cliente_cnpj || ''}`.toLowerCase();
+          if (!fornecedorText.includes(fornecedor)) return false;
+        }
+        if (produto && !String(row.produto || '').toLowerCase().includes(produto)) return false;
+        if (nf) {
+          const nfText = `${row.n_nf || ''} ${row.item_indice || ''}`.toLowerCase();
+          if (!nfText.includes(nf)) return false;
+        }
+        if (ncm && !String(row.ncm || '').toLowerCase().includes(ncm)) return false;
+        if (cfop && !String(row.cfop || '').toLowerCase().includes(cfop)) return false;
+        return true;
+      });
     },
 
     reviewRowsChanged() {
       if (!this.result || !Array.isArray(this.result.review_rows)) return [];
       return this.result.review_rows.filter((row) => String(row.acumulador_novo ?? '') !== String(row.acumulador_atual ?? ''));
+    },
+
+    filteredReviewRowsChanged() {
+      return this.filteredReviewRows().filter((row) => String(row.acumulador_novo ?? '') !== String(row.acumulador_atual ?? ''));
     },
 
     reviewHasMissingReason() {
@@ -858,14 +1048,20 @@ function app() {
       if (!row || row._sugerindo || !row.cfop) return;
       const accAntes = String(row.acumulador_novo ?? '');
       const motivoAntes = String(row.motivo_sugerido || '');
+      const tinhaAjusteManual = String(row.acumulador_novo ?? '') !== String(row.acumulador_atual ?? '');
       row._sugerindo = true;
       row.sugestao_feedback = '';
+      
+      // Limpar sugestão anterior ao iniciar nova busca
+      row.acumulador_novo = '';
+      row.motivo_ajuste = '';
+      
       try {
         const resp = await fetch('/api/processar/sugerir-ajuste', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            cliente_cnpj: this.result?.cliente_cnpj || this.processClienteCnpj || '',
+            cliente_cnpj: row.process_cliente_cnpj || this.result?.cliente_cnpj || this.processClienteCnpj || '',
             cnpj: row.cliente_cnpj || this.processClienteCnpj || '',
             razao_social: row.razao_social || '',
             cfop: row.cfop || '',
@@ -882,11 +1078,22 @@ function app() {
         row.acumulador_sugerido = data.acumulador_sugerido;
         row.motivo_sugerido = data.motivo_sugerido || '';
         row.modo_sugerido = data.modo || 'regras';
-        // O campo acumulador_novo NUNCA é alterado pelo botão IA.
-        // O usuário controla o valor; a IA só mostra sugestão como referência.
-        if (!String(row.motivo_ajuste || '').trim()) {
-          row.motivo_ajuste = data.motivo_sugerido || '';
+        
+        // Sempre preencher com a nova sugestão
+        if (data.acumulador_sugerido !== undefined && data.acumulador_sugerido !== null) {
+          row.acumulador_novo = data.acumulador_sugerido;
         }
+        row.motivo_ajuste = (data.motivo_sugerido || '').replace(/^\[[^\]]+\]\s*/, '');
+        
+        const modoLabel = data.modo === 'github'
+          ? 'GitHub Models'
+          : data.modo === 'ollama'
+            ? 'Ollama'
+            : data.modo === 'heuristica'
+              ? 'Heurística'
+              : 'Regras';
+        row.sugestao_feedback = `Sugestão ${data.acumulador_sugerido} aplicada via ${modoLabel}.`;
+        
         if (data.aviso) {
           this.result = { ...(this.result || {}), message: data.aviso };
         }
@@ -912,6 +1119,7 @@ function app() {
       this.reviewSaving = true;
       try {
         const ajustes = ajustados.map((row) => ({
+          process_cliente_cnpj: row.process_cliente_cnpj || this.processClienteCnpj || '',
           // Compat legado: cliente_cnpj no ajuste representa o fornecedor da linha.
           cliente_cnpj: row.cliente_cnpj || '',
           cnpj: row.cliente_cnpj || this.processClienteCnpj || '',
@@ -1414,8 +1622,9 @@ function app() {
       try {
         const r = await fetch('/api/settings').then(r => r.json());
         if (r.ok) {
-          this.settings = r.settings || { pasta_base_downloads: '' };
+          this.settings = r.settings || { pasta_base_downloads: '', pasta_base_certificados: '' };
           this.settingsFormPastaBase = this.settings.pasta_base_downloads || '';
+          this.settingsFormPastaBaseCert = this.settings.pasta_base_certificados || '';
         } else {
           this.settingsErr = r.erro || 'Erro ao carregar configurações.';
         }
@@ -1437,6 +1646,7 @@ function app() {
       this.settingsSaving = true;
       this.settingsErr = '';
       const pastaBase = String(this.settingsFormPastaBase || '').trim();
+      const pastaBaseCert = String(this.settingsFormPastaBaseCert || '').trim();
       
       if (!pastaBase) {
         this.settingsErr = 'Informe a pasta base para downloads.';
@@ -1448,11 +1658,19 @@ function app() {
         const r = await fetch('/api/settings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pasta_base_downloads: pastaBase }),
+          body: JSON.stringify({
+            pasta_base_downloads: pastaBase,
+            pasta_base_certificados: pastaBaseCert,
+          }),
         }).then(r => r.json());
 
         if (r.ok) {
           this.settings = r.settings || {};
+          this.settingsFormPastaBase = this.settings.pasta_base_downloads || '';
+          this.settingsFormPastaBaseCert = this.settings.pasta_base_certificados || '';
+          if (this.settingsFormPastaBaseCert.trim()) {
+            this._persistCertAutoBasePath(this.settingsFormPastaBaseCert);
+          }
           this.saveMsg = 'Configurações salvas com sucesso.';
           this.saveOk = true;
           setTimeout(() => { this.saveMsg = ''; }, 3000);
@@ -1525,9 +1743,16 @@ function app() {
       this.certUploadSucesso = '';
       this.certUploadEnviando = false;
       this.certAutoBasePath = '';
+      this.certAutoLocalFiles = [];
       this.certAutoLocalFolderLabel = '';
       this.certAutoErr = '';
       this.certAutoInfo = '';
+      this.certAutoCancelRequested = false;
+      this.certAutoStage = '';
+      this.certAutoProgressCurrent = 0;
+      this.certAutoProgressTotal = 0;
+      this.certAutoServerStage = '';
+      this.certAutoServerProgress = 0;
       this.certAutoWarnings = [];
       this.certAutoCandidates = [];
 
@@ -1548,65 +1773,374 @@ function app() {
       }
     },
 
-    certAutoPickLocalFolder() {
-      if (this.certAutoScanning) return;
-      if (this.$refs && this.$refs.certAutoLocalFolderInput) {
+    certAutoPrepareLocalFolderPick(event) {
+      this.certAutoErr = '';
+
+      if (this.certAutoApplying) {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault();
+        this.certAutoErr = 'Aguarde a importação automática terminar para escolher outra pasta.';
+        return;
+      }
+
+      if (!(this.$refs && this.$refs.certAutoLocalFolderInput)) {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault();
+        this.certAutoErr = 'Não foi possível abrir o seletor local neste navegador. Tente atualizar a página.';
+        return;
+      }
+
+      try {
+        // Permite selecionar a mesma pasta novamente e disparar novo change.
         this.$refs.certAutoLocalFolderInput.value = '';
-        this.$refs.certAutoLocalFolderInput.click();
+      } catch (e) {
+        // Alguns navegadores bloqueiam limpar value; segue com abertura mesmo assim.
       }
     },
 
-    certAutoLocalFolderChanged(event) {
-      const files = Array.from(event?.target?.files || []);
-      if (!files.length) return;
-      const firstRel = String(files[0].webkitRelativePath || '').trim();
-      const rootFolder = firstRel ? firstRel.split('/')[0] : '';
-      this.certAutoLocalFolderLabel = rootFolder || 'Pasta local selecionada';
-      this.certAutoBasePath = rootFolder || '';
+    async certAutoPickLocalFolder(event) {
+      this.certAutoErr = '';
+      this.certAutoPrepareLocalFolderPick(event);
+      if (this.certAutoErr) return;
+
+      // Inicia uma nova seleção limpando contexto anterior.
+      this.certAutoLocalFiles = [];
+      this.certAutoWarnings = [];
+      this.certAutoCandidates = [];
+      this.certAutoCancelRequested = false;
+      this.certAutoScanning = true;
+      this.certAutoStage = 'Aguardando seleção da pasta local...';
+      this.certAutoProgressCurrent = 0;
+      this.certAutoProgressTotal = 0;
+      this.certAutoServerStage = 'Aguardando envio para o servidor...';
+      this.certAutoServerProgress = 0;
+
+      try {
+        if (window && typeof window.showDirectoryPicker === 'function') {
+          const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+          const rootName = String((dirHandle && dirHandle.name) || '').trim() || 'Pasta local selecionada';
+          this.certAutoLocalFolderLabel = rootName;
+          this.certAutoBasePath = '';
+          this.certAutoStage = 'Lendo arquivos da pasta selecionada...';
+          this.certAutoProgressCurrent = 0;
+          this.certAutoProgressTotal = 0;
+          this.certAutoServerStage = 'Aguardando envio para o servidor...';
+          this.certAutoServerProgress = 0;
+          this.certAutoInfo = `Pasta selecionada: ${rootName}. Lendo arquivos...`;
+          const picked = await this._readCertAutoDirectoryHandle(dirHandle, rootName);
+          await this.certAutoHandleLocalFiles(picked, rootName);
+          return;
+        }
+
+        this._openLegacyCertFolderPicker();
+      } catch (e) {
+        if (String(e && e.name) === 'AbortError' || this._isCertAutoCancelledError(e)) {
+          this.certAutoScanning = false;
+          this.certAutoStage = '';
+          this.certAutoServerStage = '';
+          this.certAutoServerProgress = 0;
+          if (this._isCertAutoCancelledError(e)) {
+            this.certAutoInfo = 'Processo cancelado.';
+          }
+          return;
+        }
+        try {
+          this._openLegacyCertFolderPicker();
+        } catch (fallbackErr) {
+          this.certAutoErr = `O navegador bloqueou a abertura do seletor local. Tente novamente. (${String(e)})`;
+          this.certAutoScanning = false;
+          this.certAutoStage = '';
+          this.certAutoServerStage = '';
+          this.certAutoServerProgress = 0;
+        }
+      }
     },
 
+    _isCertAutoCancelledError(error) {
+      const msg = String(error || '');
+      return msg.includes('CERT_AUTO_CANCELLED');
+    },
 
+    certAutoCancelProcess() {
+      this.certAutoCancelRequested = true;
+      this.certAutoStage = 'Cancelando processamento local...';
+      this.certAutoServerStage = 'Cancelando...';
+      this.certAutoServerProgress = 0;
+      this.certAutoInfo = 'Cancelamento solicitado.';
+    },
 
-    async certAutoScan() {
-      if (!this.certAutoBasePath.trim()) return;
+    _openLegacyCertFolderPicker() {
+      const input = this.$refs && this.$refs.certAutoLocalFolderInput;
+      if (!input) {
+        this.certAutoErr = 'Não foi possível abrir o seletor local neste navegador. Tente atualizar a página.';
+        return;
+      }
+      try {
+        input.value = '';
+      } catch (e) {
+        // sem impacto funcional
+      }
+      if (typeof input.showPicker === 'function') {
+        input.showPicker();
+      } else {
+        input.click();
+      }
+    },
+
+    async _readCertAutoDirectoryHandle(dirHandle, rootName = '') {
+      const out = [];
+      const basePrefix = String(rootName || '').trim() || 'Pasta local selecionada';
+      const relevantExt = new Set(['.pdf', '.pfx', '.p12', '.txt', '.doc', '.docx']);
+      const maxRelevantFiles = 8000;
+      let seenFiles = 0;
+      let keptFiles = 0;
+      let limitReached = false;
+
+      const walk = async (handle, prefix = '') => {
+        if (this.certAutoCancelRequested) {
+          throw new Error('CERT_AUTO_CANCELLED');
+        }
+        for await (const [, entry] of handle.entries()) {
+          if (this.certAutoCancelRequested) {
+            throw new Error('CERT_AUTO_CANCELLED');
+          }
+          if (limitReached) return;
+
+          if (entry.kind === 'file') {
+            seenFiles += 1;
+            const name = String(entry.name || '').toLowerCase();
+            const dotIdx = name.lastIndexOf('.');
+            const ext = dotIdx >= 0 ? name.slice(dotIdx) : '';
+            if (!relevantExt.has(ext)) {
+              if (seenFiles <= 20 || seenFiles % 500 === 0) {
+                this.certAutoStage = `Lendo arquivos... ${seenFiles} verificados, ${keptFiles} relevantes`;
+                this.certAutoProgressCurrent = keptFiles;
+                this.certAutoProgressTotal = 0;
+              }
+              continue;
+            }
+
+            const file = await entry.getFile();
+            const relPath = prefix ? `${prefix}/${file.name}` : file.name;
+            out.push({ file, relPath });
+            keptFiles += 1;
+            if (keptFiles <= 20 || keptFiles % 100 === 0) {
+              this.certAutoStage = `Lendo arquivos relevantes... (${keptFiles})`;
+              this.certAutoProgressCurrent = keptFiles;
+              this.certAutoProgressTotal = 0;
+            }
+
+            if (keptFiles >= maxRelevantFiles) {
+              limitReached = true;
+              this.certAutoWarnings = [
+                ...this.certAutoWarnings,
+                `Limite de ${maxRelevantFiles} arquivos relevantes atingido. Refine a pasta para acelerar o processamento.`,
+              ];
+              return;
+            }
+            continue;
+          }
+          if (entry.kind === 'directory') {
+            const next = prefix ? `${prefix}/${entry.name}` : entry.name;
+            await walk(entry, next);
+          }
+        }
+      };
+
+      await walk(dirHandle, basePrefix);
+      return out;
+    },
+
+    async certAutoHandleLocalFiles(filesInput, rootFolderHint = '') {
+      this.certAutoErr = '';
+      this.certAutoInfo = 'Processando pasta selecionada...';
+      this.certAutoWarnings = [];
+      this.certAutoCandidates = [];
+      this.certAutoStage = 'Processando pasta selecionada...';
+      this.certAutoServerStage = 'Aguardando envio para o servidor...';
+      this.certAutoServerProgress = 0;
+
+      const normalized = Array.from(filesInput || []).map((item) => {
+        if (item && item.file && item.relPath) {
+          return { file: item.file, relPath: String(item.relPath || item.file.name || '') };
+        }
+        const f = item;
+        const rel = String((f && f.webkitRelativePath) || (f && f.name) || '').trim();
+        return { file: f, relPath: rel };
+      }).filter((it) => it.file && it.relPath);
+
+      if (!normalized.length) {
+        this.certAutoScanning = false;
+        this.certAutoStage = '';
+        this.certAutoServerStage = '';
+        this.certAutoServerProgress = 0;
+        return;
+      }
+
+      const firstRel = String(normalized[0].relPath || '').trim();
+      const inferredRoot = firstRel ? firstRel.split('/')[0] : '';
+      const rootFolder = String(rootFolderHint || inferredRoot || 'Pasta local selecionada').trim();
+      this.certAutoLocalFolderLabel = rootFolder || 'Pasta local selecionada';
+      this.certAutoLocalFiles = normalized;
+      this.certAutoBasePath = '';
+      this.certAutoProgressCurrent = normalized.length;
+      this.certAutoProgressTotal = normalized.length;
+      await this.certAutoScanLocal({ autoImport: true });
+    },
+
+    async certAutoLocalFolderChanged(event) {
+      const files = Array.from(event?.target?.files || []);
+      try {
+        if (event && event.target) event.target.value = '';
+      } catch (e) {
+        // sem impacto funcional se não conseguir limpar
+      }
+      await this.certAutoHandleLocalFiles(files);
+    },
+
+    _applyCertAutoScanResult(r) {
+      const candidatos = (r.clientes || []).filter(c => c.ja_cadastrado && c.cert_encontrado);
+      this.certAutoCandidates = candidatos.map(c => ({ ...c }));
+      this.certAutoWarnings = r.avisos || [];
+      const semSenha = candidatos.filter(c => !c.cert_senha).length;
+      this.certAutoInfo = `${candidatos.length} cliente(s) cadastrados com certificado encontrado. ${semSenha} sem senha detectada (nome/TXT/DOC/DOCX).`;
+      return candidatos;
+    },
+
+    async certAutoScanLocal(opcoes = {}) {
+      const autoImport = !!(opcoes && opcoes.autoImport);
+      const files = Array.from(this.certAutoLocalFiles || []);
+      if (!files.length) {
+        this.certAutoErr = 'Selecione a pasta local para varrer certificados.';
+        return;
+      }
+
+      const scanId = ++this.certAutoScanId;
+
       this.certAutoErr = '';
       this.certAutoInfo = '';
       this.certAutoWarnings = [];
       this.certAutoCandidates = [];
+      this.certAutoStage = 'Preparando arquivos para envio...';
+      this.certAutoProgressCurrent = 0;
+      this.certAutoProgressTotal = files.length;
+      this.certAutoServerStage = 'Aguardando envio para o servidor...';
+      this.certAutoServerProgress = 5;
       this.certAutoScanning = true;
       try {
-        const r = await fetch('/api/clientes/importar/scan', {
+        const fd = new FormData();
+        files.forEach((entry, idx) => {
+          if (this.certAutoCancelRequested) {
+            throw new Error('CERT_AUTO_CANCELLED');
+          }
+          const f = entry && entry.file ? entry.file : entry;
+          const rel = entry && entry.relPath ? entry.relPath : String((f && f.webkitRelativePath) || (f && f.name) || '');
+          if (!f || !f.name) return;
+          fd.append('files', f, f.name);
+          fd.append('rel_paths', rel);
+
+          const current = idx + 1;
+          if (current <= 20 || current % 100 === 0 || current === files.length) {
+            this.certAutoStage = `Preparando envio... (${current}/${files.length})`;
+            this.certAutoProgressCurrent = current;
+            this.certAutoProgressTotal = files.length;
+          }
+        });
+
+        this.certAutoStage = `Enviando arquivos para varredura... (${files.length})`;
+        this.certAutoServerStage = 'Enviando arquivos para o servidor...';
+        this.certAutoServerProgress = 20;
+
+        const r = await fetch('/api/clientes/importar/scan-upload', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ base_path: this.certAutoBasePath }),
+          body: fd,
         }).then(x => x.json());
 
+        if (scanId !== this.certAutoScanId) return;
+
         if (!r.ok) {
-          this.certAutoErr = r.erro || 'Erro ao varrer pastas de certificados.';
+          this.certAutoErr = r.erro || 'Erro ao varrer pasta local de certificados.';
+          this.certAutoStage = '';
+          this.certAutoServerStage = 'Erro no processamento do servidor.';
+          this.certAutoServerProgress = 100;
           return;
         }
 
-        const candidatos = (r.clientes || []).filter(c => c.ja_cadastrado && c.cert_encontrado);
-        this.certAutoCandidates = candidatos.map(c => ({ ...c }));
-        this.certAutoWarnings = r.avisos || [];
-        const semSenha = candidatos.filter(c => !c.cert_senha).length;
-        this.certAutoInfo = `${candidatos.length} cliente(s) cadastrados com certificado encontrado. ${semSenha} sem senha detectada no nome do arquivo.`;
+        this.certAutoStage = 'Analisando certificados e aplicando resultados...';
+        this.certAutoServerStage = 'Analisando certificados no servidor...';
+        this.certAutoServerProgress = 65;
+        const candidatos = this._applyCertAutoScanResult(r);
+        if (this.certAutoLocalFolderLabel) {
+          this.certAutoInfo = `${this.certAutoInfo} Origem local: ${this.certAutoLocalFolderLabel}.`;
+        }
+
+        if (autoImport) {
+          const comSenha = candidatos.filter(c => !!String(c.cert_senha || '').trim());
+          if (comSenha.length > 0) {
+            this.certAutoServerStage = 'Importando certificados com senha detectada...';
+            this.certAutoServerProgress = 85;
+            this.certAutoInfo += ` Iniciando importação automática de ${comSenha.length} certificado(s) com senha detectada...`;
+            await this.certAutoImportar({ somenteComSenha: true });
+          }
+        }
       } catch (e) {
-        this.certAutoErr = String(e);
+        if (scanId !== this.certAutoScanId) return;
+        if (this._isCertAutoCancelledError(e)) {
+          this.certAutoInfo = 'Processo cancelado.';
+          this.certAutoErr = '';
+          this.certAutoStage = '';
+          this.certAutoServerStage = 'Cancelado.';
+          this.certAutoServerProgress = 0;
+        } else {
+          this.certAutoErr = String(e);
+          this.certAutoStage = '';
+          this.certAutoServerStage = 'Erro no processamento do servidor.';
+          this.certAutoServerProgress = 100;
+        }
       } finally {
+        if (scanId !== this.certAutoScanId) return;
         this.certAutoScanning = false;
+        this.certAutoCancelRequested = false;
+        if (!this.certAutoErr) {
+          this.certAutoStage = '';
+          this.certAutoServerStage = 'Processamento concluído.';
+          this.certAutoServerProgress = 100;
+        }
       }
     },
 
-    async certAutoImportar() {
-      const candidatosEnvio = this.certAutoCandidates.filter(c => c.cert_encontrado);
+
+
+    async certAutoScan(opcoes = {}) {
+      if ((this.certAutoLocalFiles || []).length) {
+        await this.certAutoScanLocal(opcoes);
+        return;
+      }
+
+      if (this.certAutoScanning) {
+        this.certAutoErr = 'Aguarde a varredura atual terminar ou escolha uma pasta local para iniciar nova varredura.';
+        return;
+      }
+
+      this.certAutoErr = 'Use "Escolher pasta local" para varrer certificados neste modal.';
+    },
+
+    async certAutoImportar(opcoes = {}) {
+      const somenteComSenha = !!(opcoes && opcoes.somenteComSenha);
+      const candidatosEnvio = this.certAutoCandidates.filter(c => {
+        if (!c.cert_encontrado) return false;
+        if (!somenteComSenha) return true;
+        return !!String(c.cert_senha || '').trim();
+      });
       if (!candidatosEnvio.length) {
-        this.certAutoErr = 'Nenhum certificado encontrado para importar automaticamente.';
+        this.certAutoErr = somenteComSenha
+          ? 'Nenhum certificado com senha detectada para importar automaticamente.'
+          : 'Nenhum certificado encontrado para importar automaticamente.';
         return;
       }
 
       this.certAutoApplying = true;
       this.certAutoErr = '';
+      this.certAutoServerStage = 'Importando certificados no servidor...';
+      this.certAutoServerProgress = Math.max(this.certAutoServerProgress, 85);
       try {
         const r = await fetch('/api/clientes/importar/aplicar', {
           method: 'POST',
@@ -1634,10 +2168,14 @@ function app() {
           ...(r.ignorados || []).map(item => `${item.cnpj}: ${item.motivo}.`),
           ...(r.cert_falhas || []).map(item => `${item.cnpj}: ${item.erro}.`),
         ];
+        this.certAutoServerStage = 'Importação concluída.';
+        this.certAutoServerProgress = 100;
         await this.loadCertificados();
         await this.loadClientes();
       } catch (e) {
         this.certAutoErr = String(e);
+        this.certAutoServerStage = 'Erro na importação no servidor.';
+        this.certAutoServerProgress = 100;
       } finally {
         this.certAutoApplying = false;
       }
@@ -1806,8 +2344,12 @@ function app() {
 
       const filtered = (this.clientes || []).filter((c) => {
         const temCert = !!c.cert_path;
+        const certVencido = !!c.cert_expirado || c.cert_status === 'vencido';
+        const senhaErrada = !!c.cert_senha_invalida || c.cert_status === 'senha_errada';
         if (filtroCert === 'com' && !temCert) return false;
         if (filtroCert === 'sem' && temCert) return false;
+        if (filtroCert === 'vencido' && !certVencido) return false;
+        if (filtroCert === 'senha_errada' && !senhaErrada) return false;
 
         if (!busca) return true;
         const cnae = c.cnae_principal_codigo ? `${c.cnae_principal_codigo} ${c.cnae_principal_descricao || ''}` : '';
@@ -1816,6 +2358,7 @@ function app() {
           c.razao_social || '',
           c.uf || '',
           c.tp_amb === '1' ? 'producao' : 'homologacao',
+          c.cert_status || '',
           cnae,
         ].join(' ').toLowerCase();
         return haystack.includes(busca);
@@ -1826,7 +2369,7 @@ function app() {
         if (sortKey === 'cnae') return String(c.cnae_principal_codigo || '');
         if (sortKey === 'uf') return String(c.uf || '');
         if (sortKey === 'tp_amb') return String(c.tp_amb || '');
-        if (sortKey === 'certificado') return c.cert_path ? 1 : 0;
+        if (sortKey === 'certificado') return Number(c.cert_status_score || 0);
         if (sortKey === 'ult_nsu') return Number(String(c.ult_nsu || '0')) || 0;
         if (sortKey === 'ativo') return c.ativo ? 1 : 0;
         return String(c.razao_social || '');
@@ -2300,6 +2843,30 @@ function app() {
       modal.show();
     },
 
+    _atualizarProgressoLote(job = {}, concluido = false) {
+      const totalAtual = Math.max(0, Number(this.baixarLoteTotalClientes || 0));
+      const procAtual = Math.max(0, Number(this.baixarLoteProcessados || 0));
+      const percAtual = Math.max(0, Number(this.baixarLotePercentual || 0));
+
+      const totalJob = Math.max(0, Number(job.total_clientes || 0));
+      const procJob = Math.max(0, Number(job.processados || 0));
+      const percJob = Math.max(0, Number(job.percentual || 0));
+
+      const total = Math.max(totalAtual, totalJob);
+      const processados = Math.max(procAtual, procJob);
+
+      let percentual = Math.max(percAtual, percJob);
+      if (total > 0) {
+        const percentualCalculado = Math.floor((processados / total) * 100);
+        percentual = Math.max(percentual, percentualCalculado);
+      }
+      if (concluido) percentual = 100;
+
+      this.baixarLoteTotalClientes = total;
+      this.baixarLoteProcessados = processados;
+      this.baixarLotePercentual = Math.min(100, percentual);
+    },
+
     async baixarXmlLoteAcompanhar(jobId) {
       const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -2318,12 +2885,11 @@ function app() {
         }
 
         const job = payload.job || {};
-        this.baixarLotePercentual = Number(job.percentual || 0);
-        this.baixarLoteTotalClientes = Number(job.total_clientes || 0);
-        this.baixarLoteProcessados = Number(job.processados || 0);
+        this._atualizarProgressoLote(job, false);
         this.baixarLoteClienteAtual = job.cliente_atual || null;
 
         if (job.status === 'done') {
+          this._atualizarProgressoLote(job, true);
           this.baixarLoteResult = {
             ok: !!job.ok,
             processados: Number(job.processados || 0),
@@ -2471,6 +3037,13 @@ function app() {
       return this.baixarLoteFalhasReais().slice(0, Math.max(1, Number(limit || 8)));
     },
 
+    baixarLoteResumoProgresso() {
+      const total = Math.max(0, Number(this.baixarLoteTotalClientes || 0));
+      const processados = Math.max(0, Number(this.baixarLoteProcessados || 0));
+      const percentual = Math.max(0, Math.min(100, Number(this.baixarLotePercentual || 0)));
+      return `${processados} de ${total} clientes (${percentual}%)`;
+    },
+
     pastaLabel(pasta) {
       const labels = {
         nfe: 'NF-e completas',
@@ -2559,6 +3132,9 @@ function app() {
         case 'settingsFormPastaBase':
           this.settingsFormPastaBase = chosenPath;
           break;
+        case 'settingsFormPastaBaseCert':
+          this.settingsFormPastaBaseCert = chosenPath;
+          break;
         case 'clienteForm.pasta_destino':
           this.clienteForm.pasta_destino = chosenPath;
           break;
@@ -2594,7 +3170,18 @@ function app() {
         // Ignora erro do seletor nativo e usa fallback web.
       }
 
-      await this.openFolderBrowser(target, currentPath);
+      let fallbackPath = currentPath;
+      if (this._looksLikeWindowsLocalPath(currentPath)) {
+        // Caminho local do cliente (Windows): abre navegador de pastas locais na raiz.
+        fallbackPath = '/';
+      }
+
+      await this.openFolderBrowser(target, fallbackPath);
+    },
+
+    _looksLikeWindowsLocalPath(path) {
+      const value = String(path || '').trim();
+      return /^[A-Za-z]:[\\/]/.test(value) || value.startsWith('\\\\');
     },
 
     async loadFolderBrowser(path = '/') {
@@ -2609,10 +3196,10 @@ function app() {
         }).then(x => x.json());
 
         if (!r.ok) {
-          const baseErr = r.erro || 'Erro ao listar pastas do servidor.';
+          const baseErr = r.erro || 'Erro ao listar pastas locais.';
           const isLikelyLocalPath = requestedPath.startsWith('/Volumes/') || /^[A-Za-z]:[\\/]/.test(requestedPath);
           this.folderBrowserErr = isLikelyLocalPath
-            ? `${baseErr} Caminho local detectado. Neste seletor, use apenas caminhos do servidor.`
+            ? `${baseErr} Caminho local detectado. Neste seletor, use apenas caminhos locais da máquina onde o sistema está rodando.`
             : baseErr;
           this.folderBrowserCurrentPath = '';
           this.folderBrowserParentPath = '';

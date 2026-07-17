@@ -89,6 +89,10 @@ class NotaFiscal:
     municipio_emit: str
     endereco_emit: str
 
+    # Destinatário (= cliente/receptor)
+    cnpj_dest: str
+    razao_social_dest: str
+
     # Identificação da nota
     n_nf: str
     serie: str
@@ -287,6 +291,16 @@ def parse_nfe_xml(filepath: str) -> NotaFiscal:
     endereco_emit = ", ".join(partes_endereco)
 
     # -----------------------------------------------------------------------
+    # Destinatário
+    # -----------------------------------------------------------------------
+    dest = _find(inf_nfe, "dest")
+    cnpj_dest = ""
+    razao_social_dest = ""
+    if dest is not None:
+        cnpj_dest = re.sub(r"\D", "", _findtext(dest, "CNPJ") or _findtext(dest, "CPF"))
+        razao_social_dest = _findtext(dest, "xNome") or ""
+
+    # -----------------------------------------------------------------------
     # Identificação da nota
     # -----------------------------------------------------------------------
     n_nf  = _findtext(ide, "nNF")
@@ -381,6 +395,8 @@ def parse_nfe_xml(filepath: str) -> NotaFiscal:
         uf_emit=uf_emit,
         municipio_emit=municipio_emit,
         endereco_emit=endereco_emit,
+        cnpj_dest=cnpj_dest,
+        razao_social_dest=razao_social_dest,
         n_nf=n_nf,
         serie=serie,
         data_emissao=data_emissao,
