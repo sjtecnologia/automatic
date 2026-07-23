@@ -1885,14 +1885,211 @@ function app() {
       }
     },
 
+    _certAutoNormalizeText(value) {
+      const raw = String(value || '');
+      return raw
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    },
+
+    _certAutoIsRelevantExt(fileName) {
+      const name = String(fileName || '').toLowerCase();
+      const dotIdx = name.lastIndexOf('.');
+      const ext = dotIdx >= 0 ? name.slice(dotIdx) : '';
+      return new Set(['.pfx', '.p12', '.txt', '.doc', '.docx']).has(ext);
+    },
+
+    _certAutoIsAllowedRelPath(relPath) {
+      const clean = String(relPath || '').replace(/\\/g, '/').trim();
+      if (!clean) return false;
+
+      const parts = clean.split('/').filter(Boolean);
+      if (parts.length < 2) return false;
+      if (!this._certAutoIsRelevantExt(parts[parts.length - 1])) return false;
+
+      for (let i = 0; i < parts.length - 1; i += 1) {
+        const current = this._certAutoNormalizeText(parts[i]);
+        const next = this._certAutoNormalizeText(parts[i + 1] || '');
+        const isLegalizacao = current.includes('legalizacao') && current.includes('01');
+        const isCertDigital = next.includes('certificado digital') && next.includes('13');
+        if (isLegalizacao && isCertDigital) {
+          return true;
+        }
+      }
+
+      return false;
+    },
+
+    _certAutoFilenameLooksLikePasswordHint(fileName) {
+      const stem = String(fileName || '').toLowerCase();
+      return /(?:senha|pass|pwd)/.test(stem);
+    },
+
+    _certAutoBundleUploadFiles(entries) {
+      const groups = new Map();
+      const certExts = new Set(['.pfx', '.p12']);
+      const hintExts = new Set(['.txt', '.doc', '.docx']);
+
+      for (const entry of entries || []) {
+        const relPath = String(entry?.relPath || '').replace(/\\/g, '/').trim();
+        if (!relPath) continue;
+        const file = entry?.file;
+        if (!file) continue;
+
+        const parts = relPath.split('/').filter(Boolean);
+        if (parts.length < 2) continue;
+        const folder = parts.slice(0, -1).join('/');
+        const filename = String(parts[parts.length - 1] || '').toLowerCase();
+        const dotIdx = filename.lastIndexOf('.');
+        const ext = dotIdx >= 0 ? filename.slice(dotIdx) : '';
+        const current = groups.get(folder) || { cert: null, hint: null };
+        const stamp = Number(file.lastModified || 0);
+
+        if (certExts.has(ext)) {
+          if (!current.cert || stamp >= Number(current.cert.file?.lastModified || 0)) {
+            current.cert = { file, relPath, stamp };
+          }
+        } else if (hintExts.has(ext)) {
+          if (!current.hint || stamp >= Number(current.hint.file?.lastModified || 0)) {
+            current.hint = { file, relPath, stamp };
+          }
+        }
+
+        groups.set(folder, current);
+      }
+
+      const out = [];
+      for (const group of groups.values()) {
+        if (group.cert) {
+          out.push({ file: group.cert.file, relPath: group.cert.relPath });
+          if (group.hint && !this._certAutoFilenameLooksLikePasswordHint(group.cert.relPath)) {
+            out.push({ file: group.hint.file, relPath: group.hint.relPath });
+          }
+        }
+      }
+
+      return out;
+    },
+
+    _certAutoLooksLikeLegalizacaoFolder(name) {
+      const n = this._certAutoNormalizeText(name);
+      return n.includes('legalizacao') && n.includes('01');
+    },
+
+    _certAutoLooksLikeCertFolder(name) {
+      const n = this._certAutoNormalizeText(name);
+      return n.includes('certificado digital') && n.includes('13');
+    },
+
+    async _certAutoFindChildDirByCandidates(parentHandle, candidateNames, matcher) {
+      for (const name of candidateNames) {
+        try {
+          return await parentHandle.getDirectoryHandle(name);
+        } catch (e) {
+          // tenta próximo nome
+        }
+      }
+
+      for await (const [, entry] of parentHandle.entries()) {
+        if (entry.kind !== 'directory') continue;
+        if (matcher(entry.name)) {
+          return entry;
+        }
+      }
+
+      return null;
+    },
+
     async _readCertAutoDirectoryHandle(dirHandle, rootName = '') {
       const out = [];
       const basePrefix = String(rootName || '').trim() || 'Pasta local selecionada';
-      const relevantExt = new Set(['.pdf', '.pfx', '.p12', '.txt', '.doc', '.docx']);
       const maxRelevantFiles = 8000;
       let seenFiles = 0;
       let keptFiles = 0;
       let limitReached = false;
+
+      const legalizacaoCandidates = [
+        '01 - Legalização',
+        '01 - Legalizacao',
+        '01 - LEGALIZAÇÃO',
+        '01 - LEGALIZACAO',
+      ];
+      const certCandidates = [
+        '13 - CERTIFICADO DIGITAL',
+        '13 - Certificado Digital',
+      ];
+      const empresasAtivasCandidates = [
+        '03 - EMPRESAS ATIVAS',
+        '03 - Empresas Ativas',
+      ];
+
+      const collectFromCertFolder = async (handle, prefix = '') => {
+        if (this.certAutoCancelRequested) {
+          throw new Error('CERT_AUTO_CANCELLED');
+        }
+
+        for await (const [, entry] of handle.entries()) {
+          if (this.certAutoCancelRequested) {
+            throw new Error('CERT_AUTO_CANCELLED');
+          }
+          if (limitReached) return;
+
+          if (entry.kind === 'file') {
+            seenFiles += 1;
+            const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+            if (!this._certAutoIsAllowedRelPath(relPath)) {
+              continue;
+            }
+
+            const file = await entry.getFile();
+            out.push({ file, relPath });
+            keptFiles += 1;
+            if (keptFiles <= 20 || keptFiles % 100 === 0) {
+              this.certAutoStage = `Lendo arquivos relevantes... (${keptFiles})`;
+              this.certAutoProgressCurrent = keptFiles;
+              this.certAutoProgressTotal = 0;
+            }
+
+            if (keptFiles >= maxRelevantFiles) {
+              limitReached = true;
+              this.certAutoWarnings = [
+                ...this.certAutoWarnings,
+                `Limite de ${maxRelevantFiles} arquivos relevantes atingido. Refine a pasta para acelerar o processamento.`,
+              ];
+              return;
+            }
+            continue;
+          }
+
+          if (entry.kind === 'directory') {
+            const next = prefix ? `${prefix}/${entry.name}` : entry.name;
+            await collectFromCertFolder(entry, next);
+          }
+        }
+      };
+
+      const scanCompanyFolder = async (companyHandle, companyPrefix) => {
+        const legalizacaoDir = await this._certAutoFindChildDirByCandidates(
+          companyHandle,
+          legalizacaoCandidates,
+          (name) => this._certAutoLooksLikeLegalizacaoFolder(name),
+        );
+        if (!legalizacaoDir) return false;
+
+        const certDir = await this._certAutoFindChildDirByCandidates(
+          legalizacaoDir,
+          certCandidates,
+          (name) => this._certAutoLooksLikeCertFolder(name),
+        );
+        if (!certDir) return false;
+
+        const certPrefix = `${companyPrefix}/${legalizacaoDir.name}/${certDir.name}`;
+        await collectFromCertFolder(certDir, certPrefix);
+        return true;
+      };
 
       const walk = async (handle, prefix = '') => {
         if (this.certAutoCancelRequested) {
@@ -1906,10 +2103,8 @@ function app() {
 
           if (entry.kind === 'file') {
             seenFiles += 1;
-            const name = String(entry.name || '').toLowerCase();
-            const dotIdx = name.lastIndexOf('.');
-            const ext = dotIdx >= 0 ? name.slice(dotIdx) : '';
-            if (!relevantExt.has(ext)) {
+            const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+            if (!this._certAutoIsAllowedRelPath(relPath)) {
               if (seenFiles <= 20 || seenFiles % 500 === 0) {
                 this.certAutoStage = `Lendo arquivos... ${seenFiles} verificados, ${keptFiles} relevantes`;
                 this.certAutoProgressCurrent = keptFiles;
@@ -1919,7 +2114,6 @@ function app() {
             }
 
             const file = await entry.getFile();
-            const relPath = prefix ? `${prefix}/${file.name}` : file.name;
             out.push({ file, relPath });
             keptFiles += 1;
             if (keptFiles <= 20 || keptFiles % 100 === 0) {
@@ -1945,7 +2139,70 @@ function app() {
         }
       };
 
-      await walk(dirHandle, basePrefix);
+      // Fast-path 1: usuário selecionou diretamente a pasta 13 - CERTIFICADO DIGITAL.
+      if (this._certAutoLooksLikeCertFolder(dirHandle.name || rootName || '')) {
+        await collectFromCertFolder(dirHandle, basePrefix);
+        return out;
+      }
+
+      // Fast-path 2: usuário selecionou a pasta 01 - Legalização.
+      if (this._certAutoLooksLikeLegalizacaoFolder(dirHandle.name || rootName || '')) {
+        const certDir = await this._certAutoFindChildDirByCandidates(
+          dirHandle,
+          certCandidates,
+          (name) => this._certAutoLooksLikeCertFolder(name),
+        );
+        if (certDir) {
+          await collectFromCertFolder(certDir, `${basePrefix}/${certDir.name}`);
+          return out;
+        }
+      }
+
+      // Fast-path 3: raiz selecionada pode ter "03 - EMPRESAS ATIVAS".
+      let empresasRootHandle = dirHandle;
+      let empresasPrefix = basePrefix;
+      const empresasAtivasDir = await this._certAutoFindChildDirByCandidates(
+        dirHandle,
+        empresasAtivasCandidates,
+        (name) => {
+          const n = this._certAutoNormalizeText(name);
+          return n.includes('03') && n.includes('empresas ativas');
+        },
+      );
+      if (empresasAtivasDir) {
+        empresasRootHandle = empresasAtivasDir;
+        empresasPrefix = `${basePrefix}/${empresasAtivasDir.name}`;
+      }
+
+      // Tenta primeiro tratar a pasta selecionada como empresa única.
+      const selectedAsCompany = await scanCompanyFolder(dirHandle, basePrefix);
+      if (selectedAsCompany) {
+        return out;
+      }
+
+      // Trata cada subpasta imediata como empresa e busca só o caminho alvo.
+      let matchedCompanyFolders = 0;
+      for await (const [, entry] of empresasRootHandle.entries()) {
+        if (this.certAutoCancelRequested) {
+          throw new Error('CERT_AUTO_CANCELLED');
+        }
+        if (entry.kind !== 'directory') continue;
+        if (limitReached) break;
+
+        const companyPrefix = `${empresasPrefix}/${entry.name}`;
+        const matched = await scanCompanyFolder(entry, companyPrefix);
+        if (matched) matchedCompanyFolders += 1;
+      }
+
+      // Fallback: se não encontrou estrutura esperada, volta para varredura ampla.
+      if (matchedCompanyFolders === 0 && out.length === 0) {
+        this.certAutoWarnings = [
+          ...this.certAutoWarnings,
+          'Estrutura 01 - Legalização/13 - CERTIFICADO DIGITAL não encontrada automaticamente. Aplicando varredura ampla como fallback.',
+        ];
+        await walk(dirHandle, basePrefix);
+      }
+
       return out;
     },
 
@@ -1967,22 +2224,41 @@ function app() {
         return { file: f, relPath: rel };
       }).filter((it) => it.file && it.relPath);
 
-      if (!normalized.length) {
+      const filtered = normalized.filter((it) => this._certAutoIsAllowedRelPath(it.relPath));
+      const ignoredCount = normalized.length - filtered.length;
+      if (ignoredCount > 0) {
+        this.certAutoWarnings = [
+          ...this.certAutoWarnings,
+          `${ignoredCount} arquivo(s) fora de 01 - Legalização/13 - CERTIFICADO DIGITAL foram ignorados para acelerar o envio.`,
+        ];
+      }
+
+      const bundled = this._certAutoBundleUploadFiles(filtered);
+      const reducedCount = filtered.length - bundled.length;
+      if (reducedCount > 0) {
+        this.certAutoWarnings = [
+          ...this.certAutoWarnings,
+          `${reducedCount} arquivo(s) redundante(s) foram reduzidos para um certificado e um arquivo de senha por pasta.`,
+        ];
+      }
+
+      if (!bundled.length) {
         this.certAutoScanning = false;
+        this.certAutoErr = 'Nenhum arquivo válido encontrado em 01 - Legalização/13 - CERTIFICADO DIGITAL.';
         this.certAutoStage = '';
         this.certAutoServerStage = '';
         this.certAutoServerProgress = 0;
         return;
       }
 
-      const firstRel = String(normalized[0].relPath || '').trim();
+      const firstRel = String(bundled[0].relPath || '').trim();
       const inferredRoot = firstRel ? firstRel.split('/')[0] : '';
       const rootFolder = String(rootFolderHint || inferredRoot || 'Pasta local selecionada').trim();
       this.certAutoLocalFolderLabel = rootFolder || 'Pasta local selecionada';
-      this.certAutoLocalFiles = normalized;
+      this.certAutoLocalFiles = bundled;
       this.certAutoBasePath = '';
-      this.certAutoProgressCurrent = normalized.length;
-      this.certAutoProgressTotal = normalized.length;
+      this.certAutoProgressCurrent = bundled.length;
+      this.certAutoProgressTotal = bundled.length;
       await this.certAutoScanLocal({ autoImport: true });
     },
 

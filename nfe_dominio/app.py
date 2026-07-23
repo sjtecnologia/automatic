@@ -47,7 +47,7 @@ import urllib.error
 
 # ── Flask app ────────────────────────────────────────────────────────────────
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024   # 200 MB
+app.config["MAX_CONTENT_LENGTH"] = 600 * 1024 * 1024   # 600 MB
 app.secret_key = os.environ.get("NFE_SECRET_KEY", "trocar-esta-chave-em-producao")
 
 RULES_PATH    = Path(__file__).parent / "config" / "regras.json"
@@ -1979,7 +1979,10 @@ def _sugerir_ajuste_revisao(
             acumulador_ia = int(s.get("acumulador", 0))
             motivo_ia = str(s.get("motivo", "")).strip()
             tipo = str(s.get("tipo_regra", "")).strip()
+            acumulador_ia, normalizacao_msg = _normalize_ai_accumulator(acumulador_ia, regras, cfop)
             motivo_final = f"[GitHub/{tipo or 'cfop'}] {motivo_ia}".strip() if motivo_ia else f"[GitHub/{tipo or 'cfop'}]"
+            if normalizacao_msg:
+                motivo_final = f"{motivo_final} | {normalizacao_msg}".strip()
             return {
                 "acumulador_sugerido": acumulador_ia,
                 "motivo_sugerido": motivo_final,
@@ -2007,6 +2010,9 @@ def _sugerir_ajuste_revisao(
             acum_h = int(s0.get("acumulador", 0))
             motivo_h = str(s0.get("motivo", "")).strip()
             tipo_h = str(s0.get("tipo_regra", "")).strip()
+            acum_h, normalizacao_msg = _normalize_ai_accumulator(acum_h, regras, cfop)
+            if normalizacao_msg:
+                motivo_h = f"{motivo_h} | {normalizacao_msg}".strip()
             if acum_h:
                 return {
                     "acumulador_sugerido": acum_h,
@@ -2061,6 +2067,8 @@ EXEMPLOS DE CLASSIFICAÇÃO CORRETA (CNAE + Tipo Item = Acumulador):
     return (
         "Você é especialista em escrita fiscal brasileira. Classifique UMA linha de NF-e "
         "de ENTRADA (o emitente é o FORNECEDOR) com o acumulador Domínio mais preciso.\n"
+        "IMPORTANTE: O campo acumulador deve conter SOMENTE código de acumulador da tabela. "
+        "NUNCA retorne CFOP (ex.: 1102, 1101) no campo acumulador.\n"
         "IMPORTANTE: Use TODOS os CNAEs (principal E secundários) para inferir a atividade real do cliente.\n"
         f"{bloco_ctx}\n"
         f"TABELA DE ACUMULADORES DISPONÍVEIS:\n{acum_ctx}\n\n"
@@ -2466,6 +2474,221 @@ def _run_processing(
     }
 
 
+def _auto_fill_review_rows_with_ai(
+    review_rows: list[dict],
+    regras: dict,
+    cliente_cnpj: str,
+    cliente: dict | None,
+    perfil_atividade: str,
+    max_items: int = 120,
+) -> dict:
+    """Preenche sugestões de IA na prévia para linhas que caíram no acumulador padrão."""
+    if not cliente_cnpj or not review_rows:
+        return {
+            "executado": False,
+            "modo": "",
+            "itens_analisados": 0,
+            "sugestoes_aplicadas": 0,
+            "aviso": "",
+        }
+
+    pending_rows = [row for row in review_rows if bool(row.get("alerta_pendente"))]
+    if not pending_rows:
+        return {
+            "executado": False,
+            "modo": "",
+            "itens_analisados": 0,
+            "sugestoes_aplicadas": 0,
+            "aviso": "",
+        }
+
+    def _row_key(row: dict) -> tuple[str, str, str, str]:
+        return (
+            _only_digits(row.get("cliente_cnpj", "")),
+            str(row.get("cfop", "")).strip(),
+            _only_digits(row.get("ncm", "")),
+            str(row.get("codigo_item", "")).strip(),
+        )
+
+    unique_items: list[dict] = []
+    row_key_to_item_index: dict[tuple[str, str, str, str], int] = {}
+    for row in pending_rows:
+        key = _row_key(row)
+        if key in row_key_to_item_index:
+            continue
+        unique_items.append({
+            "cfop": str(row.get("cfop", "")).strip(),
+            "ncm": str(row.get("ncm", "")).strip(),
+            "x_prod": str(row.get("produto", "")).strip(),
+            "codigo_item": str(row.get("codigo_item", "")).strip(),
+            "cnpj": _only_digits(row.get("cliente_cnpj", "")),
+            "razao_social": str(row.get("razao_social", "")).strip(),
+        })
+        row_key_to_item_index[key] = len(unique_items)
+        if len(unique_items) >= max_items:
+            break
+
+    if not unique_items:
+        return {
+            "executado": False,
+            "modo": "",
+            "itens_analisados": 0,
+            "sugestoes_aplicadas": 0,
+            "aviso": "",
+        }
+
+    regras_ctx = _effective_rules_for_client(regras, cliente_cnpj, perfil_atividade)
+    contexto_auto = _build_cliente_ia_context(cliente).get("contexto", "") if cliente else ""
+    perfil_info = _infer_profile_from_cnaes(cliente).get("perfil", "") if cliente else ""
+    cliente_ctx = ""
+    if cliente:
+        cliente_ctx = (
+            f"- {cliente.get('cnpj', '')} | {cliente.get('razao_social', '')} | UF {cliente.get('uf', '')}\n"
+            f"  Perfil CNAE: {perfil_info or 'indefinido'} | "
+            f"CNAE {cliente.get('cnae_principal_codigo', '')}"
+        )
+
+    prompt = _prompt_sugerir(
+        unique_items,
+        _acum_context(regras_ctx),
+        prompt_usuario=(
+            "Classifique para prévia automática de processamento. "
+            "Priorize precisão fiscal e retorno de acumulador válido da tabela."
+        ),
+        contexto_usuario="Sugestão automática para linhas em acumulador padrão durante a prévia.",
+        clientes_ctx=cliente_ctx,
+        contexto_cliente_auto=contexto_auto,
+    )
+
+    sugestoes: list = []
+    modo = ""
+    aviso = ""
+
+    if _github_available():
+        try:
+            raw = _github_generate(prompt, GH_MODEL)
+            match = re.search(r"\[.*\]", raw, re.DOTALL)
+            if not match:
+                raise ValueError("GitHub Models não retornou JSON array válido")
+            parsed = json.loads(match.group())
+            sugestoes = parsed if isinstance(parsed, list) else []
+            modo = "github"
+        except Exception as exc:
+            aviso = str(exc)
+
+    if not sugestoes:
+        try:
+            model_ollama = (_ollama_models() or ["llama3.1:8b"])[0]
+            raw = _ollama_generate(prompt, model_ollama)
+            match = re.search(r"\[.*\]", raw, re.DOTALL)
+            if not match:
+                raise ValueError("Ollama não retornou JSON array válido")
+            parsed = json.loads(match.group())
+            sugestoes = parsed if isinstance(parsed, list) else []
+            modo = "ollama"
+        except Exception as exc:
+            if not aviso:
+                aviso = str(exc)
+
+    if not sugestoes:
+        sugestoes = _sugestoes_heuristicas(unique_items, regras_ctx)
+        modo = "heuristica"
+
+    sugestoes_por_item: dict[int, dict] = {}
+    for s in sugestoes:
+        if not isinstance(s, dict):
+            continue
+        try:
+            idx = int(s.get("item"))
+        except Exception:
+            continue
+        if idx < 1 or idx > len(unique_items):
+            continue
+        sugestoes_por_item[idx] = s
+
+    aplicadas = 0
+    for row in review_rows:
+        if not bool(row.get("alerta_pendente")):
+            continue
+        key = _row_key(row)
+        idx = row_key_to_item_index.get(key)
+        if not idx:
+            continue
+        sugestao = sugestoes_por_item.get(idx)
+        if not sugestao:
+            continue
+
+        acc_raw = sugestao.get("acumulador", 0)
+        acc, normalizacao_msg = _normalize_ai_accumulator(acc_raw, regras_ctx, str(row.get("cfop", "")))
+        if not int(acc or 0):
+            continue
+
+        motivo = str(sugestao.get("motivo", "")).strip()
+        if normalizacao_msg:
+            motivo = f"{motivo} | {normalizacao_msg}".strip(" |")
+        motivo_label = f"[IA Auto/{modo}] {motivo}".strip()
+        motivo_ajuste = re.sub(r"^\[[^\]]+\]\s*", "", motivo_label).strip()
+
+        row["acumulador_sugerido"] = int(acc)
+        row["acumulador_novo"] = int(acc)
+        row["motivo_sugerido"] = motivo_label
+        row["modo_sugerido"] = modo
+        row["motivo_ajuste"] = motivo_ajuste
+        aplicadas += 1
+
+    # Fallback robusto: usa a mesma lógica do botão "IA" linha a linha
+    # para itens que permaneceram pendentes após tentativa em lote.
+    fallback_aplicadas = 0
+    fallback_errors: list[str] = []
+    for row in review_rows:
+        if not bool(row.get("alerta_pendente")):
+            continue
+        if int(row.get("acumulador_novo") or 0) != 0:
+            continue
+
+        try:
+            sugestao_linha = _sugerir_ajuste_revisao(
+                cliente_cnpj=cliente_cnpj,
+                cnpj=_only_digits(row.get("cliente_cnpj", "")),
+                razao_social=str(row.get("razao_social", "")).strip(),
+                cfop=str(row.get("cfop", "")).strip(),
+                ncm=str(row.get("ncm", "")).strip(),
+                codigo_item=str(row.get("codigo_item", "")).strip(),
+                produto=str(row.get("produto", "")).strip(),
+            )
+            acc_fb = int(sugestao_linha.get("acumulador_sugerido") or 0)
+            if not acc_fb:
+                continue
+
+            motivo_fb = str(sugestao_linha.get("motivo_sugerido", "")).strip()
+            modo_fb = str(sugestao_linha.get("modo", "regras")).strip() or "regras"
+            motivo_ajuste_fb = re.sub(r"^\[[^\]]+\]\s*", "", motivo_fb).strip()
+
+            row["acumulador_sugerido"] = acc_fb
+            row["acumulador_novo"] = acc_fb
+            row["motivo_sugerido"] = motivo_fb or f"[IA Auto/{modo_fb}] Sugestão automática aplicada"
+            row["modo_sugerido"] = modo_fb
+            row["motivo_ajuste"] = motivo_ajuste_fb
+            fallback_aplicadas += 1
+        except Exception as exc:
+            if len(fallback_errors) < 3:
+                fallback_errors.append(str(exc))
+
+    return {
+        "executado": True,
+        "modo": modo,
+        "itens_analisados": len(unique_items),
+        "sugestoes_aplicadas": aplicadas + fallback_aplicadas,
+        "sugestoes_aplicadas_lote": aplicadas,
+        "sugestoes_aplicadas_fallback_linha": fallback_aplicadas,
+        "aviso": (
+            aviso if modo == "heuristica" else ""
+        ) + (
+            (" | fallback_linha: " + "; ".join(fallback_errors)) if fallback_errors else ""
+        ),
+    }
+
+
 def _build_processing_preview(
     xml_files: list,
     encoding: str,
@@ -2494,6 +2717,15 @@ def _build_processing_preview(
         cliente_cnpj=cliente_cnpj,
         cliente_razao_social=(cliente.get("razao_social", "") if cliente else ""),
     )
+
+    ia_auto_previa = _auto_fill_review_rows_with_ai(
+        review_rows,
+        _rules,
+        cliente_cnpj=cliente_cnpj,
+        cliente=cliente,
+        perfil_atividade=perfil_atividade,
+    )
+
     audit = _build_audit_report(
         uuid.uuid4().hex[:10],
         notas,
@@ -2533,6 +2765,7 @@ def _build_processing_preview(
         "auditoria_total": audit["total"],
         "auditoria_pendentes": audit["pendentes"],
         "itens_sem_regra": itens_sem_regra[:60],
+        "ia_auto_previa": ia_auto_previa,
         "encoding": encoding,
         "source_dir": source_dir,
     }
@@ -3675,6 +3908,80 @@ def _load_acumuladores() -> dict:
             return json.load(f)
     except Exception:
         return {}
+
+
+def _valid_accumulators_set(regras: dict | None = None) -> set[int]:
+    """Retorna os códigos de acumulador válidos a partir da tabela configurada."""
+    valid: set[int] = set()
+
+    acum_data = _load_acumuladores()
+    grupos = acum_data.get("grupos", {}) if isinstance(acum_data, dict) else {}
+    for grupo in grupos.values():
+        for entry in (grupo.get("acumuladores", []) or []):
+            try:
+                valid.add(int(entry.get("codigo")))
+            except Exception:
+                continue
+
+    # Compatibilidade: se a tabela estiver vazia, usa os acumuladores das regras.
+    if not valid and isinstance(regras, dict):
+        for bucket in (
+            "regras_por_cfop",
+            "regras_por_cfop_ncm",
+            "regras_por_fornecedor",
+            "regras_por_fornecedor_cfop",
+            "regras_por_fornecedor_ncm",
+            "regras_especificas",
+        ):
+            for rule in (regras.get(bucket, []) or []):
+                try:
+                    valid.add(int(rule.get("acumulador")))
+                except Exception:
+                    continue
+
+    return valid
+
+
+def _normalize_ai_accumulator(acumulador_raw: int, regras: dict, cfop_contexto: str = "") -> tuple[int, str]:
+    """Normaliza sugestão da IA para aceitar apenas acumuladores válidos da tabela.
+
+    Se a IA devolver um valor com cara de CFOP (ex.: 1102), converte para o
+    acumulador associado em regras_por_cfop.
+    """
+    try:
+        candidato = int(acumulador_raw)
+    except Exception:
+        candidato = 0
+
+    valid = _valid_accumulators_set(regras)
+    if candidato in valid:
+        return candidato, ""
+
+    cfop_guess = str(candidato).zfill(4) if candidato else ""
+    if re.fullmatch(r"\d{4}", cfop_guess):
+        for rule in (regras.get("regras_por_cfop", []) or []):
+            cfops = {str(c).strip() for c in (rule.get("cfop", []) or [])}
+            if cfop_guess in cfops:
+                try:
+                    mapped = int(rule.get("acumulador", 0))
+                except Exception:
+                    mapped = 0
+                if mapped in valid or not valid:
+                    return mapped, f"IA retornou CFOP {cfop_guess}; convertido para acumulador {mapped}."
+
+    cfop_norm = str(cfop_contexto or "").strip()
+    if cfop_norm:
+        for rule in (regras.get("regras_por_cfop", []) or []):
+            cfops = {str(c).strip() for c in (rule.get("cfop", []) or [])}
+            if cfop_norm in cfops:
+                try:
+                    mapped = int(rule.get("acumulador", 0))
+                except Exception:
+                    mapped = 0
+                if mapped in valid or not valid:
+                    return mapped, f"Sugestão IA inválida para tabela; aplicado acumulador padrão do CFOP {cfop_norm}: {mapped}."
+
+    return candidato if (candidato in valid or not valid) else 0, "Sugestão IA fora da tabela de acumuladores; aplicado fallback seguro."
 
 
 def _acum_context(regras: dict) -> str:
@@ -5436,6 +5743,24 @@ def _validate_cnpj(cnpj: str) -> bool:
     return bool(re.fullmatch(r"\d{14}", cnpj))
 
 
+def _extract_first_valid_cnpj_from_text(text: str) -> str:
+    raw = str(text or "")
+    if not raw:
+        return ""
+
+    for m in re.finditer(r"\b\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}\b", raw):
+        cnpj = _only_digits(m.group(0))
+        if _validate_cnpj(cnpj):
+            return cnpj
+
+    for m in re.finditer(r"\d{14}", _only_digits(raw)):
+        cnpj = m.group(0)
+        if _validate_cnpj(cnpj):
+            return cnpj
+
+    return ""
+
+
 def _bootstrap_cert_store() -> None:
     # Inicializa tabela de certificados quando DB estiver configurado.
     _ensure_cert_store_table()
@@ -5497,20 +5822,6 @@ def _find_certificate_folder(company_dir: Path) -> Path | None:
         if c.is_dir():
             return c
 
-    direct_candidates = [
-        company_dir / "13 - CERTIFICADO DIGITAL",
-        company_dir / "13 - Certificado Digital",
-        company_dir / "13 - CERTIFICADO",
-    ]
-    for c in direct_candidates:
-        if c.is_dir():
-            return c
-
-    for root, dirs, _ in os.walk(company_dir):
-        for d in dirs:
-            nd = _norm_text(d)
-            if "certificado digital" in nd or ("certificado" in nd and "digital" in nd):
-                return Path(root) / d
     return None
 
 
@@ -5532,6 +5843,27 @@ def _find_latest_certificate_file(company_dir: Path) -> tuple[Path | None, Path 
 
     latest = max(cert_files, key=_file_creation_ts)
     return cert_dir, latest
+
+
+def _is_uploaded_cert_rel_path_allowed(parts: list[str]) -> bool:
+    if not parts:
+        return False
+
+    filename = str(parts[-1] or "")
+    ext = Path(filename).suffix.lower()
+    if ext not in {".pfx", ".p12", ".txt", ".doc", ".docx"}:
+        return False
+
+    normalized_parts = [_norm_text(p) for p in parts]
+    for idx in range(0, len(normalized_parts) - 1):
+        current = normalized_parts[idx]
+        nxt = normalized_parts[idx + 1]
+        is_legalizacao = ("legalizacao" in current) and ("01" in current)
+        is_cert_digital = ("certificado digital" in nxt) and ("13" in nxt)
+        if is_legalizacao and is_cert_digital:
+            return True
+
+    return False
 
 
 def _extract_password_from_cert_filename(cert_file: Path) -> str:
@@ -6024,34 +6356,62 @@ def _scan_clients_from_base_dir(base_dir: Path) -> tuple[list[dict], list[str], 
     avisos = []
 
     for company_dir in sorted([p for p in empresas_root.iterdir() if p.is_dir()]):
+        cert_dir, cert_file = _find_latest_certificate_file(company_dir)
+        if cert_dir is not None and cert_file is None:
+            avisos.append(f"{company_dir.name}: pasta de certificado encontrada, mas sem .pfx/.p12.")
+
+        info = None
+        fonte_pdf = ""
         card_dir = _find_card_folder(company_dir)
-        if card_dir is None:
+        if card_dir is not None:
+            pdfs = sorted(card_dir.rglob("*.pdf")) + sorted(card_dir.rglob("*.PDF"))
+            if pdfs:
+                pdf_path = pdfs[0]
+                fonte_pdf = str(pdf_path)
+                try:
+                    text = _extract_text_from_pdf(pdf_path)
+                    parsed = _parse_cnpj_card_text(text, fallback_name=company_dir.name)
+                    # Log de diagnóstico CNAE
+                    cnae_dbg = parsed.get("cnae_principal_codigo", "") or "(não encontrado)"
+                    n_sec = len(parsed.get("cnaes_secundarios", []))
+                    txt_len = len(text.strip())
+                    print(f"[SCAN] {company_dir.name[:40]}: texto={txt_len}chars | cnae_principal={cnae_dbg} | secundarios={n_sec}")
+                    if txt_len == 0:
+                        avisos.append(f"{company_dir.name}: PDF sem texto extraível (pode ser imagem escaneada).")
+                    if _validate_cnpj(parsed.get("cnpj", "")):
+                        info = parsed
+                    else:
+                        avisos.append(f"{company_dir.name}: CNPJ nao identificado no PDF {pdf_path.name}.")
+                except Exception as exc:
+                    avisos.append(f"{company_dir.name}: erro ao ler PDF ({exc}).")
+            else:
+                avisos.append(f"{company_dir.name}: nenhum PDF encontrado em {card_dir}.")
+        else:
             avisos.append(f"{company_dir.name}: pasta de Cartao CNPJ nao encontrada.")
-            continue
 
-        pdfs = sorted(card_dir.rglob("*.pdf")) + sorted(card_dir.rglob("*.PDF"))
-        if not pdfs:
-            avisos.append(f"{company_dir.name}: nenhum PDF encontrado em {card_dir}.")
-            continue
+        if info is None:
+            cnpj_inferido = ""
+            for hint in (company_dir.name, cert_file.stem if cert_file is not None else ""):
+                cnpj_inferido = _extract_first_valid_cnpj_from_text(hint)
+                if _validate_cnpj(cnpj_inferido):
+                    break
 
-        pdf_path = pdfs[0]
-        try:
-            text = _extract_text_from_pdf(pdf_path)
-            info = _parse_cnpj_card_text(text, fallback_name=company_dir.name)
-            # Log de diagnóstico CNAE
-            cnae_dbg = info.get("cnae_principal_codigo", "") or "(não encontrado)"
-            n_sec = len(info.get("cnaes_secundarios", []))
-            txt_len = len(text.strip())
-            print(f"[SCAN] {company_dir.name[:40]}: texto={txt_len}chars | cnae_principal={cnae_dbg} | secundarios={n_sec}")
-            if txt_len == 0:
-                avisos.append(f"{company_dir.name}: PDF sem texto extraível (pode ser imagem escaneada).")
-        except Exception as exc:
-            avisos.append(f"{company_dir.name}: erro ao ler PDF ({exc}).")
-            continue
+            if not _validate_cnpj(cnpj_inferido):
+                avisos.append(f"{company_dir.name}: sem CNPJ válido para atualização de certificado.")
+                continue
 
-        if not _validate_cnpj(info.get("cnpj", "")):
-            avisos.append(f"{company_dir.name}: CNPJ nao identificado no PDF {pdf_path.name}.")
-            continue
+            info = {
+                "cnpj": cnpj_inferido,
+                "razao_social": company_dir.name,
+                "uf": "SP",
+                "municipio": "",
+                "cnae_principal_codigo": "",
+                "cnae_principal_descricao": "",
+                "cnaes_secundarios": [],
+            }
+            avisos.append(
+                f"{company_dir.name}: cartão CNPJ ausente/ilegível; usando CNPJ inferido para atualização de certificado."
+            )
 
         if info["cnpj"] in cnpjs_varredura:
             avisos.append(f"{company_dir.name}: CNPJ {info['cnpj']} ja apareceu nesta varredura (pasta duplicada).")
@@ -6059,14 +6419,23 @@ def _scan_clients_from_base_dir(base_dir: Path) -> tuple[list[dict], list[str], 
 
         cnpjs_varredura.add(info["cnpj"])
 
-        cert_dir, cert_file = _find_latest_certificate_file(company_dir)
-        if cert_dir is not None and cert_file is None:
-            avisos.append(f"{company_dir.name}: pasta de certificado encontrada, mas sem .pfx/.p12.")
-
         cert_senha = ""
         cert_senha_origem = ""
         if cert_file is not None and cert_dir is not None:
             cert_senha, cert_senha_origem = _extract_password_from_cert_sources(cert_dir, cert_file)
+
+        if cert_file is not None and cert_senha:
+            try:
+                cert_info = verificar_certificado(str(cert_file), cert_senha)
+                cnpj_cert = _only_digits(cert_info.get("cnpj", ""))
+                if _validate_cnpj(cnpj_cert):
+                    info["cnpj"] = cnpj_cert
+                    if not info.get("razao_social") or info.get("razao_social") == company_dir.name:
+                        titular = str(cert_info.get("titular", "")).strip()
+                        if titular:
+                            info["razao_social"] = titular
+            except Exception:
+                pass
 
         candidatos.append({
             "selecionado": info["cnpj"] not in existentes,
@@ -6080,7 +6449,7 @@ def _scan_clients_from_base_dir(base_dir: Path) -> tuple[list[dict], list[str], 
             "cnaes_secundarios": info.get("cnaes_secundarios", []),
             "tp_amb": "1",
             "pasta_destino": str(company_dir),
-            "fonte_pdf": str(pdf_path),
+            "fonte_pdf": fonte_pdf,
             "cert_encontrado": cert_file is not None,
             "cert_arquivo": str(cert_file) if cert_file else "",
             "cert_senha": cert_senha,
@@ -6103,12 +6472,18 @@ def scan_clients_from_uploaded_folder():
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     saved_count = 0
+    ignored_count = 0
     try:
         for idx, f in enumerate(files):
             rel_raw = rel_paths[idx] if idx < len(rel_paths) else (f.filename or "")
             rel_clean = str(rel_raw).replace("\\", "/")
             partes = [p for p in rel_clean.split("/") if p not in ("", ".", "..")]
             if not partes:
+                ignored_count += 1
+                continue
+
+            if not _is_uploaded_cert_rel_path_allowed(partes):
+                ignored_count += 1
                 continue
 
             dest = upload_dir.joinpath(*partes)
@@ -6117,9 +6492,16 @@ def scan_clients_from_uploaded_folder():
             saved_count += 1
 
         if saved_count == 0:
-            return jsonify({"ok": False, "erro": "Nenhum arquivo válido recebido da pasta local."}), 400
+            return jsonify({
+                "ok": False,
+                "erro": "Nenhum arquivo válido recebido em 01 - Legalização/13 - CERTIFICADO DIGITAL.",
+            }), 400
 
         candidatos, avisos, empresas_root = _scan_clients_from_base_dir(upload_dir)
+        if ignored_count > 0:
+            avisos.append(
+                f"{ignored_count} arquivo(s) fora de 01 - Legalização/13 - CERTIFICADO DIGITAL foram ignorados."
+            )
         return jsonify({
             "ok": True,
             "clientes": candidatos,
