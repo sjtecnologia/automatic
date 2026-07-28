@@ -2482,7 +2482,7 @@ def _auto_fill_review_rows_with_ai(
     perfil_atividade: str,
     max_items: int = 120,
 ) -> dict:
-    """Preenche sugestões de IA na prévia para linhas que caíram no acumulador padrão."""
+    """Preenche sugestões na prévia usando a mesma lógica do botão IA (linha a linha)."""
     if not cliente_cnpj or not review_rows:
         return {
             "executado": False,
@@ -2502,148 +2502,15 @@ def _auto_fill_review_rows_with_ai(
             "aviso": "",
         }
 
-    def _row_key(row: dict) -> tuple[str, str, str, str]:
-        return (
-            _only_digits(row.get("cliente_cnpj", "")),
-            str(row.get("cfop", "")).strip(),
-            _only_digits(row.get("ncm", "")),
-            str(row.get("codigo_item", "")).strip(),
-        )
-
-    unique_items: list[dict] = []
-    row_key_to_item_index: dict[tuple[str, str, str, str], int] = {}
-    for row in pending_rows:
-        key = _row_key(row)
-        if key in row_key_to_item_index:
-            continue
-        unique_items.append({
-            "cfop": str(row.get("cfop", "")).strip(),
-            "ncm": str(row.get("ncm", "")).strip(),
-            "x_prod": str(row.get("produto", "")).strip(),
-            "codigo_item": str(row.get("codigo_item", "")).strip(),
-            "cnpj": _only_digits(row.get("cliente_cnpj", "")),
-            "razao_social": str(row.get("razao_social", "")).strip(),
-        })
-        row_key_to_item_index[key] = len(unique_items)
-        if len(unique_items) >= max_items:
-            break
-
-    if not unique_items:
-        return {
-            "executado": False,
-            "modo": "",
-            "itens_analisados": 0,
-            "sugestoes_aplicadas": 0,
-            "aviso": "",
-        }
-
-    regras_ctx = _effective_rules_for_client(regras, cliente_cnpj, perfil_atividade)
-    contexto_auto = _build_cliente_ia_context(cliente).get("contexto", "") if cliente else ""
-    perfil_info = _infer_profile_from_cnaes(cliente).get("perfil", "") if cliente else ""
-    cliente_ctx = ""
-    if cliente:
-        cliente_ctx = (
-            f"- {cliente.get('cnpj', '')} | {cliente.get('razao_social', '')} | UF {cliente.get('uf', '')}\n"
-            f"  Perfil CNAE: {perfil_info or 'indefinido'} | "
-            f"CNAE {cliente.get('cnae_principal_codigo', '')}"
-        )
-
-    prompt = _prompt_sugerir(
-        unique_items,
-        _acum_context(regras_ctx),
-        prompt_usuario=(
-            "Classifique para prévia automática de processamento. "
-            "Priorize precisão fiscal e retorno de acumulador válido da tabela."
-        ),
-        contexto_usuario="Sugestão automática para linhas em acumulador padrão durante a prévia.",
-        clientes_ctx=cliente_ctx,
-        contexto_cliente_auto=contexto_auto,
-    )
-
-    sugestoes: list = []
-    modo = ""
-    aviso = ""
-
-    if _github_available():
-        try:
-            raw = _github_generate(prompt, GH_MODEL)
-            match = re.search(r"\[.*\]", raw, re.DOTALL)
-            if not match:
-                raise ValueError("GitHub Models não retornou JSON array válido")
-            parsed = json.loads(match.group())
-            sugestoes = parsed if isinstance(parsed, list) else []
-            modo = "github"
-        except Exception as exc:
-            aviso = str(exc)
-
-    if not sugestoes:
-        try:
-            model_ollama = (_ollama_models() or ["llama3.1:8b"])[0]
-            raw = _ollama_generate(prompt, model_ollama)
-            match = re.search(r"\[.*\]", raw, re.DOTALL)
-            if not match:
-                raise ValueError("Ollama não retornou JSON array válido")
-            parsed = json.loads(match.group())
-            sugestoes = parsed if isinstance(parsed, list) else []
-            modo = "ollama"
-        except Exception as exc:
-            if not aviso:
-                aviso = str(exc)
-
-    if not sugestoes:
-        sugestoes = _sugestoes_heuristicas(unique_items, regras_ctx)
-        modo = "heuristica"
-
-    sugestoes_por_item: dict[int, dict] = {}
-    for s in sugestoes:
-        if not isinstance(s, dict):
-            continue
-        try:
-            idx = int(s.get("item"))
-        except Exception:
-            continue
-        if idx < 1 or idx > len(unique_items):
-            continue
-        sugestoes_por_item[idx] = s
-
     aplicadas = 0
-    for row in review_rows:
+    erros: list[str] = []
+    itens_analisados = 0
+    for row in pending_rows:
+        if itens_analisados >= max_items:
+            break
+        itens_analisados += 1
+
         if not bool(row.get("alerta_pendente")):
-            continue
-        key = _row_key(row)
-        idx = row_key_to_item_index.get(key)
-        if not idx:
-            continue
-        sugestao = sugestoes_por_item.get(idx)
-        if not sugestao:
-            continue
-
-        acc_raw = sugestao.get("acumulador", 0)
-        acc, normalizacao_msg = _normalize_ai_accumulator(acc_raw, regras_ctx, str(row.get("cfop", "")))
-        if not int(acc or 0):
-            continue
-
-        motivo = str(sugestao.get("motivo", "")).strip()
-        if normalizacao_msg:
-            motivo = f"{motivo} | {normalizacao_msg}".strip(" |")
-        motivo_label = f"[IA Auto/{modo}] {motivo}".strip()
-        motivo_ajuste = re.sub(r"^\[[^\]]+\]\s*", "", motivo_label).strip()
-
-        row["acumulador_sugerido"] = int(acc)
-        row["acumulador_novo"] = int(acc)
-        row["motivo_sugerido"] = motivo_label
-        row["modo_sugerido"] = modo
-        row["motivo_ajuste"] = motivo_ajuste
-        aplicadas += 1
-
-    # Fallback robusto: usa a mesma lógica do botão "IA" linha a linha
-    # para itens que permaneceram pendentes após tentativa em lote.
-    fallback_aplicadas = 0
-    fallback_errors: list[str] = []
-    for row in review_rows:
-        if not bool(row.get("alerta_pendente")):
-            continue
-        if int(row.get("acumulador_novo") or 0) != 0:
             continue
 
         try:
@@ -2656,36 +2523,30 @@ def _auto_fill_review_rows_with_ai(
                 codigo_item=str(row.get("codigo_item", "")).strip(),
                 produto=str(row.get("produto", "")).strip(),
             )
-            acc_fb = int(sugestao_linha.get("acumulador_sugerido") or 0)
-            if not acc_fb:
+            acc = int(sugestao_linha.get("acumulador_sugerido") or 0)
+            if not acc:
                 continue
 
-            motivo_fb = str(sugestao_linha.get("motivo_sugerido", "")).strip()
-            modo_fb = str(sugestao_linha.get("modo", "regras")).strip() or "regras"
-            motivo_ajuste_fb = re.sub(r"^\[[^\]]+\]\s*", "", motivo_fb).strip()
+            motivo = str(sugestao_linha.get("motivo_sugerido", "")).strip()
+            modo = str(sugestao_linha.get("modo", "regras")).strip() or "regras"
+            motivo_ajuste = re.sub(r"^\[[^\]]+\]\s*", "", motivo).strip()
 
-            row["acumulador_sugerido"] = acc_fb
-            row["acumulador_novo"] = acc_fb
-            row["motivo_sugerido"] = motivo_fb or f"[IA Auto/{modo_fb}] Sugestão automática aplicada"
-            row["modo_sugerido"] = modo_fb
-            row["motivo_ajuste"] = motivo_ajuste_fb
-            fallback_aplicadas += 1
+            row["acumulador_sugerido"] = acc
+            row["acumulador_novo"] = acc
+            row["motivo_sugerido"] = motivo or f"[IA Auto/{modo}] Sugestão automática aplicada"
+            row["modo_sugerido"] = modo
+            row["motivo_ajuste"] = motivo_ajuste
+            aplicadas += 1
         except Exception as exc:
-            if len(fallback_errors) < 3:
-                fallback_errors.append(str(exc))
+            if len(erros) < 3:
+                erros.append(str(exc))
 
     return {
         "executado": True,
-        "modo": modo,
-        "itens_analisados": len(unique_items),
-        "sugestoes_aplicadas": aplicadas + fallback_aplicadas,
-        "sugestoes_aplicadas_lote": aplicadas,
-        "sugestoes_aplicadas_fallback_linha": fallback_aplicadas,
-        "aviso": (
-            aviso if modo == "heuristica" else ""
-        ) + (
-            (" | fallback_linha: " + "; ".join(fallback_errors)) if fallback_errors else ""
-        ),
+        "modo": "linha",
+        "itens_analisados": itens_analisados,
+        "sugestoes_aplicadas": aplicadas,
+        "aviso": ("erros: " + "; ".join(erros)) if erros else "",
     }
 
 
@@ -2948,6 +2809,7 @@ def _build_processing_preview_lote(
     erros: list[dict] = []
     itens_sem_regra: list[dict] = []
     lote_resumo: list[dict] = []
+    ia_auto_resumo: list[dict] = []
     total_notas = 0
 
     for entry in entries:
@@ -2990,6 +2852,24 @@ def _build_processing_preview_lote(
             cliente_cnpj=cliente_cnpj,
             cliente_razao_social=cliente_razao,
         )
+
+        # Aplica sugestao automatica na previa de lote com a mesma logica do botao IA.
+        ia_auto_cliente = _auto_fill_review_rows_with_ai(
+            rows_cliente,
+            regras,
+            cliente_cnpj=cliente_cnpj,
+            cliente=cliente_ctx,
+            perfil_atividade=perfil,
+        )
+        ia_auto_resumo.append({
+            "cliente_cnpj": cliente_cnpj,
+            "cliente_razao_social": cliente_razao,
+            "executado": bool(ia_auto_cliente.get("executado")),
+            "itens_analisados": int(ia_auto_cliente.get("itens_analisados") or 0),
+            "sugestoes_aplicadas": int(ia_auto_cliente.get("sugestoes_aplicadas") or 0),
+            "aviso": str(ia_auto_cliente.get("aviso", "") or ""),
+        })
+
         review_rows.extend(rows_cliente)
 
         alertas_cliente = 0
@@ -3038,6 +2918,7 @@ def _build_processing_preview_lote(
         "review_rows": review_rows[:400],
         "review_total": len(review_rows),
         "itens_sem_regra": itens_sem_regra[:120],
+        "ia_auto_previa_lote": ia_auto_resumo,
         "encoding": encoding,
         "source_kind": "lote",
         "source_ref": token,
@@ -3563,7 +3444,7 @@ def api_processar():
     pasta = (data.get("pasta_xml") or "").strip()
     encoding = data.get("encoding", "cp1252")
     cliente_cnpj = _only_digits(data.get("cliente_cnpj", ""))
-    auto_ai_rules = bool(data.get("auto_ai_rules", True))
+    auto_ai_rules = bool(data.get("auto_ai_rules", False))
 
     if not pasta:
         return jsonify({"ok": False, "message": "Informe o caminho da pasta."}), 400
@@ -3786,7 +3667,7 @@ def api_processar_revisar():
 def api_processar_upload():
     encoding = request.form.get("encoding", "cp1252")
     cliente_cnpj = _only_digits(request.form.get("cliente_cnpj", ""))
-    auto_ai_rules = str(request.form.get("auto_ai_rules", "true")).strip().lower() not in {"0", "false", "no", "off"}
+    auto_ai_rules = str(request.form.get("auto_ai_rules", "false")).strip().lower() not in {"0", "false", "no", "off"}
     files = request.files.getlist("xmls")
 
     if not files or all(not f.filename for f in files):
@@ -4343,15 +4224,49 @@ def _sugestoes_heuristicas(itens: list, regras: dict, perfis_por_cnpj: dict[str,
         "1411": "devolução",               "2411": "devolução",
     }
     cfop_acum = {c: r["acumulador"] for r in regras.get("regras_por_cfop", []) for c in r.get("cfop", [])}
+
+    def _revenda_fallback_acc() -> int:
+        """Obtém acumulador de revenda configurado (com fallback seguro)."""
+        for cfop_rev in ("1102", "2102", "1113", "2113", "1118", "2118"):
+            if cfop_rev in cfop_acum:
+                try:
+                    return int(cfop_acum[cfop_rev])
+                except Exception:
+                    continue
+        return 2115
+
+    def _resolve_cfop_acc(cfop: str) -> tuple[int, str]:
+        """Resolve acumulador por CFOP com equivalência de CFOP do fornecedor."""
+        c = str(cfop or "").strip()
+        if c in cfop_acum:
+            return int(cfop_acum[c]), "regra_cfop"
+
+        # Equivalência comum em XML de entrada: fornecedor usa 5xxx/6xxx.
+        if len(c) == 4 and c[0] in {"5", "6"} and c[1:].isdigit():
+            equivalente = ("1" if c[0] == "5" else "2") + c[1:]
+            if equivalente in cfop_acum:
+                return int(cfop_acum[equivalente]), f"equivalencia_{equivalente}"
+
+        # Fallback para vendas do fornecedor normalmente ligadas a revenda no destinatário.
+        if c in {"5101", "5102", "6101", "6102", "5405", "6405"}:
+            return _revenda_fallback_acc(), "fallback_revenda"
+
+        return int(padrao), "padrao"
+
     padrao    = regras.get("acumulador_padrao", 0)
     result    = []
     for i, it in enumerate(itens, 1):
         cfop = it.get("cfop", "")
-        acum = cfop_acum.get(cfop, padrao)
+        acum, origem = _resolve_cfop_acc(cfop)
         hint = CFOP_HINT.get(cfop, "sem classificação conhecida")
         cnpj_item = _only_digits(it.get("cnpj", ""))
         perfil_base = (perfis_por_cnpj or {}).get(cnpj_item, "indefinido")
         perfil_item = _perfil_hint_for_item(it, perfil_base)
+        if origem.startswith("equivalencia_"):
+            hint = f"{hint} (equivalente de entrada {origem.replace('equivalencia_', '')})"
+        elif origem == "fallback_revenda":
+            hint = f"{hint} (fallback revenda para CFOP de venda do fornecedor)"
+
         result.append({
             "item":       i,
             "acumulador": acum,
