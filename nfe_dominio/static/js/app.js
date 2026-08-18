@@ -1965,7 +1965,7 @@ function app() {
       for (const group of groups.values()) {
         if (group.cert) {
           out.push({ file: group.cert.file, relPath: group.cert.relPath });
-          if (group.hint && !this._certAutoFilenameLooksLikePasswordHint(group.cert.relPath)) {
+          if (group.hint) {
             out.push({ file: group.hint.file, relPath: group.hint.relPath });
           }
         }

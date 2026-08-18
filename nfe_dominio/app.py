@@ -318,6 +318,14 @@ def _configured_download_base_path() -> tuple[Path | None, str]:
         return None, "Pasta base de downloads (servidor local mapeado) não configurada. Defina em Configurações antes de baixar XMLs."
 
     path = Path(pasta_base).expanduser()
+    # Em Linux, "/192.168.0.52/pasta" é apenas uma pasta local. Um servidor
+    # SMB precisa estar montado em um ponto de montagem real antes do download.
+    if re.match(r"^/(?:\d{1,3}\.){3}\d{1,3}(?:/|$)", str(path)):
+        return None, (
+            "A pasta base parece ser um IP de rede usado como caminho local. "
+            "Monte o compartilhamento SMB na VPS e configure o ponto de montagem, "
+            "não um caminho iniciado pelo IP do servidor."
+        )
     if not path.exists() or not path.is_dir():
         return None, (
             "Pasta base configurada não encontrada nesta instância. "
@@ -2618,7 +2626,7 @@ def _build_processing_preview(
         "itens": total_itens,
         "alertas": sum(1 for r in review_rows if r.get("alerta_pendente")),
         "erros": erros,
-        "review_rows": review_rows[:250],
+        "review_rows": review_rows,
         "review_total": total_itens,
         "arquivo": audit["arquivo"],
         "auditoria": audit["arquivo"],
@@ -2915,7 +2923,7 @@ def _build_processing_preview_lote(
         "itens": len(review_rows),
         "alertas": sum(1 for r in review_rows if r.get("alerta_pendente")),
         "erros": erros,
-        "review_rows": review_rows[:400],
+        "review_rows": review_rows,
         "review_total": len(review_rows),
         "itens_sem_regra": itens_sem_regra[:120],
         "ia_auto_previa_lote": ia_auto_resumo,
@@ -5781,6 +5789,29 @@ def _is_uploaded_cert_rel_path_allowed(parts: list[str]) -> bool:
     return False
 
 
+def _uploaded_cert_scan_dir(cert_src: str) -> Path | None:
+    """Retorna a pasta temporária controlada que contém um certificado enviado."""
+    try:
+        source = Path(str(cert_src or "")).resolve()
+        relative = source.relative_to(TMP_DIR.resolve())
+    except (OSError, ValueError):
+        return None
+
+    if relative.parts and relative.parts[0].startswith("import_scan_"):
+        return TMP_DIR / relative.parts[0]
+    return None
+
+
+def _cleanup_expired_cert_upload_scans(max_age_seconds: int = 3600) -> None:
+    cutoff = time.time() - max_age_seconds
+    for scan_dir in TMP_DIR.glob("import_scan_*"):
+        try:
+            if scan_dir.is_dir() and scan_dir.stat().st_mtime < cutoff:
+                shutil.rmtree(scan_dir, ignore_errors=True)
+        except OSError:
+            continue
+
+
 def _extract_password_from_cert_filename(cert_file: Path) -> str:
     """Extrai senha do final do nome do arquivo de certificado.
 
@@ -5795,7 +5826,6 @@ def _extract_password_from_cert_filename(cert_file: Path) -> str:
 
     patterns = [
         r"(?i)(?:senha|pass|pwd)\s*[:=_-]?\s*([A-Za-z0-9@#$%&*!?+=._-]{1,64})$",
-        r"(?:\s+|[_-])([A-Za-z0-9@#$%&*!?+=._-]{3,64})$",
     ]
     blocked = {
         "cert", "certificado", "digital", "pfx", "p12", "arquivo", "novo", "latest",
@@ -5809,6 +5839,9 @@ def _extract_password_from_cert_filename(cert_file: Path) -> str:
         if not pwd:
             continue
         if pwd.lower() in blocked:
+            continue
+        # Ano e CNPJ no fim do nome identificam o certificado, não a senha.
+        if re.fullmatch(r"(?:19|20)\d{2}", pwd) or re.fullmatch(r"\d{11}|\d{14}", pwd):
             continue
         return pwd
     return ""
@@ -6383,49 +6416,48 @@ def scan_clients_from_uploaded_folder():
     if not files:
         return jsonify({"ok": False, "erro": "Nenhum arquivo enviado da pasta local."}), 400
 
+    _cleanup_expired_cert_upload_scans()
     upload_dir = TMP_DIR / f"import_scan_{uuid.uuid4().hex[:12]}"
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     saved_count = 0
     ignored_count = 0
-    try:
-        for idx, f in enumerate(files):
-            rel_raw = rel_paths[idx] if idx < len(rel_paths) else (f.filename or "")
-            rel_clean = str(rel_raw).replace("\\", "/")
-            partes = [p for p in rel_clean.split("/") if p not in ("", ".", "..")]
-            if not partes:
-                ignored_count += 1
-                continue
+    for idx, f in enumerate(files):
+        rel_raw = rel_paths[idx] if idx < len(rel_paths) else (f.filename or "")
+        rel_clean = str(rel_raw).replace("\\", "/")
+        partes = [p for p in rel_clean.split("/") if p not in ("", ".", "..")]
+        if not partes:
+            ignored_count += 1
+            continue
 
-            if not _is_uploaded_cert_rel_path_allowed(partes):
-                ignored_count += 1
-                continue
+        if not _is_uploaded_cert_rel_path_allowed(partes):
+            ignored_count += 1
+            continue
 
-            dest = upload_dir.joinpath(*partes)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            f.save(dest)
-            saved_count += 1
+        dest = upload_dir.joinpath(*partes)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        f.save(dest)
+        saved_count += 1
 
-        if saved_count == 0:
-            return jsonify({
-                "ok": False,
-                "erro": "Nenhum arquivo válido recebido em 01 - Legalização/13 - CERTIFICADO DIGITAL.",
-            }), 400
-
-        candidatos, avisos, empresas_root = _scan_clients_from_base_dir(upload_dir)
-        if ignored_count > 0:
-            avisos.append(
-                f"{ignored_count} arquivo(s) fora de 01 - Legalização/13 - CERTIFICADO DIGITAL foram ignorados."
-            )
-        return jsonify({
-            "ok": True,
-            "clientes": candidatos,
-            "avisos": avisos,
-            "base_utilizada": str(empresas_root),
-            "origem": "local_upload",
-        })
-    finally:
+    if saved_count == 0:
         shutil.rmtree(upload_dir, ignore_errors=True)
+        return jsonify({
+            "ok": False,
+            "erro": "Nenhum arquivo válido recebido em 01 - Legalização/13 - CERTIFICADO DIGITAL.",
+        }), 400
+
+    candidatos, avisos, empresas_root = _scan_clients_from_base_dir(upload_dir)
+    if ignored_count > 0:
+        avisos.append(
+            f"{ignored_count} arquivo(s) fora de 01 - Legalização/13 - CERTIFICADO DIGITAL foram ignorados."
+        )
+    return jsonify({
+        "ok": True,
+        "clientes": candidatos,
+        "avisos": avisos,
+        "base_utilizada": str(empresas_root),
+        "origem": "local_upload",
+    })
 
 
 @app.route("/api/clientes/importar/aplicar", methods=["POST"])
@@ -6454,9 +6486,13 @@ def apply_imported_clients():
     cert_importados = 0
     cert_atualizados = 0
     cert_falhas = []
+    upload_scan_dirs: set[Path] = set()
 
     for item in itens:
         cnpj = _only_digits(item.get("cnpj", ""))
+        scan_dir = _uploaded_cert_scan_dir(item.get("cert_arquivo", ""))
+        if scan_dir is not None:
+            upload_scan_dirs.add(scan_dir)
         if not _validate_cnpj(cnpj):
             ignorados.append({"cnpj": cnpj, "motivo": "CNPJ invalido"})
             continue
@@ -6585,6 +6621,9 @@ def apply_imported_clients():
 
     if criados or cert_atualizados > 0:
         _save_clients(clientes)
+
+    for scan_dir in upload_scan_dirs:
+        shutil.rmtree(scan_dir, ignore_errors=True)
 
     return jsonify({
         "ok": True,

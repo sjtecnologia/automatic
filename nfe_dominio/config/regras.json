@@ -1985,7 +1985,7 @@
       "cfop": [
         "5656"
       ],
-      "acumulador": 1602
+      "acumulador": 1603
     }
   ],
   "regras_por_descricao": [
@@ -2002,7 +2002,7 @@
         "GLP",
         "ABASTEC"
       ],
-      "acumulador": 1602
+      "acumulador": 1603
     },
     {
       "descricao": "Energia elétrica",
@@ -2666,7 +2666,7 @@
       "cfop": [
         "5656"
       ],
-      "acumulador": 1602
+      "acumulador": 1603
     },
     {
       "descricao": "Fornecedor Loja Cacau Show (07853960000143): CFOP 6101 classificado como despesas com uniforme na revisão fiscal.",
@@ -2707,7 +2707,7 @@
       "cfop": [
         "5102"
       ],
-      "acumulador": 3035
+      "acumulador": 3033
     },
     {
       "descricao": "Fornecedor de informatica (16097767000110): CFOP 6102 classificado como computadores e acessorios na revisão fiscal.",
@@ -2730,7 +2730,7 @@
       "cfop": [
         "5656"
       ],
-      "acumulador": 1602
+      "acumulador": 1603
     },
     {
       "descricao": "FF Madeiras e Ferragens: CFOP 5102 classificado como impressos/material de expediente na revisão fiscal.",
@@ -2752,7 +2752,7 @@
       "cfop": [
         "5656"
       ],
-      "acumulador": 1602
+      "acumulador": 1603
     },
     {
       "descricao": "AFC Auto Pecas: CFOP 5405 classificado como conservação de bens/imóveis na revisão fiscal.",
@@ -2840,7 +2840,7 @@
       "cfop": [
         "5929"
       ],
-      "acumulador": 1602
+      "acumulador": 1603
     },
     {
       "descricao": "MM Servicos: CFOP 5102 classificado como manutencao de computadores/perifericos na revisão fiscal.",
@@ -2984,16 +2984,6 @@
         "5405"
       ],
       "acumulador": 2137
-    },
-    {
-      "_exemplo": "Descomente e ajuste para fornecedores com regra específica",
-      "descricao": "EXEMPLO – Fornecedor XYZ com CFOP diferente do padrão",
-      "cnpj": "00000000000000",
-      "cfop": [
-        "1102"
-      ],
-      "acumulador": 10,
-      "_ativo": false
     }
   ],
   "regras_por_fornecedor_ncm": [],
