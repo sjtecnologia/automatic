@@ -91,6 +91,23 @@ def _validar_nfe_entrada(xml_bytes: bytes, cnpj_cliente: str) -> bool:
     except Exception:
         return False
 
+
+def _validar_evento_cancelamento(xml_bytes: bytes) -> bool:
+    """Aceita somente evento de cancelamento autorizado pela SEFAZ."""
+    try:
+        root = ET.fromstring(xml_bytes)
+        _t = f"{{{NFE_NS}}}"
+        tipo = root.find(f".//{_t}tpEvento")
+        cstat = root.find(f".//{_t}retEvento/{_t}infEvento/{_t}cStat")
+        return bool(
+            tipo is not None
+            and (tipo.text or "").strip() == "110111"
+            and cstat is not None
+            and (cstat.text or "").strip() in {"135", "136", "151", "155"}
+        )
+    except (ET.ParseError, AttributeError):
+        return False
+
 # Endpoints SEFAZ Nacional
 SEFAZ_URL = {
     "1": "https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx",
@@ -205,6 +222,7 @@ def baixar_nfes(
     max_paginas: int = 50,
     callback: Optional[Callable[[str], None]] = None,
     mes_ano: str = "",    # "YYYY-MM" — filtra por mês de emissão (vazio = sem filtro)
+    organizar_por_mes_emissao: bool = True,
 ) -> dict:
     """
     Baixa NF-e do SEFAZ via serviço NFeDistribuiçãoDFe.
@@ -223,6 +241,8 @@ def baixar_nfes(
                        Quando informado, percorre do NSU 0 e salva apenas
                        documentos cujo dhEmi/dEmi corresponda ao mês.
                        O ult_nsu do cliente NÃO é atualizado neste modo.
+        organizar_por_mes_emissao: Mantido por compatibilidade. A organização
+                       em AAAA-MM/nfe (ou eventos) é sempre obrigatória.
 
     Retorna dict com:
         ok, notas_baixadas, ult_nsu, arquivos, erros, avisos, ignoradas, scan_completo
@@ -400,7 +420,23 @@ def baixar_nfes(
                         ignoradas += 1
                         continue  # mês diferente, ignora sem contar como erro
 
-                # Baixa somente XML completo de NF-e; ignora resumos/eventos.
+                # Preserva cancelamentos autorizados para atualizar a situação
+                # da NF-e de entrada correspondente durante o processamento.
+                if "procEventoNFe" in schema_id:
+                    if _validar_evento_cancelamento(xml_content):
+                        try:
+                            _salvar_doc(
+                                xml_content, schema_id, nsu_doc, output_dir, arquivos,
+                                organizar_por_mes_emissao=organizar_por_mes_emissao,
+                            )
+                            _log(f"Evento de cancelamento salvo – NSU {nsu_doc}")
+                        except Exception as e:
+                            erros.append(f"Erro ao salvar evento NSU={nsu_doc}: {e}")
+                    else:
+                        ignoradas += 1
+                    continue
+
+                # Baixa somente XML completo de NF-e; ignora demais resumos/eventos.
                 if "procNFe" not in schema_id:
                     ignoradas += 1
                     continue
@@ -412,7 +448,10 @@ def baixar_nfes(
                     continue
 
                 try:
-                    _salvar_doc(xml_content, schema_id, nsu_doc, output_dir, arquivos)
+                    _salvar_doc(
+                        xml_content, schema_id, nsu_doc, output_dir, arquivos,
+                        organizar_por_mes_emissao=organizar_por_mes_emissao,
+                    )
                     if "procNFe" in schema_id:
                         notas_baixadas += 1
                         _log(f"NF-e baixada – NSU {nsu_doc} (mês {_extrair_mes_ano_xml(xml_content) or '?'})")
@@ -481,27 +520,46 @@ def _salvar_doc(
     nsu_doc: str,
     output_dir: str,
     arquivos: list,
+    organizar_por_mes_emissao: bool = True,
 ) -> None:
-    """Salva somente XML de NF-e processada (procNFe)."""
+    """Salva NF-e processada e evento de cancelamento autorizado."""
     # Extrair chave de acesso para usar como nome do arquivo
     chave = ""
     try:
         doc_root = ET.fromstring(xml_content)
         inf_elem = doc_root.find(f".//{{{NFE_NS}}}infNFe")
-        if inf_elem is None:
-            inf_elem = doc_root.find(f".//{{{NFE_NS}}}infEvento")
         if inf_elem is not None:
-            chave = inf_elem.attrib.get("Id", "").replace("NFe", "").replace("ID", "")
+            chave = inf_elem.attrib.get("Id", "").replace("NFe", "")
+        else:
+            ch_nfe = doc_root.find(f".//{{{NFE_NS}}}chNFe")
+            if ch_nfe is not None and ch_nfe.text:
+                chave = re.sub(r"\D", "", ch_nfe.text)
     except ET.ParseError:
         pass
 
-    if "procNFe" not in schema_id:
+    if "procNFe" not in schema_id and "procEventoNFe" not in schema_id:
         return
 
-    subdir = "nfe"
-    filename = f"{chave or nsu_doc}.xml"
+    is_evento = "procEventoNFe" in schema_id
+    subdir = "eventos" if is_evento else "nfe"
+    sufixo = f"_cancelamento_{nsu_doc}" if is_evento else ""
+    filename = f"{chave or nsu_doc}{sufixo}.xml"
 
-    target_dir = Path(output_dir) / subdir
+    # Todos os fluxos gravam por competência, inclusive chamadas antigas que
+    # omitem a opção ou passam False. A chave identifica o mês da nota de eventos.
+    mes_ano = _extrair_mes_ano_xml(xml_content) if not is_evento else ""
+    if not re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", mes_ano):
+        if re.fullmatch(r"\d{44}", chave):
+            mes_ano = f"20{chave[2:4]}-{chave[4:6]}"
+    if not re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", mes_ano):
+        raise ValueError("XML sem mês de emissão válido; arquivo não gravado.")
+
+    target_base = Path(output_dir)
+    if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", target_base.name):
+        target_base = target_base.parent
+    target_base = target_base / mes_ano
+
+    target_dir = target_base / subdir
     target_dir.mkdir(parents=True, exist_ok=True)
     filepath = target_dir / filename
     filepath.write_bytes(xml_content)

@@ -1,6 +1,21 @@
 {
   "acumulador_padrao": 0,
   "regras_por_cliente": {
+    "34482371000179": {
+      "regras_especificas": [
+        {
+          "descricao": "Regra fiscal: fertilizante FENIX classificado como material de uso e consumo",
+          "cnpj": "10363747000168",
+          "cfop": [
+            "5101"
+          ],
+          "ncm": [
+            "31043090"
+          ],
+          "acumulador": 2115
+        }
+      ]
+    },
     "52087749000111": {
       "regras_especificas": [
         {
@@ -489,7 +504,24 @@
           "acumulador": 2113
         }
       ],
-      "regras_por_fornecedor_cfop": [],
+      "regras_por_fornecedor_cfop": [
+        {
+          "descricao": "Desconto Magazine: aquisição de bem permanente conforme revisão fiscal",
+          "cnpj": "43972339000162",
+          "cfop": [
+            "5106"
+          ],
+          "acumulador": 2114
+        },
+        {
+          "descricao": "Gabriel Pires de Souza: aquisição de bem permanente conforme revisão fiscal",
+          "cnpj": "45620582000147",
+          "cfop": [
+            "5106"
+          ],
+          "acumulador": 2114
+        }
+      ],
       "regras_por_fornecedor_ncm": [],
       "regras_por_fornecedor": [],
       "regras_por_cfop_ncm": [
@@ -1789,7 +1821,40 @@
           "acumulador": 2113
         }
       ],
-      "regras_por_cfop": []
+      "regras_por_cfop": [
+        {
+          "descricao": "Perfil revenda: compra interna de mercadoria para comercialização",
+          "cfop": [
+            "5101",
+            "5102",
+            "5104"
+          ],
+          "acumulador": 1151
+        },
+        {
+          "descricao": "Perfil revenda: compra interestadual de mercadoria para comercialização",
+          "cfop": [
+            "6101",
+            "6102",
+            "6104",
+            "6108"
+          ],
+          "acumulador": 1152
+        },
+        {
+          "descricao": "Perfil revenda: compra de mercadoria sujeita a substituição tributária",
+          "cfop": [
+            "5401",
+            "5403",
+            "5405",
+            "6401",
+            "6403",
+            "6404",
+            "6405"
+          ],
+          "acumulador": 1402
+        }
+      ]
     },
     "uso_consumo": {
       "regras_especificas": [],
@@ -1918,28 +1983,43 @@
           "acumulador": 2137
         }
       ],
-      "regras_por_cfop": []
+      "regras_por_cfop": [
+        {
+          "descricao": "Perfil uso_consumo: compra interna de material para uso e consumo",
+          "cfop": [
+            "5101",
+            "5102",
+            "5104"
+          ],
+          "acumulador": 2115
+        },
+        {
+          "descricao": "Perfil uso_consumo: compra interestadual de material para uso e consumo",
+          "cfop": [
+            "6101",
+            "6102",
+            "6104",
+            "6108"
+          ],
+          "acumulador": 2115
+        },
+        {
+          "descricao": "Perfil uso_consumo: material de uso e consumo sujeito a substituição tributária",
+          "cfop": [
+            "5401",
+            "5403",
+            "5405",
+            "6401",
+            "6403",
+            "6404",
+            "6405"
+          ],
+          "acumulador": 2115
+        }
+      ]
     }
   },
   "regras_por_cfop": [
-    {
-      "descricao": "Compra de mercadorias para comercialização (dentro do estado)",
-      "cfop": [
-        "1102",
-        "1113",
-        "1118"
-      ],
-      "acumulador": 2115
-    },
-    {
-      "descricao": "Compra de mercadorias para comercialização (fora do estado)",
-      "cfop": [
-        "2102",
-        "2113",
-        "2118"
-      ],
-      "acumulador": 2115
-    },
     {
       "descricao": "Compra de ativo imobilizado",
       "cfop": [
@@ -1959,6 +2039,14 @@
         "2407"
       ],
       "acumulador": 2115
+    },
+    {
+      "descricao": "Aquisição de serviços de comunicação",
+      "cfop": [
+        "1303",
+        "2303"
+      ],
+      "acumulador": 2120
     },
     {
       "descricao": "Serviços tomados (CFOP 1.933/2.933 com ISS/INSS)",
@@ -2658,7 +2746,7 @@
       "acumulador": 2139
     },
     {
-      "descricao": "Auto Posto J D Cocenzo: combustíveis CFOP 5656 classificados como acumulador de combustível na revisão fiscal.",
+      "descricao": "Auto Posto J D Cocenzo: combustíveis CFOP 5656 classificados como acumulador de combustível na revisão fiscal. [Correção de auditoria 2026-09-10: 1602 não existe na tabela oficial; código correto 1603]",
       "cnpj": "48297519000100",
       "razao_social_contains": [
         "AUTO POSTO J D COCENZO"
@@ -2699,7 +2787,7 @@
       "acumulador": 3034
     },
     {
-      "descricao": "JN Casa da Embalagem: CFOP 5102 classificado como despesa com farmacia na revisão fiscal.",
+      "descricao": "JN Casa da Embalagem: CFOP 5102 classificado como embalagens/descartáveis na revisão fiscal.",
       "cnpj": "14472615000206",
       "razao_social_contains": [
         "JN CASA DA EMBALAGEM"
@@ -2707,7 +2795,7 @@
       "cfop": [
         "5102"
       ],
-      "acumulador": 3033
+      "acumulador": 3035
     },
     {
       "descricao": "Fornecedor de informatica (16097767000110): CFOP 6102 classificado como computadores e acessorios na revisão fiscal.",
@@ -2722,7 +2810,7 @@
       "acumulador": 2126
     },
     {
-      "descricao": "J. Domingos Cocenzo: combustíveis CFOP 5656 classificados como combustível na revisão fiscal.",
+      "descricao": "J. Domingos Cocenzo: combustíveis CFOP 5656 classificados como combustível na revisão fiscal. [Correção de auditoria 2026-09-10: 1602 não existe na tabela oficial; código correto 1603]",
       "cnpj": "26555099000181",
       "razao_social_contains": [
         "J. DOMINGOS COCENZO"
@@ -2744,7 +2832,7 @@
       "acumulador": 2113
     },
     {
-      "descricao": "Auto Posto Tropical Canaa: CFOP 5656 classificado como combustível na revisão fiscal.",
+      "descricao": "Auto Posto Tropical Canaa: classificação específica confirmada na revisão fiscal.",
       "cnpj": "02099769000134",
       "razao_social_contains": [
         "AUTO POSTO TROPICAL CANAA"
@@ -2752,7 +2840,7 @@
       "cfop": [
         "5656"
       ],
-      "acumulador": 1603
+      "acumulador": 1512
     },
     {
       "descricao": "AFC Auto Pecas: CFOP 5405 classificado como conservação de bens/imóveis na revisão fiscal.",
@@ -2832,7 +2920,7 @@
       "acumulador": 2114
     },
     {
-      "descricao": "J. Domingos Cocenzo: CFOP 5929 classificado como combustivel na revisão fiscal.",
+      "descricao": "J. Domingos Cocenzo: CFOP 5929 classificado como combustivel na revisão fiscal. [Correção de auditoria 2026-09-10: 1602 não existe na tabela oficial; código correto 1603]",
       "cnpj": "26555099000181",
       "razao_social_contains": [
         "J. DOMINGOS COCENZO"

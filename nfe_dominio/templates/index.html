@@ -1018,12 +1018,22 @@
 
             <!-- Upload -->
             <div x-show="processTab==='upload'">
+              <label class="form-label fw-semibold small">Cliente destinatário</label>
+              <select class="form-select mb-2" x-model="processClienteCnpj">
+                <option value="">Selecione o cliente</option>
+                <template x-for="c in clientes" :key="c.cnpj">
+                  <option :value="c.cnpj" x-text="(c.cnpj + ' - ' + (c.razao_social || 'Sem razão social'))"></option>
+                </template>
+              </select>
+              <div class="alert alert-info small py-2">
+                Somente NF-e modelo 55 em que este CNPJ é o destinatário serão aceitas.
+              </div>
               <div class="drop-zone"
-                   :class="{'drag-over': dragOver}"
+                   :class="{'drag-over': dragOver, 'opacity-50': !processClienteCnpj}"
                    @dragover.prevent="dragOver=true"
                    @dragleave="dragOver=false"
                    @drop.prevent="handleDrop($event)"
-                   @click="$refs.fileInput.click()">
+                   @click="processClienteCnpj && $refs.fileInput.click()">
                 <i class="bi bi-file-earmark-arrow-up"></i>
                 <template x-if="!processing">
                   <div>
@@ -1036,7 +1046,7 @@
                 </template>
               </div>
               <input type="file" x-ref="fileInput" class="d-none" multiple accept=".xml"
-                     @change="processarUpload($event)">
+                     :disabled="!processClienteCnpj" @change="processarUpload($event)">
             </div>
           </div>
         </div>
@@ -1313,7 +1323,7 @@
             </div>
             <template x-if="reviewHasInvalidAccumulator()">
               <div class="alert alert-danger py-2 small mb-3">
-                Existe linha alterada com acumulador inválido. Informe um número válido antes de confirmar.
+                Existe linha sem acumulador válido. Todas as linhas precisam de um código inteiro maior que zero.
               </div>
             </template>
             <template x-if="reviewHasMissingReason()">
@@ -1426,7 +1436,8 @@
                       </td>
                       <td>
                         <div class="d-flex flex-column gap-1 small">
-                          <span class="badge text-bg-light align-self-start" x-text="'CFOP ' + (row.cfop || '-')"></span>
+                          <span class="badge text-bg-light align-self-start" x-text="'XML ' + (row.cfop_xml || row.cfop || '-')"></span>
+                          <span class="badge text-bg-primary align-self-start" x-text="'Entrada ' + (row.cfop_entrada || row.cfop || '-')"></span>
                           <span class="badge text-bg-light align-self-start" x-text="'NCM ' + (row.ncm || '-')"></span>
                         </div>
                       </td>
@@ -2385,8 +2396,8 @@
                 </label>
               </div>
               <div class="alert alert-info small py-2" x-show="importCertificados">
-                A senha do certificado será lida do final do nome do arquivo (.pfx/.p12).
-                Se não houver senha detectada no nome, o cliente é importado sem certificado.
+                A senha é procurada no final do nome do certificado e em arquivos TXT/DOC/DOCX
+                da pasta. O sistema só a usa se ela abrir o certificado corretamente.
               </div>
               <div class="form-check form-switch mb-2">
                 <input class="form-check-input" type="checkbox" id="swSubpastaImport" x-model="importUseSubfolder">
@@ -3126,9 +3137,9 @@
                           <span x-show="(!r.erros || !r.erros.length) && (r.notas_baixadas || 0) > 0 && (r.arquivos_confirmados || 0) === 0" class="text-danger">
                             Inconsistência: notas baixadas sem confirmação de XML salvo.
                           </span>
-                          <span x-show="(!r.erros || !r.erros.length) && r.pasta_destino_exists === false" class="text-danger d-block">
-                            Pasta destino não encontrada na instância que executou o lote.
-                          </span>
+                          <template x-if="(!r.erros || !r.erros.length) && r.pasta_destino_exists === false">
+                            <span class="text-danger d-block">Pasta destino não encontrada na instância que executou o lote.</span>
+                          </template>
                           <span x-show="r.erros && r.erros.length" class="text-danger" x-text="r.erros[0]"></span>
                           <span x-show="(!r.erros || !r.erros.length) && r.avisos && r.avisos.length" class="text-warning" x-text="r.avisos[0]"></span>
                           <span x-show="(!r.erros || !r.erros.length) && (!r.avisos || !r.avisos.length)" class="text-muted">-</span>

@@ -11,7 +11,7 @@ Especificações do layout (extraídas do XML do conjunto de dados):
 """
 
 from typing import List
-from .nfe_parser import NotaFiscal, ItemNFe
+from .nfe_parser import NotaFiscal, ItemNFe, cfop_para_entrada
 from .rules_engine import RulesEngine
 
 # ---------------------------------------------------------------------------
@@ -91,7 +91,7 @@ def _linha(nf: NotaFiscal, item: ItemNFe, acumulador: int) -> str:
         _d(nf.data_emissao),             # 8  Data
         _n(nf.situacao),                 # 9  Situação
         _n(acumulador),                  # 10 Acumulador  ← campo-chave
-        _n(item.cfop),                   # 11 CFOP
+        _n(cfop_para_entrada(item.cfop, acumulador)),# 11 CFOP classificado na ótica de entrada
         _r(v_servicos),                  # 12 Valor Serviços
         _r(v_descontos),                 # 13 Valor Descontos
         _r(v_contabil),                  # 14 Valor Contábil

@@ -821,7 +821,7 @@ function app() {
           cliente_cnpj: this.processClienteCnpj || '',
         };
         this.result = await this.requestApiWithFallback(
-          ['/api/processar/previa', '/api/processar'],
+          ['/api/processar/previa'],
           {
             method:  'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -921,6 +921,11 @@ function app() {
 
 
     async processarUpload(event) {
+      if (!this.processClienteCnpj) {
+        this.result = { ok: false, message: 'Selecione o cliente destinatário antes de enviar os XMLs.' };
+        event.target.value = '';
+        return;
+      }
       const files = event.target.files;
       if (!files || files.length === 0) return;
       await this._uploadFiles(files);
@@ -929,12 +934,20 @@ function app() {
 
     handleDrop(event) {
       this.dragOver = false;
+      if (!this.processClienteCnpj) {
+        this.result = { ok: false, message: 'Selecione o cliente destinatário antes de enviar os XMLs.' };
+        return;
+      }
       const files = [...event.dataTransfer.files].filter(f => f.name.toLowerCase().endsWith('.xml'));
       if (files.length === 0) return;
       this._uploadFiles(files);
     },
 
     async _uploadFiles(files) {
+      if (!this.processClienteCnpj) {
+        this.result = { ok: false, message: 'Selecione o cliente destinatário antes de enviar os XMLs.' };
+        return;
+      }
       this.processScreen = 'operacao';
       this.processing = true;
       this.result     = null;
@@ -944,7 +957,7 @@ function app() {
       fd.append('cliente_cnpj', this.processClienteCnpj || '');
       try {
         this.result = await this.requestApiWithFallback(
-          ['/api/processar/upload/previa', '/api/processar/upload'],
+          ['/api/processar/upload/previa'],
           { method: 'POST', body: fd }
         );
         if (this.result.ok) {
@@ -1041,7 +1054,11 @@ function app() {
     },
 
     reviewHasInvalidAccumulator() {
-      return this.reviewRowsChanged().some((row) => !Number.isFinite(Number(row.acumulador_novo)));
+      if (!this.result || !Array.isArray(this.result.review_rows)) return true;
+      return this.result.review_rows.some((row) => {
+        const valor = Number(row.acumulador_novo);
+        return !Number.isInteger(valor) || valor <= 0;
+      });
     },
 
     async sugerirAcumuladorLinha(row) {
@@ -1082,6 +1099,9 @@ function app() {
         // Sempre preencher com a nova sugestão
         if (data.acumulador_sugerido !== undefined && data.acumulador_sugerido !== null) {
           row.acumulador_novo = data.acumulador_sugerido;
+        }
+        if (data.cfop_entrada_sugerido) {
+          row.cfop_entrada = data.cfop_entrada_sugerido;
         }
         row.motivo_ajuste = (data.motivo_sugerido || '').replace(/^\[[^\]]+\]\s*/, '');
         
@@ -1147,6 +1167,7 @@ function app() {
               : '',
             cliente_cnpj: this.processClienteCnpj || '',
             encoding: this.encoding,
+            revisao_confirmada: true,
             ajustes,
           }),
         });
@@ -1941,11 +1962,26 @@ function app() {
 
         const parts = relPath.split('/').filter(Boolean);
         if (parts.length < 2) continue;
-        const folder = parts.slice(0, -1).join('/');
+        // Uma empresa pode ter mais de uma variação de "01 - Legalização".
+        // Agrupamos toda a árvore da empresa, escolhemos o PFX mais recente e
+        // mantemos todos os arquivos auxiliares dessas variações.
+        let legalizacaoIndex = -1;
+        for (let idx = 0; idx < parts.length - 1; idx += 1) {
+          const currentPart = this._certAutoNormalizeText(parts[idx]);
+          const nextPart = this._certAutoNormalizeText(parts[idx + 1] || '');
+          if (currentPart.includes('legalizacao') && currentPart.includes('01')
+              && nextPart.includes('certificado digital') && nextPart.includes('13')) {
+            legalizacaoIndex = idx;
+            break;
+          }
+        }
+        const folder = legalizacaoIndex >= 1
+          ? parts.slice(0, legalizacaoIndex).join('/')
+          : parts.slice(0, -1).join('/');
         const filename = String(parts[parts.length - 1] || '').toLowerCase();
         const dotIdx = filename.lastIndexOf('.');
         const ext = dotIdx >= 0 ? filename.slice(dotIdx) : '';
-        const current = groups.get(folder) || { cert: null, hint: null };
+        const current = groups.get(folder) || { cert: null, hints: [] };
         const stamp = Number(file.lastModified || 0);
 
         if (certExts.has(ext)) {
@@ -1953,9 +1989,9 @@ function app() {
             current.cert = { file, relPath, stamp };
           }
         } else if (hintExts.has(ext)) {
-          if (!current.hint || stamp >= Number(current.hint.file?.lastModified || 0)) {
-            current.hint = { file, relPath, stamp };
-          }
+          // Envia todos os TXT/DOC auxiliares da pasta. O servidor valida cada
+          // senha candidata abrindo o PFX e usa apenas a que for compatível.
+          current.hints.push({ file, relPath, stamp });
         }
 
         groups.set(folder, current);
@@ -1965,8 +2001,8 @@ function app() {
       for (const group of groups.values()) {
         if (group.cert) {
           out.push({ file: group.cert.file, relPath: group.cert.relPath });
-          if (group.hint) {
-            out.push({ file: group.hint.file, relPath: group.hint.relPath });
+          for (const hint of group.hints.sort((a, b) => b.stamp - a.stamp)) {
+            out.push({ file: hint.file, relPath: hint.relPath });
           }
         }
       }
@@ -2001,6 +2037,29 @@ function app() {
       }
 
       return null;
+    },
+
+    async _certAutoFindChildDirsByCandidates(parentHandle, candidateNames, matcher) {
+      const found = [];
+      const seen = new Set();
+      const add = (entry) => {
+        if (entry && entry.kind === 'directory' && !seen.has(entry.name)) {
+          seen.add(entry.name);
+          found.push(entry);
+        }
+      };
+
+      for (const name of candidateNames) {
+        try {
+          add(await parentHandle.getDirectoryHandle(name));
+        } catch (e) {
+          // A variação pode não existir; procura pelo nome normalizado abaixo.
+        }
+      }
+      for await (const [, entry] of parentHandle.entries()) {
+        if (entry.kind === 'directory' && matcher(entry.name)) add(entry);
+      }
+      return found;
     },
 
     async _readCertAutoDirectoryHandle(dirHandle, rootName = '') {
@@ -2072,23 +2131,25 @@ function app() {
       };
 
       const scanCompanyFolder = async (companyHandle, companyPrefix) => {
-        const legalizacaoDir = await this._certAutoFindChildDirByCandidates(
+        const legalizacaoDirs = await this._certAutoFindChildDirsByCandidates(
           companyHandle,
           legalizacaoCandidates,
           (name) => this._certAutoLooksLikeLegalizacaoFolder(name),
         );
-        if (!legalizacaoDir) return false;
-
-        const certDir = await this._certAutoFindChildDirByCandidates(
-          legalizacaoDir,
-          certCandidates,
-          (name) => this._certAutoLooksLikeCertFolder(name),
-        );
-        if (!certDir) return false;
-
-        const certPrefix = `${companyPrefix}/${legalizacaoDir.name}/${certDir.name}`;
-        await collectFromCertFolder(certDir, certPrefix);
-        return true;
+        let found = false;
+        for (const legalizacaoDir of legalizacaoDirs) {
+          const certDirs = await this._certAutoFindChildDirsByCandidates(
+            legalizacaoDir,
+            certCandidates,
+            (name) => this._certAutoLooksLikeCertFolder(name),
+          );
+          for (const certDir of certDirs) {
+            const certPrefix = `${companyPrefix}/${legalizacaoDir.name}/${certDir.name}`;
+            await collectFromCertFolder(certDir, certPrefix);
+            found = true;
+          }
+        }
+        return found;
       };
 
       const walk = async (handle, prefix = '') => {
@@ -2147,13 +2208,15 @@ function app() {
 
       // Fast-path 2: usuário selecionou a pasta 01 - Legalização.
       if (this._certAutoLooksLikeLegalizacaoFolder(dirHandle.name || rootName || '')) {
-        const certDir = await this._certAutoFindChildDirByCandidates(
+        const certDirs = await this._certAutoFindChildDirsByCandidates(
           dirHandle,
           certCandidates,
           (name) => this._certAutoLooksLikeCertFolder(name),
         );
-        if (certDir) {
+        if (certDirs.length) {
+          for (const certDir of certDirs) {
           await collectFromCertFolder(certDir, `${basePrefix}/${certDir.name}`);
+          }
           return out;
         }
       }
@@ -2437,9 +2500,10 @@ function app() {
 
         const atualizados = r.cert_atualizados || 0;
         const importados = r.cert_importados || 0;
+        const filiais = r.cert_filiais_atualizadas || 0;
         const falhas = (r.cert_falhas || []).length;
         const ignorados = (r.ignorados || []).length;
-        this.certAutoInfo = `${atualizados} certificado(s) atualizados, ${importados} importado(s), ${ignorados} ignorado(s) e ${falhas} falha(s).`;
+        this.certAutoInfo = `${atualizados} certificado(s) atualizados${filiais ? ` (${filiais} filial(is) com certificado da matriz)` : ''}, ${importados} importado(s), ${ignorados} ignorado(s) e ${falhas} falha(s).`;
         this.certAutoWarnings = [
           ...(r.ignorados || []).map(item => `${item.cnpj}: ${item.motivo}.`),
           ...(r.cert_falhas || []).map(item => `${item.cnpj}: ${item.erro}.`),

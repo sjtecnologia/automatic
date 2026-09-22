@@ -40,6 +40,114 @@ def _float(text, default: float = 0.0) -> float:
         return default
 
 
+_ACUMULADORES_USO_CONSUMO = {
+    1512, 2113, 2115, 2116, 2121, 2122, 2137, 2138, 2139,
+    2140, 2141, 2142, 2143, 3033, 3034, 3045, 3048, 3050,
+}
+
+_CFOPS_VENDA_NORMAL_INTERNA = {"5101", "5102", "5104", "5106", "1101", "1102"}
+_CFOPS_VENDA_NORMAL_INTERESTADUAL = {"6101", "6102", "6104", "6106", "2101", "2102"}
+_CFOPS_VENDA_ST_INTERNA = {"5401", "5403", "5405", "1403", "1407"}
+_CFOPS_VENDA_ST_INTERESTADUAL = {"6401", "6403", "6404", "6405", "2403", "2407"}
+
+
+def cfop_para_entrada(cfop: str, acumulador: int | str | None = None) -> str:
+    """Converte o CFOP do emitente para a ótica de entrada do destinatário.
+
+    A política adotada pelo projeto é o espelhamento automático solicitado:
+    operações internas 5xxx tornam-se 1xxx e interestaduais 6xxx tornam-se
+    2xxx. Outros códigos são preservados.
+
+    Quando há um acumulador classificado, ele também orienta a finalidade da
+    entrada. Isso evita que uma venda 5.101 do fornecedor seja escriturada como
+    matéria-prima quando o destinatário a classificou como uso e consumo.
+    """
+    valor = re.sub(r"\D", "", str(cfop or ""))
+    if len(valor) == 4 and valor[0] in {"5", "6"}:
+        entrada = ("1" if valor[0] == "5" else "2") + valor[1:]
+    else:
+        entrada = valor
+
+    try:
+        acumulador_num = int(acumulador) if acumulador is not None else None
+    except (TypeError, ValueError):
+        acumulador_num = None
+
+    # Compras para comercialização, de acordo com a tabela de acumuladores.
+    if acumulador_num == 1151 and valor in _CFOPS_VENDA_NORMAL_INTERNA:
+        return "1102"
+    if acumulador_num == 1152 and valor in _CFOPS_VENDA_NORMAL_INTERESTADUAL:
+        return "2102"
+    if acumulador_num == 1402:
+        if valor in _CFOPS_VENDA_ST_INTERNA:
+            return "1403"
+        if valor in _CFOPS_VENDA_ST_INTERESTADUAL:
+            return "2403"
+
+    # Despesas e materiais de uso/consumo: normal ou sujeitos a ST.
+    if acumulador_num in _ACUMULADORES_USO_CONSUMO:
+        if valor in _CFOPS_VENDA_NORMAL_INTERNA:
+            return "1556"
+        if valor in _CFOPS_VENDA_NORMAL_INTERESTADUAL:
+            return "2556"
+        if valor in _CFOPS_VENDA_ST_INTERNA:
+            return "1407"
+        if valor in _CFOPS_VENDA_ST_INTERESTADUAL:
+            return "2407"
+
+    # Combustível adquirido para consumo/frota.
+    if acumulador_num in {1602, 1603}:
+        if valor in {"5656", "1653"}:
+            return "1653"
+        if valor in {"6656", "2653"}:
+            return "2653"
+
+    return entrada
+
+
+def read_nfe_event(filepath: str) -> dict | None:
+    """Lê metadados de evento de NF-e sem tratá-lo como uma nota fiscal.
+
+    Retorna ``None`` para documentos que não são eventos. O campo ``cancelado``
+    somente é verdadeiro quando o evento de cancelamento foi autorizado.
+    """
+    try:
+        root = ET.parse(filepath).getroot()
+    except ET.ParseError:
+        return None
+
+    root_tag = root.tag.split("}")[-1] if "}" in root.tag else root.tag
+    if root_tag not in {"procEventoNFe", "evento", "resEvento"}:
+        return None
+
+    inf_evento = root.find(f".//{_tag('infEvento')}")
+    if inf_evento is None:
+        inf_evento = root.find(".//infEvento")
+    if inf_evento is None:
+        return {"evento": True, "tipo": "", "chave": "", "cstat": "", "cancelado": False}
+
+    tipo = _findtext(inf_evento, "tpEvento")
+    chave = re.sub(r"\D", "", _findtext(inf_evento, "chNFe"))
+    cstat = ""
+    ret_evento = root.find(f".//{_tag('retEvento')}")
+    if ret_evento is None:
+        ret_evento = root.find(".//retEvento")
+    if ret_evento is not None:
+        inf_ret = _find(ret_evento, "infEvento")
+        if inf_ret is not None:
+            cstat = _findtext(inf_ret, "cStat")
+    if not cstat:
+        cstat = _findtext(inf_evento, "cStat")
+
+    return {
+        "evento": True,
+        "tipo": tipo,
+        "chave": chave,
+        "cstat": cstat,
+        "cancelado": tipo == "110111" and cstat in {"135", "136", "151", "155"},
+    }
+
+
 @dataclass
 class ItemNFe:
     """Representa um item (det) de uma NF-e."""
@@ -318,7 +426,9 @@ def parse_nfe_xml(filepath: str) -> NotaFiscal:
     # Verifica cancelamento via protocolo (dentro do nfeProc)
     situacao = 0
     if root_tag in ("nfeProc", "procNFe"):
-        prot = root.find(f".//{_tag('infProt')}") or root.find(".//infProt")
+        prot = root.find(f".//{_tag('infProt')}")
+        if prot is None:
+            prot = root.find(".//infProt")
         if prot is not None:
             c_stat = _findtext(prot, "cStat")
             if c_stat in ("101", "102", "135", "151", "155", "217"):

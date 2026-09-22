@@ -130,3 +130,90 @@ CREATE INDEX IF NOT EXISTS idx_ia_feedback_cnpj_created
 
 CREATE INDEX IF NOT EXISTS idx_ia_feedback_created
   ON ia_feedback_decisoes (created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- Cadastro oficial de acumuladores e matriz de regras fiscais.
+--
+-- Hoje a fonte de verdade em produção é o arquivo idempotente
+-- config/acumuladores_oficiais.json (ver src/seed_acumuladores.py e
+-- src/acumuladores_catalog.py). As tabelas abaixo seguem o mesmo padrão já
+-- adotado pela tabela `regras` (JSONB versionado) e ficam disponíveis para
+-- uma futura migração completa para persistência em banco, sem exigir
+-- alteração de schema quando isso ocorrer.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS acumuladores_oficiais (
+  codigo INTEGER PRIMARY KEY,
+  descricao TEXT NOT NULL DEFAULT '',
+  grupo_cfop JSONB NOT NULL DEFAULT '[]'::JSONB,
+  tipo VARCHAR(20) NOT NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  substituido_por INTEGER,
+  origem TEXT NOT NULL DEFAULT '',
+  atualizado_em DATE NOT NULL DEFAULT CURRENT_DATE,
+  CONSTRAINT chk_acumuladores_oficiais_codigo_positivo CHECK (codigo > 0),
+  CONSTRAINT chk_acumuladores_oficiais_tipo CHECK (
+    tipo IN ('mercadoria', 'ST', 'despesa', 'uso_consumo', 'ativo', 'transferencia', 'servico_tomado')
+  )
+);
+
+CREATE INDEX IF NOT EXISTS idx_acumuladores_oficiais_tipo ON acumuladores_oficiais (tipo);
+CREATE INDEX IF NOT EXISTS idx_acumuladores_oficiais_ativo ON acumuladores_oficiais (ativo);
+
+CREATE TABLE IF NOT EXISTS rotas_transferencia (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  empresa_cnpj VARCHAR(14) NOT NULL,
+  cnpj_origem VARCHAR(14) NOT NULL,
+  cnpj_destino VARCHAR(14) NOT NULL,
+  cfop_entrada VARCHAR(4) NOT NULL,
+  acumulador INTEGER NOT NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  motivo TEXT NOT NULL,
+  usuario TEXT NOT NULL,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (empresa_cnpj, cnpj_origem, cnpj_destino, cfop_entrada)
+);
+
+CREATE INDEX IF NOT EXISTS idx_rotas_transferencia_empresa ON rotas_transferencia (empresa_cnpj);
+
+CREATE TABLE IF NOT EXISTS regras_fiscais_matriz (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  empresa_cnpj VARCHAR(14),
+  fornecedor_cnpj VARCHAR(14),
+  cnpj_origem VARCHAR(14),
+  cnpj_destino VARCHAR(14),
+  cfop_xml VARCHAR(4),
+  cfop_entrada VARCHAR(4),
+  cst_csosn VARCHAR(4),
+  ncm VARCHAR(8),
+  produto_padrao TEXT,
+  finalidade VARCHAR(30),
+  regime_tributario VARCHAR(30),
+  acumulador INTEGER NOT NULL,
+  prioridade INTEGER NOT NULL DEFAULT 100,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  exige_revisao BOOLEAN NOT NULL DEFAULT FALSE,
+  motivo TEXT NOT NULL,
+  usuario_criador TEXT NOT NULL,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_regras_fiscais_matriz_empresa ON regras_fiscais_matriz (empresa_cnpj);
+CREATE INDEX IF NOT EXISTS idx_regras_fiscais_matriz_prioridade ON regras_fiscais_matriz (prioridade);
+
+CREATE TABLE IF NOT EXISTS ajustes_manuais_auditoria (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  cliente_cnpj VARCHAR(14) NOT NULL,
+  n_nf TEXT,
+  item_indice INTEGER,
+  acumulador_anterior INTEGER,
+  acumulador_novo INTEGER NOT NULL,
+  escopo_regra VARCHAR(30) NOT NULL DEFAULT 'somente_item',
+  motivo TEXT NOT NULL,
+  usuario TEXT NOT NULL,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_ajustes_manuais_cliente ON ajustes_manuais_auditoria (cliente_cnpj, criado_em DESC);

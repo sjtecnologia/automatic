@@ -1,0 +1,8 @@
+.env
+.tmp/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+certs/**/*.pfx
+certs/**/*.p12
+*.log

@@ -11,13 +11,14 @@ Uso:
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
 # Garante que src/ seja encontrado ao rodar diretamente
 sys.path.insert(0, os.path.dirname(__file__))
 
-from src.nfe_parser import parse_nfe_xml
+from src.nfe_parser import parse_nfe_xml, read_nfe_event
 from src.rules_engine import RulesEngine
 from src.dominio_generator import gerar_txt
 
@@ -33,6 +34,7 @@ def processar(
     pasta_xml: str,
     output: str,
     rules_path: str,
+    cliente_cnpj: str,
     verbose: bool = False,
     encoding: str = "cp1252",
 ):
@@ -51,10 +53,32 @@ def processar(
     engine = RulesEngine(rules_path)
     notas = []
     erros_parse = []
+    cliente = re.sub(r"\D", "", str(cliente_cnpj or ""))
+    if not re.fullmatch(r"\d{14}", cliente):
+        raise ValueError("Informe um CNPJ de cliente válido com 14 dígitos.")
+
+    canceladas = set()
+    eventos = set()
+    for xml_file in xml_files:
+        evento = read_nfe_event(str(xml_file))
+        if evento:
+            eventos.add(xml_file)
+            if evento.get("cancelado"):
+                canceladas.add(re.sub(r"\D", "", str(evento.get("chave", ""))))
 
     for xml_file in xml_files:
+        if xml_file in eventos:
+            continue
         try:
             nf = parse_nfe_xml(str(xml_file))
+            emitente = re.sub(r"\D", "", nf.cnpj_emit or "")
+            destinatario = re.sub(r"\D", "", nf.cnpj_dest or "")
+            if destinatario != cliente or emitente == cliente:
+                if verbose:
+                    print(f"  [IGNORADA] {xml_file.name}: não é entrada do cliente selecionado")
+                continue
+            if re.sub(r"\D", "", nf.chave_acesso or "") in canceladas:
+                nf.situacao = 2
             notas.append(nf)
             if verbose:
                 print(f"  [LIDO] {xml_file.name}  NF {nf.n_nf:>6}  {nf.razao_social_emit}")
@@ -63,8 +87,20 @@ def processar(
             print(f"  [ERRO] {xml_file.name}: {exc}")
 
     if not notas:
-        print("Nenhuma nota válida para processar. Verifique os erros acima.")
+        print("Nenhuma NF-e de entrada válida para o cliente selecionado.")
         return
+
+    pendentes = []
+    for nf in notas:
+        if nf.situacao == 2:
+            continue
+        for item in nf.itens:
+            if int(engine.get_accumulator(nf, item) or 0) <= 0:
+                pendentes.append(f"NF {nf.n_nf} item {item.n_item}")
+    if pendentes:
+        raise ValueError(
+            "Geração bloqueada: itens sem acumulador válido: " + ", ".join(pendentes[:10])
+        )
 
     print(f"\nGerando TXT com {len(notas)} nota(s)...\n")
 
@@ -121,10 +157,8 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Exemplos:
-  python main.py --xmls ./xmls_jan --output jan_2026.txt
-  python main.py --xmls ./xmls --output saida.txt --verbose
-  python main.py --xmls ./xmls --output saida.txt --rules minha_regras.json
-  python main.py --xmls ./xmls --output saida.txt --encoding utf-8
+  python main.py --xmls ./xmls_jan --cliente-cnpj 12345678000190 --output jan_2026.txt
+  python main.py --xmls ./xmls --cliente-cnpj 12345678000190 --output saida.txt --verbose
 
 Após gerar o TXT, importe no Domínio:
   Utilitários > Importação > Importador > Importar
@@ -143,6 +177,12 @@ Após gerar o TXT, importe no Domínio:
         required=True,
         metavar="ARQUIVO.TXT",
         help="Arquivo TXT de saída.",
+    )
+    parser.add_argument(
+        "--cliente-cnpj", "-c",
+        required=True,
+        metavar="CNPJ",
+        help="CNPJ destinatário; somente as NF-e de entrada deste cliente serão processadas.",
     )
     parser.add_argument(
         "--rules", "-r",
@@ -181,6 +221,7 @@ Após gerar o TXT, importe no Domínio:
         pasta_xml=args.xmls,
         output=args.output,
         rules_path=args.rules,
+        cliente_cnpj=args.cliente_cnpj,
         verbose=args.verbose,
         encoding=args.encoding,
     )

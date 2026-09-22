@@ -11,6 +11,10 @@
       ],
       "acumuladores": [
         {
+          "codigo": 1602,
+          "descricao": "COMBUSTÍVEL - CLASSIFICAÇÃO REVISADA"
+        },
+        {
           "codigo": 1603,
           "descricao": "COMBUSTÍVEL"
         },
@@ -121,6 +125,10 @@
         {
           "codigo": 3034,
           "descricao": "DESPESAS COM COPA E COZINHA"
+        },
+        {
+          "codigo": 3035,
+          "descricao": "EMBALAGENS/DESCARTÁVEIS - CLASSIFICAÇÃO REVISADA"
         },
         {
           "codigo": 3045,

@@ -18,7 +18,7 @@ from decimal import Decimal, InvalidOperation
 import unicodedata
 from typing import Tuple
 
-from .nfe_parser import NotaFiscal, ItemNFe
+from .nfe_parser import NotaFiscal, ItemNFe, cfop_para_entrada
 
 
 def _apenas_digitos(valor: str) -> str:
@@ -103,6 +103,43 @@ def _normalizar(text: str) -> str:
     return "".join(c for c in nfkd if not unicodedata.combining(c)).upper()
 
 
+def _descricao_rule_match(rule: dict, texto_normalizado: str) -> bool:
+    """Faz match conservador de descrição, especialmente em regras aprendidas."""
+    palavras = []
+    for palavra in rule.get("palavras_chave", []):
+        normalizada = _normalizar(palavra).strip()
+        if normalizada and normalizada not in palavras:
+            palavras.append(normalizada)
+    if not palavras:
+        return False
+
+    descricao_regra = _normalizar(rule.get("descricao", ""))
+    # Keywords representam palavras/expressões, não fragmentos arbitrários.
+    # O match por substring permitia, por exemplo, "COMBUST" casar com
+    # "COMBUSTAO" e classificar uma empilhadeira como combustível.
+    def _match_expressao(expressao: str) -> bool:
+        tokens = [re.escape(t) for t in expressao.split() if t]
+        if not tokens:
+            return False
+        padrao = r"(?<![A-Z0-9])" + r"\s+".join(tokens) + r"(?![A-Z0-9])"
+        return re.search(padrao, texto_normalizado) is not None
+
+    if "AJUSTE MANUAL POR SEMELHANCA" not in descricao_regra:
+        return any(_match_expressao(palavra) for palavra in palavras)
+
+    genericas = {
+        "PARA", "COM", "SEM", "PRODUTO", "MATERIAL", "ITEM", "MARCA",
+        "MODELO", "TIPO", "UNIDADE", "UN", "CX", "CAIXA", "PACOTE",
+        "PCT", "COR", "CLARO", "ESCURO", "ORIGINAL",
+    }
+    relevantes = [p for p in palavras if p not in genericas and len(p) >= 3]
+    if not relevantes:
+        return False
+    acertos = sum(1 for palavra in relevantes if _match_expressao(palavra))
+    minimo = 2 if len(relevantes) >= 2 else 1
+    return acertos >= minimo
+
+
 def _normalizar_cfop(valor: str) -> str:
     """Normaliza CFOP para 4 dígitos sem pontuação quando possível."""
     dig = _apenas_digitos(valor)
@@ -133,8 +170,6 @@ def _cfop_candidatos(valor: str) -> set[str]:
         "6102": "2102",
         "5101": "1101",
         "6101": "2101",
-        "5106": "1551",
-        "6106": "2551",
         "5933": "1933",
         "6933": "2933",
     }
@@ -148,6 +183,20 @@ def _cfop_candidatos(valor: str) -> set[str]:
         elif first in ("1", "2", "3"):
             out.add({"1": "5", "2": "6", "3": "7"}[first] + rest)
     return out
+
+
+def _regra_cfop_match(rule: dict, cfop_item: str, candidatos_item: set[str]) -> bool:
+    """Compara o CFOP bruto e o CFOP resultante da classificação fiscal."""
+    rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
+    if not rule_cfops:
+        return False
+    if rule_cfops & candidatos_item:
+        return True
+
+    classificado = _normalizar_cfop(
+        cfop_para_entrada(cfop_item, rule.get("acumulador"))
+    )
+    return bool(classificado and classificado in rule_cfops)
 
 
 def _normalizar_ncm(valor: str) -> str:
@@ -268,13 +317,12 @@ class RulesEngine:
 
         # 1. CNPJ + CFOP + NCM
         for rule in cfg.get("regras_especificas", []):
-            rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
             rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
 
             ncm_ok = True if not rule_ncms else bool(rule_ncms & ncm_item_cands)
             if (
                 _supplier_rule_match(rule, nf)
-                and bool(rule_cfops & cfop_item_cands)
+                and _regra_cfop_match(rule, cfop, cfop_item_cands)
                 and ncm_ok
                 and _codigo_item_match(rule, item)
             ):
@@ -282,10 +330,9 @@ class RulesEngine:
 
         # 2. CNPJ + CFOP
         for rule in cfg.get("regras_por_fornecedor_cfop", []):
-            rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
             if (
                 _supplier_rule_match(rule, nf)
-                and bool(rule_cfops & cfop_item_cands)
+                and _regra_cfop_match(rule, cfop, cfop_item_cands)
             ):
                 return rule["acumulador"], f"[Regra CNPJ+CFOP] {rule.get('descricao', '')}"
 
@@ -305,10 +352,9 @@ class RulesEngine:
 
         # 5. CFOP + NCM
         for rule in cfg.get("regras_por_cfop_ncm", []):
-            rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
             rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
             if (
-                bool(rule_cfops & cfop_item_cands)
+                _regra_cfop_match(rule, cfop, cfop_item_cands)
                 and bool(rule_ncms & ncm_item_cands)
             ):
                 return rule["acumulador"], f"[Regra CFOP+NCM] {rule.get('descricao', '')}"
@@ -319,8 +365,8 @@ class RulesEngine:
             if "_instrucao" in rule:
                 continue
             rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
-            cfop_ok = not rule_cfops or bool(rule_cfops & cfop_item_cands)
-            if cfop_ok and any(_normalizar(kw) in x_norm for kw in rule.get("palavras_chave", [])):
+            cfop_ok = not rule_cfops or _regra_cfop_match(rule, cfop, cfop_item_cands)
+            if cfop_ok and _descricao_rule_match(rule, x_norm):
                 return rule["acumulador"], f"[Regra Descrição] {rule.get('descricao', '')}"
 
         # 7. CFOP
@@ -332,3 +378,111 @@ class RulesEngine:
         # 8. Padrão
         padrao = int(cfg.get("acumulador_padrao", 0))
         return padrao, f"[Padrão] acumulador_padrao={padrao}"
+
+    def explain_accumulator_com_conflito(
+        self, nf: NotaFiscal, item: ItemNFe
+    ) -> Tuple[int | None, str, bool, list]:
+        """
+        Igual a `explain_accumulator`, mas verifica se, na prioridade vencedora,
+        existe mais de uma regra aplicável com acumuladores DIFERENTES.
+
+        Quando duas regras de mesma prioridade divergem, retorna
+        (None, motivo_conflito, True, candidatos) — o item deve ser marcado
+        como conflito e a exportação deve ser bloqueada, sem escolha silenciosa.
+        """
+        cfg = self._effective_config()
+        cfop = str(item.cfop).strip()
+        ncm = str(item.ncm).strip()
+        cfop_item_cands = _cfop_candidatos(cfop)
+        ncm_item_cands = _ncm_candidatos(ncm)
+        x_norm = _normalizar(item.x_prod)
+
+        def _tier_especificas():
+            matches = []
+            for rule in cfg.get("regras_especificas", []):
+                rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
+                ncm_ok = True if not rule_ncms else bool(rule_ncms & ncm_item_cands)
+                if (
+                    _supplier_rule_match(rule, nf)
+                    and _regra_cfop_match(rule, cfop, cfop_item_cands)
+                    and ncm_ok
+                    and _codigo_item_match(rule, item)
+                ):
+                    matches.append((rule["acumulador"], f"[Regra específica CNPJ+CFOP+NCM] {rule.get('descricao', '')}"))
+            return matches
+
+        def _tier_fornecedor_cfop():
+            matches = []
+            for rule in cfg.get("regras_por_fornecedor_cfop", []):
+                if _supplier_rule_match(rule, nf) and _regra_cfop_match(rule, cfop, cfop_item_cands):
+                    matches.append((rule["acumulador"], f"[Regra CNPJ+CFOP] {rule.get('descricao', '')}"))
+            return matches
+
+        def _tier_fornecedor_ncm():
+            matches = []
+            for rule in cfg.get("regras_por_fornecedor_ncm", []):
+                rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
+                if _supplier_rule_match(rule, nf) and bool(rule_ncms & ncm_item_cands):
+                    matches.append((rule["acumulador"], f"[Regra CNPJ+NCM] {rule.get('descricao', '')}"))
+            return matches
+
+        def _tier_fornecedor():
+            matches = []
+            for rule in cfg.get("regras_por_fornecedor", []):
+                if _supplier_rule_match(rule, nf):
+                    matches.append((rule["acumulador"], f"[Regra CNPJ] {rule.get('descricao', '')}"))
+            return matches
+
+        def _tier_cfop_ncm():
+            matches = []
+            for rule in cfg.get("regras_por_cfop_ncm", []):
+                rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
+                if _regra_cfop_match(rule, cfop, cfop_item_cands) and bool(rule_ncms & ncm_item_cands):
+                    matches.append((rule["acumulador"], f"[Regra CFOP+NCM] {rule.get('descricao', '')}"))
+            return matches
+
+        def _tier_descricao():
+            matches = []
+            for rule in cfg.get("regras_por_descricao", []):
+                if "_instrucao" in rule:
+                    continue
+                rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
+                cfop_ok = not rule_cfops or _regra_cfop_match(rule, cfop, cfop_item_cands)
+                if cfop_ok and _descricao_rule_match(rule, x_norm):
+                    matches.append((rule["acumulador"], f"[Regra Descrição] {rule.get('descricao', '')}"))
+            return matches
+
+        def _tier_cfop():
+            matches = []
+            for rule in cfg.get("regras_por_cfop", []):
+                rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
+                if bool(rule_cfops & cfop_item_cands):
+                    matches.append((rule["acumulador"], f"[Regra CFOP] {rule.get('descricao', '')}"))
+            return matches
+
+        tiers = (
+            _tier_especificas,
+            _tier_fornecedor_cfop,
+            _tier_fornecedor_ncm,
+            _tier_fornecedor,
+            _tier_cfop_ncm,
+            _tier_descricao,
+            _tier_cfop,
+        )
+        for tier_fn in tiers:
+            matches = tier_fn()
+            if not matches:
+                continue
+            distintos = {m[0] for m in matches}
+            if len(distintos) > 1:
+                descricao_conflito = "; ".join(f"{acc} ({motivo})" for acc, motivo in matches)
+                return (
+                    None,
+                    f"Conflito de regras de mesma prioridade: {descricao_conflito}",
+                    True,
+                    matches,
+                )
+            return matches[0][0], matches[0][1], False, matches
+
+        padrao = int(cfg.get("acumulador_padrao", 0))
+        return padrao, f"[Padrão] acumulador_padrao={padrao}", False, []
