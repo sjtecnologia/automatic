@@ -1,493 +1,1712 @@
-{
-  "grupos": {
-    "despesas_ativo": {
-      "titulo": "CFOP 1.407/1.556 - Despesas / 1.551 e 2.551 - Ativo",
-      "cfops_referencia": [
-        "1407",
-        "1556",
-        "2556",
-        "1551",
-        "2551"
-      ],
-      "acumuladores": [
-        {
-          "codigo": 1602,
-          "descricao": "COMBUSTÍVEL - CLASSIFICAÇÃO REVISADA"
-        },
-        {
-          "codigo": 1603,
-          "descricao": "COMBUSTÍVEL"
-        },
-        {
-          "codigo": 1512,
-          "descricao": "HIGIENE E LIMPEZA"
-        },
-        {
-          "codigo": 2115,
-          "descricao": "USO E CONSUMO"
-        },
-        {
-          "codigo": 2137,
-          "descricao": "DESPESAS COM VEÍCULOS"
-        },
-        {
-          "codigo": 2138,
-          "descricao": "CONSERVAÇÃO DE BENS/IMÓVEIS"
-        },
-        {
-          "codigo": 2139,
-          "descricao": "PROPAGANDA E PUBLICIDADE"
-        },
-        {
-          "codigo": 2140,
-          "descricao": "CESTA BÁSICA"
-        },
-        {
-          "codigo": 2141,
-          "descricao": "GASTOS DIVERSOS"
-        },
-        {
-          "codigo": 2142,
-          "descricao": "MANUTENÇÃOD E COMPUTADORES/PERIFÉRICOS"
-        },
-        {
-          "codigo": 2119,
-          "descricao": "ENERGIA ELÉTRICA"
-        },
-        {
-          "codigo": 2120,
-          "descricao": "TELEFONE"
-        },
-        {
-          "codigo": 2121,
-          "descricao": "DESPESAS COM UNIFORME"
-        },
-        {
-          "codigo": 2122,
-          "descricao": "DESPESAS COM EMBALAGENS"
-        },
-        {
-          "codigo": 2143,
-          "descricao": "DESPESAS COM FRETE"
-        },
-        {
-          "codigo": 2125,
-          "descricao": "MÓVEIS E UTENSÍLIOS"
-        },
-        {
-          "codigo": 2126,
-          "descricao": "COMPUTADORES E ACESSPORIOS"
-        },
-        {
-          "codigo": 2127,
-          "descricao": "VEÍCULOS"
-        },
-        {
-          "codigo": 2128,
-          "descricao": "MÁQUINAS, EQUIPAMENTOS E FERRAMENTAS"
-        },
-        {
-          "codigo": 2129,
-          "descricao": "INSTALAÇÕES"
-        },
-        {
-          "codigo": 2130,
-          "descricao": "CONSTRUÇÃO"
-        },
-        {
-          "codigo": 2131,
-          "descricao": "CONSTRUÇÃO EM ANDAMENTO"
-        },
-        {
-          "codigo": 2113,
-          "descricao": "IMPRESSOS E MATERIAL DE EXPEDIENTE"
-        },
-        {
-          "codigo": 2114,
-          "descricao": "BENS DE NATUREZA PERMANENTE"
-        },
-        {
-          "codigo": 2115,
-          "descricao": "COMPRAS DE MATERIAL DE USO E CONSUMO"
-        },
-        {
-          "codigo": 2116,
-          "descricao": "DESPESAS COM PROD.PROMOÇÕES E EVENTOS"
-        },
-        {
-          "codigo": 3032,
-          "descricao": "BENFEITORIAS EM IMÓVEIS DE TERCEIRO"
-        },
-        {
-          "codigo": 3033,
-          "descricao": "DESPESAS C FARMÁCIA"
-        },
-        {
-          "codigo": 3034,
-          "descricao": "DESPESAS COM COPA E COZINHA"
-        },
-        {
-          "codigo": 3035,
-          "descricao": "EMBALAGENS/DESCARTÁVEIS - CLASSIFICAÇÃO REVISADA"
-        },
-        {
-          "codigo": 3045,
-          "descricao": "ALUGUÉIS - LUCRO REAL"
-        },
-        {
-          "codigo": 3048,
-          "descricao": "CONFRATERNIZAÇÃO"
-        },
-        {
-          "codigo": 3050,
-          "descricao": "TAXAS DIVERSAS"
-        },
-        {
-          "codigo": 1151,
-          "descricao": "COMPRAS DE MERCADORIA(cfop 1.102)"
-        },
-        {
-          "codigo": 1152,
-          "descricao": "COMPRAS DE MERCADORIA(cfop 2.102)"
-        },
-        {
-          "codigo": 1402,
-          "descricao": "COMPRAS DE MERCADORIA(cfop 1.403 e 2.403)"
-        },
-        {
-          "codigo": 1101,
-          "descricao": "COMPRAS DE MERCADORIA(cfop 1.101)"
-        },
-        {
-          "codigo": 1102,
-          "descricao": "COMPRAS DE MERCADORIA(cfop 2.101)"
-        },
-        {
-          "codigo": 3003,
-          "descricao": "TRANSFERÊNCIA F.3"
-        },
-        {
-          "codigo": 3004,
-          "descricao": "TRANSFERÊNCIA F.4"
-        },
-        {
-          "codigo": 3005,
-          "descricao": "TRANSFERÊNCIA F.5"
-        },
-        {
-          "codigo": 3006,
-          "descricao": "TRANSFERÊNCIA F.6"
-        },
-        {
-          "codigo": 3007,
-          "descricao": "TRANSFERÊNCIA F.7"
-        },
-        {
-          "codigo": 3008,
-          "descricao": "TRANSFERÊNCIA F.8"
-        },
-        {
-          "codigo": 3009,
-          "descricao": "TRANSFERÊNCIA F.9"
-        },
-        {
-          "codigo": 3010,
-          "descricao": "TRANSFERÊNCIA F.10"
-        },
-        {
-          "codigo": 3011,
-          "descricao": "TRANSFERÊNCIA F.11"
-        },
-        {
-          "codigo": 3013,
-          "descricao": "TRANSFERÊNCIA F.13"
-        },
-        {
-          "codigo": 3014,
-          "descricao": "TRANSFERÊNCIA F.14"
-        },
-        {
-          "codigo": 3015,
-          "descricao": "TRANSFERÊNCIA F.15"
-        },
-        {
-          "codigo": 3016,
-          "descricao": "TRANSFERÊNCIA F.16"
-        },
-        {
-          "codigo": 3017,
-          "descricao": "TRANSFERÊNCIA F.17"
-        },
-        {
-          "codigo": 3018,
-          "descricao": "TRANSFERÊNCIA F.18"
-        },
-        {
-          "codigo": 3019,
-          "descricao": "TRANSFERÊNCIA F.19"
-        },
-        {
-          "codigo": 3020,
-          "descricao": "TRANSFERÊNCIA F.20"
-        },
-        {
-          "codigo": 3021,
-          "descricao": "TRANSFERÊNCIA F.21"
-        },
-        {
-          "codigo": 3022,
-          "descricao": "TRANSFERÊNCIA F.22"
-        },
-        {
-          "codigo": 3023,
-          "descricao": "TRANSFERÊNCIA F.23"
-        },
-        {
-          "codigo": 3024,
-          "descricao": "TRANSFERÊNCIA F.24"
-        },
-        {
-          "codigo": 3025,
-          "descricao": "TRANSFERÊNCIA F.25"
-        },
-        {
-          "codigo": 3026,
-          "descricao": "TRANSFERÊNCIA F.26"
-        },
-        {
-          "codigo": 3027,
-          "descricao": "TRANSFERÊNCIA F.27"
-        },
-        {
-          "codigo": 3028,
-          "descricao": "TRANSFERÊNCIA F.28"
-        },
-        {
-          "codigo": 3029,
-          "descricao": "TRANSFERÊNCIA F.29"
-        },
-        {
-          "codigo": 3030,
-          "descricao": "TRANSFERÊNCIA F.30"
-        },
-        {
-          "codigo": 3031,
-          "descricao": "TRANSFERÊNCIA F.31"
-        },
-        {
-          "codigo": 3043,
-          "descricao": "TRANSFERÊNCIA F.32"
-        }
-      ]
-    },
-    "servicos_tomados": {
-      "titulo": "CFOP 1.933 e 2.933 - Tomados",
-      "cfops_referencia": [
-        "1933",
-        "2933"
-      ],
-      "acumuladores": [
-        {
-          "codigo": 2133,
-          "descricao": "DESPESAS COM VEICULOS"
-        },
-        {
-          "codigo": 2103,
-          "descricao": "CONSERVAÇÃO DE BENS/IMOVÉIS COM ISS E INSS RET"
-        },
-        {
-          "codigo": 2105,
-          "descricao": "PROPAGANDA E PUBLICIDADE"
-        },
-        {
-          "codigo": 2109,
-          "descricao": "CESTA BÁSICA"
-        },
-        {
-          "codigo": 2108,
-          "descricao": "GASTOS DIVERSOS"
-        },
-        {
-          "codigo": 2102,
-          "descricao": "MANUTENÇÃO DE COMPUTADORES/PERIFÉRICOS"
-        },
-        {
-          "codigo": 2104,
-          "descricao": "HONORÁRIOS PROFISSIONAIS(MED,ADV,ETC)"
-        },
-        {
-          "codigo": 2106,
-          "descricao": "HONORÁRIOS CONTÁBEIS"
-        },
-        {
-          "codigo": 2107,
-          "descricao": "DESPESAS COM PROCESSAMENTOS DE DADOS COM RETENÇÃO"
-        },
-        {
-          "codigo": 2110,
-          "descricao": "DESPESAS COM VIAGEN"
-        },
-        {
-          "codigo": 2111,
-          "descricao": "VALE TRANSPORTE"
-        },
-        {
-          "codigo": 2116,
-          "descricao": "DESP.PROD.PROM.EVENTOS E TREINAMENTOS"
-        },
-        {
-          "codigo": 2117,
-          "descricao": "ROYALTES/FRANQUIAS"
-        },
-        {
-          "codigo": 2118,
-          "descricao": "ASSINATURA JORNAIS E REVISTAS"
-        },
-        {
-          "codigo": 2112,
-          "descricao": "DESPESAS COM FRETE"
-        },
-        {
-          "codigo": 2123,
-          "descricao": "SERVIÇOS PRESTADOS POR TERCEIROS"
-        },
-        {
-          "codigo": 2124,
-          "descricao": "ASSISTÊNCIA MÉDICA,ODONTO  E HOSPITALAR"
-        },
-        {
-          "codigo": 2136,
-          "descricao": "SERVIÇOS PRESTADOS POR TERCEIROS COM IR E CSRF RETIDOS"
-        },
-        {
-          "codigo": 2134,
-          "descricao": "MANUTENÇÃO DE COMPUTADORES/PERIFÉRICOS COM IR E CRF RETIDOS"
-        },
-        {
-          "codigo": 2135,
-          "descricao": "CONSERVAÇÃO DE BENS/IMOVÉIS SEM RETENÇÃO"
-        },
-        {
-          "codigo": 3000,
-          "descricao": "DESPESAS COM EMBALAGENS(ANTILHAS)"
-        },
-        {
-          "codigo": 3036,
-          "descricao": "HONORÁRIOS PROFISSIONAIS COM RETENÇÃO FEDERAL"
-        },
-        {
-          "codigo": 3051,
-          "descricao": "PROMOÇÃO,EVENTOS E TREINAMENTOS"
-        },
-        {
-          "codigo": 3005,
-          "descricao": "COMISSÃO COM RET DE IRRF"
-        },
-        {
-          "codigo": 3006,
-          "descricao": "COMISSÃO SEM RET DE IRRF"
-        },
-        {
-          "codigo": 3060,
-          "descricao": "SERVIÇOS DIGITAIS"
-        },
-        {
-          "codigo": 3062,
-          "descricao": "TAXAS DIVERSAS"
-        },
-        {
-          "codigo": 3061,
-          "descricao": "SERVIÇOS DIGITAIS S RETENÇÃO"
-        },
-        {
-          "codigo": 3063,
-          "descricao": "ASSISTÊNCIA MÉDICA,ODONTO  E HOSPITALAR C RETENÇÃO"
-        },
-        {
-          "codigo": 3064,
-          "descricao": "HONORÁRIOS PROFISSIONAIS COM RETENÇÃO ISSQN"
-        },
-        {
-          "codigo": 3065,
-          "descricao": "DESP. C/ PROCESSAMENTO DE DADOS SEM RETENÇÃO"
-        },
-        {
-          "codigo": 3050,
-          "descricao": "CONSERVAÇÃO DE BENS/IMOVÉIS COM RET FEDERAIS E INSS RETIDO"
-        },
-        {
-          "codigo": 3051,
-          "descricao": "DESPESAS C PROMOÇÃO E EVENTOS COM RET."
-        },
-        {
-          "codigo": 3052,
-          "descricao": "DESPESAS C PROMOÇÃO E EVENTOS SEM RET."
-        },
-        {
-          "codigo": 3053,
-          "descricao": "HONORÁRIOS PROFISSIONAIS(MED,ADV,ETC)com retenção"
-        },
-        {
-          "codigo": 3060,
-          "descricao": "SERVIÇOS DIGITAIS COM RETENÇÃO"
-        },
-        {
-          "codigo": 3061,
-          "descricao": "SERVIÇOS DIGITAIS SEM RETENÇÃO"
-        },
-        {
-          "codigo": 3062,
-          "descricao": "TAXAS DIVERSAS"
-        },
-        {
-          "codigo": 3063,
-          "descricao": "PROPAGANDA E PUBLICIDADE COM RET IR"
-        },
-        {
-          "codigo": 3065,
-          "descricao": "DESPESAS COM VIAGENS COM RET ISSQN"
-        },
-        {
-          "codigo": 3066,
-          "descricao": "LOCAÇÃO DE IMÓVEIS( AFFINI)"
-        },
-        {
-          "codigo": 2131,
-          "descricao": "CONSTRUÇÃO EM ANDAMENTO SERVIÇO SEM RETENÇÃO"
-        },
-        {
-          "codigo": 2136,
-          "descricao": "CONSTRUÇÃO EM ANDAMENTO SERVIÇO COM RETENÇÃO FEDERAL"
-        },
-        {
-          "codigo": 2137,
-          "descricao": "CONSTRUÇÃO EM ANDAMENTO SERVIÇO COM INSS RETIDO"
-        },
-        {
-          "codigo": 2140,
-          "descricao": "CONSTRUÇÃO EM AND SERVIÇO COM ISS RET"
-        },
-        {
-          "codigo": 1406,
-          "descricao": "Transf Matriz"
-        },
-        {
-          "codigo": 1702,
-          "descricao": "Transf Bazar"
-        },
-        {
-          "codigo": 1507,
-          "descricao": "Transf Criativa"
-        },
-        {
-          "codigo": 1934,
-          "descricao": "ACONDICIONAMENTO"
-        },
-        {
-          "codigo": 1935,
-          "descricao": "MAT.USO E CONSUMO"
-        }
-      ]
-    }
+[
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1101
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1102
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1151
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1152
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1402
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1512
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1603
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2113
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2114
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2115
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2116
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2119
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2120
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2121
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2122
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2125
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2126
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2127
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2128
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2129
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2130
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2131
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2137
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2138
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2139
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2140
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2141
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2142
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2143
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3003
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3004
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3005
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3006
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3007
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3008
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3009
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3010
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3011
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3013
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3014
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3015
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3016
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3017
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3018
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3019
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3020
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3021
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3022
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3023
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3024
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3025
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3026
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3027
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3028
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3029
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3030
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3031
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3032
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3033
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3034
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3043
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3045
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3048
+  },
+  {
+    "CFOP": "1407",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3050
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1101
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1102
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1151
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1152
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1402
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1512
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1603
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2113
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2114
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2115
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2116
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2119
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2120
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2121
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2122
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2125
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2126
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2127
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2128
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2129
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2130
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2131
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2137
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2138
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2139
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2140
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2141
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2142
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2143
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3003
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3004
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3005
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3006
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3007
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3008
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3009
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3010
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3011
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3013
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3014
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3015
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3016
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3017
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3018
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3019
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3020
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3021
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3022
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3023
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3024
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3025
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3026
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3027
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3028
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3029
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3030
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3031
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3032
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3033
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3034
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3043
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3045
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3048
+  },
+  {
+    "CFOP": "1551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3050
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1101
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1102
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1151
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1152
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1402
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1512
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1603
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2113
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2114
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2115
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2116
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2119
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2120
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2121
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2122
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2125
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2126
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2127
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2128
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2129
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2130
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2131
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2137
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2138
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2139
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2140
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2141
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2142
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2143
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3003
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3004
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3005
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3006
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3007
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3008
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3009
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3010
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3011
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3013
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3014
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3015
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3016
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3017
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3018
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3019
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3020
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3021
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3022
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3023
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3024
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3025
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3026
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3027
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3028
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3029
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3030
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3031
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3032
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3033
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3034
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3043
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3045
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3048
+  },
+  {
+    "CFOP": "1556",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3050
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1406
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1507
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1702
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1934
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1935
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2102
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2103
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2104
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2105
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2106
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2107
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2108
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2109
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2110
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2111
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2112
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2116
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2117
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2118
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2123
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2124
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2131
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2133
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2134
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2135
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2136
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2137
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2140
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3000
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3005
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3006
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3036
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3050
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3051
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3052
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3053
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3060
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3061
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3062
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3063
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3064
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3065
+  },
+  {
+    "CFOP": "1933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3066
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1101
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1102
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1151
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1152
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1402
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1512
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1603
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2113
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2114
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2115
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2116
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2119
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2120
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2121
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2122
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2125
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2126
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2127
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2128
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2129
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2130
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2131
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2137
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2138
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2139
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2140
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2141
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2142
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2143
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3003
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3004
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3005
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3006
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3007
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3008
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3009
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3010
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3011
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3013
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3014
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3015
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3016
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3017
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3018
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3019
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3020
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3021
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3022
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3023
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3024
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3025
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3026
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3027
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3028
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3029
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3030
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3031
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3032
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3033
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3034
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3043
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3045
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3048
+  },
+  {
+    "CFOP": "2551",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3050
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1406
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1507
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1702
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1934
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 1935
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2102
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2103
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2104
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2105
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2106
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2107
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2108
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2109
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2110
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2111
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2112
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2116
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2117
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2118
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2123
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2124
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2131
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2133
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2134
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2135
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2136
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2137
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 2140
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3000
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3005
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3006
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3036
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3050
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3051
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3052
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3053
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3060
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3061
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3062
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3063
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3064
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3065
+  },
+  {
+    "CFOP": "2933",
+    "TIPO_OPERACAO": "entrada",
+    "ACUMULADOR": 3066
   }
-}
+]

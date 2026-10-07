@@ -93,6 +93,14 @@ def validar_compatibilidade(
             f"(natureza identificada: {natureza or 'desconhecida'}).",
         )
 
+    # A planilha oficial restringe cada CFOP ao seu bloco de acumuladores.
+    if not excecao_aprovada:
+        permitido, msg_planilha = acumuladores_catalog.acumulador_permitido_para_cfop(acumulador, cfop)
+        if not permitido:
+            return ResultadoValidacaoCompatibilidade(
+                False, CFOP_INCOMPATIVEL_COM_ACUMULADOR, msg_planilha
+            )
+
     regra = _MATRIZ.get(cfop)
     if not regra:
         return ResultadoValidacaoCompatibilidade(True)

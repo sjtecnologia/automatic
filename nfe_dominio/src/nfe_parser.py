@@ -45,6 +45,24 @@ _ACUMULADORES_USO_CONSUMO = {
     2140, 2141, 2142, 2143, 3033, 3034, 3045, 3048, 3050,
 }
 
+
+def _acumuladores_por_finalidade() -> tuple[set[int], set[int]]:
+    """(uso/consumo, ativo) a partir do catálogo oficial, somados à lista fixa."""
+    from . import acumuladores_catalog
+
+    uso_consumo = set(_ACUMULADORES_USO_CONSUMO)
+    ativo: set[int] = set()
+    for codigo, entry in acumuladores_catalog.carregar_catalogo().items():
+        if not entry.get("ativo", True) or codigo in {1602, 1603}:
+            continue
+        if "despesas_ativo" not in acumuladores_catalog.grupos_do_acumulador(codigo):
+            continue
+        if entry.get("tipo") in {"despesa", "uso_consumo"}:
+            uso_consumo.add(codigo)
+        elif entry.get("tipo") == "ativo":
+            ativo.add(codigo)
+    return uso_consumo, ativo
+
 _CFOPS_VENDA_NORMAL_INTERNA = {"5101", "5102", "5104", "5106", "1101", "1102"}
 _CFOPS_VENDA_NORMAL_INTERESTADUAL = {"6101", "6102", "6104", "6106", "2101", "2102"}
 _CFOPS_VENDA_ST_INTERNA = {"5401", "5403", "5405", "1403", "1407"}
@@ -85,7 +103,8 @@ def cfop_para_entrada(cfop: str, acumulador: int | str | None = None) -> str:
             return "2403"
 
     # Despesas e materiais de uso/consumo: normal ou sujeitos a ST.
-    if acumulador_num in _ACUMULADORES_USO_CONSUMO:
+    uso_consumo, ativo = _acumuladores_por_finalidade()
+    if acumulador_num in uso_consumo:
         if valor in _CFOPS_VENDA_NORMAL_INTERNA:
             return "1556"
         if valor in _CFOPS_VENDA_NORMAL_INTERESTADUAL:
@@ -94,6 +113,13 @@ def cfop_para_entrada(cfop: str, acumulador: int | str | None = None) -> str:
             return "1407"
         if valor in _CFOPS_VENDA_ST_INTERESTADUAL:
             return "2407"
+
+    # Bens do ativo imobilizado (1.551/2.551), com ou sem ST.
+    if acumulador_num in ativo:
+        if valor in _CFOPS_VENDA_NORMAL_INTERNA | _CFOPS_VENDA_ST_INTERNA:
+            return "1551"
+        if valor in _CFOPS_VENDA_NORMAL_INTERESTADUAL | _CFOPS_VENDA_ST_INTERESTADUAL:
+            return "2551"
 
     # Combustível adquirido para consumo/frota.
     if acumulador_num in {1602, 1603}:

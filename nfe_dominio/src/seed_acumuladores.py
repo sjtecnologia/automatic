@@ -84,7 +84,7 @@ def _classificar_tipo(codigo: int, descricao: str, grupo_nome: str) -> str:
         return "transferencia"
     if "USO E CONSUMO" in desc_upper or "USO/CONSUMO" in desc_upper:
         return "uso_consumo"
-    if any(k in desc_upper for k in _ATIVO_KEYWORDS):
+    if not desc_upper.startswith("DESPESA") and any(k in desc_upper for k in _ATIVO_KEYWORDS):
         return "ativo"
     if "1.403" in desc_upper or "2.403" in desc_upper or "COM ST" in desc_upper:
         return "ST"
@@ -98,6 +98,45 @@ def _classificar_tipo(codigo: int, descricao: str, grupo_nome: str) -> str:
 def _carregar_fonte(path: Path = SOURCE_PATH) -> dict:
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
+
+
+def _iterar_fonte(fonte) -> list[tuple[str, dict, dict]]:
+    """Normaliza fontes antigas agrupadas e o JSON plano extraído da planilha."""
+    if isinstance(fonte, dict):
+        grupos = fonte.get("grupos", {})
+        if not isinstance(grupos, dict):
+            return []
+        normalizados = []
+        for grupo_nome, grupo in grupos.items():
+            if not isinstance(grupo, dict):
+                continue
+            for entry in grupo.get("acumuladores", []) or []:
+                normalizados.append((grupo_nome, grupo, entry))
+        return normalizados
+
+    if not isinstance(fonte, list):
+        return []
+
+    normalizados = []
+    for entry in fonte:
+        if not isinstance(entry, dict):
+            continue
+        cfop = "".join(ch for ch in str(entry.get("CFOP", "")) if ch.isdigit())
+        grupo_nome = "servicos_tomados" if cfop in {"1933", "2933"} else "despesas_ativo"
+        grupo = {
+            "titulo": f"CFOP {cfop}",
+            "cfops_referencia": [cfop] if cfop else [],
+        }
+        normalizados.append((
+            grupo_nome,
+            grupo,
+            {
+                "codigo": entry.get("ACUMULADOR"),
+                "descricao": str(entry.get("DESCRICAO", "")).strip(),
+                "vigencia": entry.get("VIGENCIA"),
+            },
+        ))
+    return normalizados
 
 
 def _carregar_catalogo_existente(path: Path = CATALOG_PATH) -> dict:
@@ -114,51 +153,47 @@ def seed(source_path: Path = SOURCE_PATH, catalog_path: Path = CATALOG_PATH, *, 
     fonte = _carregar_fonte(source_path)
     existentes = _carregar_catalogo_existente(catalog_path)
 
-    grupos = fonte.get("grupos", {}) if isinstance(fonte, dict) else {}
     vistos: dict[int, dict] = {}
 
-    for grupo_nome, grupo in grupos.items():
-        if not isinstance(grupo, dict):
-            continue
+    for grupo_nome, grupo, entry in _iterar_fonte(fonte):
         cfops_ref = grupo.get("cfops_referencia", []) or []
-        for entry in grupo.get("acumuladores", []) or []:
-            try:
-                codigo = int(entry.get("codigo"))
-            except (TypeError, ValueError):
-                continue
-            descricao = str(entry.get("descricao", "")).strip()
-            override = OVERRIDES.get(codigo, {})
-            tipo = _classificar_tipo(codigo, descricao, grupo_nome)
-            grupo_cfop = override.get("grupo_cfop", list(cfops_ref))
-            ativo = override.get("ativo", True)
+        try:
+            codigo = int(entry.get("codigo"))
+        except (TypeError, ValueError):
+            continue
+        descricao = str(entry.get("descricao", "")).strip()
+        override = OVERRIDES.get(codigo, {})
+        tipo = _classificar_tipo(codigo, descricao, grupo_nome)
+        grupo_cfop = override.get("grupo_cfop", list(cfops_ref))
+        ativo = override.get("ativo", True)
 
-            contexto = {
-                "grupo": grupo_nome,
-                "titulo_grupo": str(grupo.get("titulo", "")),
-                "descricao": descricao,
-                "cfops_referencia": list(cfops_ref),
-                "vigencia": entry.get("vigencia"),
-            }
-            if codigo in vistos:
-                # O código pode ter significados diferentes por seção. Não
-                # sobrescreva nem descarte a ocorrência: mantenha o primeiro
-                # registro como identidade validável e todos os contextos
-                # para seleção posterior por empresa/estabelecimento.
-                vistos[codigo].setdefault("contextos", []).append(contexto)
-                continue
+        contexto = {
+            "grupo": grupo_nome,
+            "titulo_grupo": str(grupo.get("titulo", "")),
+            "descricao": descricao,
+            "cfops_referencia": list(cfops_ref),
+            "vigencia": entry.get("vigencia"),
+        }
+        if codigo in vistos:
+            # O código pode ter significados diferentes por seção. Não
+            # sobrescreva nem descarte a ocorrência: mantenha o primeiro
+            # registro como identidade validável e todos os contextos
+            # para seleção posterior por empresa/estabelecimento.
+            vistos[codigo].setdefault("contextos", []).append(contexto)
+            continue
 
-            vistos[codigo] = {
-                "codigo": codigo,
-                "descricao": override.get("descricao", descricao),
-                "grupo_cfop": grupo_cfop,
-                "tipo": tipo,
-                "ativo": ativo,
-                "origem": "seed_tabela_historica",
-                "atualizado_em": HOJE,
-                "contextos": [contexto],
-            }
-            if "substituido_por" in override:
-                vistos[codigo]["substituido_por"] = override["substituido_por"]
+        vistos[codigo] = {
+            "codigo": codigo,
+            "descricao": override.get("descricao", descricao),
+            "grupo_cfop": grupo_cfop,
+            "tipo": tipo,
+            "ativo": ativo,
+            "origem": "seed_tabela_historica",
+            "atualizado_em": HOJE,
+            "contextos": [contexto],
+        }
+        if "substituido_por" in override:
+            vistos[codigo]["substituido_por"] = override["substituido_por"]
 
     # Garante presença de correções mesmo que não estejam na fonte histórica.
     for codigo, override in OVERRIDES.items():

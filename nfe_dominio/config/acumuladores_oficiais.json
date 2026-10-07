@@ -1306,7 +1306,7 @@
         "1551",
         "2551"
       ],
-      "tipo": "ativo",
+      "tipo": "despesa",
       "ativo": true,
       "origem": "seed_tabela_historica",
       "atualizado_em": "2026-09-10",

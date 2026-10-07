@@ -6738,6 +6738,23 @@ def _parse_cnpj_card_text(text: str, fallback_name: str = "") -> dict:
 
 # ── rotas de transferência (configuração de rotas origem→destino) ───────────
 
+@app.route("/fiscal/validar", methods=["POST"])
+@app.route("/api/fiscal/validar", methods=["POST"])
+def validar_fiscal():
+    data = request.get_json(silent=True) or {}
+    cfop = data.get("cfop", request.args.get("cfop", ""))
+    tipo_operacao = data.get("tipo_operacao", request.args.get("tipo_operacao", ""))
+    acumulador_informado = data.get("acumulador", request.args.get("acumulador"))
+    ok, acumulador, msg = acumuladores_catalog.validar_acumulador(
+        cfop,
+        str(tipo_operacao),
+        acumulador_informado,
+    )
+    if not ok:
+        return jsonify({"detail": msg}), 400
+    return jsonify({"acumulador": acumulador})
+
+
 @app.route("/api/rotas-transferencia", methods=["GET"])
 @require_permission("regras.read")
 def list_rotas_transferencia():
