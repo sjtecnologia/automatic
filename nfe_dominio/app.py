@@ -134,11 +134,12 @@ app.config.update(
 
 OLLAMA_BASE: str = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 
-# GitHub Models
-GH_URL:     str = os.environ.get("GITHUB_MODELS_BASE_URL", "https://models.github.ai/inference")
-GH_TOKEN:   str = os.environ.get("GITHUB_MODELS_TOKEN", "")
-GH_MODEL:   str = os.environ.get("GITHUB_MODELS_MODEL", "openai/gpt-4.1")
-GH_TIMEOUT: int = int(os.environ.get("GITHUB_MODELS_TIMEOUT_SECONDS", "60"))
+# OpenRouter (IA)
+OR_URL:     str = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+OR_TOKEN:   str = os.environ.get("OPENROUTER_API_KEY", "")
+OR_MODEL:   str = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3-super-120b-a12b:free")
+OR_MODEL_FB: str = os.environ.get("OPENROUTER_MODEL_FALLBACK", "nvidia/nemotron-3.5-lightning:free")
+OR_TIMEOUT: int = int(os.environ.get("OPENROUTER_TIMEOUT_SECONDS", "120"))
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -2159,7 +2160,7 @@ def _sugerir_ajuste_revisao(
         else:
             aviso = "Cliente não encontrado. Usando tabela de acumuladores e regras."
 
-    # 1) Tenta IA (GitHub Models → Ollama → heurística com tabela completa).
+    # 1) Tenta IA (OpenRouter → Ollama → heurística com tabela completa).
     try:
         regras = _load_rules()
         acum_ctx = _acum_context(regras)
@@ -2206,25 +2207,25 @@ def _sugerir_ajuste_revisao(
             f"  Tipo de item: {item_usage}."
         ) if cliente_cnpj else ""
 
-        if _github_available():
+        if _openrouter_available():
             prompt = _build_prompt_revisao_linha(item_linha, acum_ctx, bloco_cliente)
-            raw = _github_generate(prompt, GH_MODEL)
+            raw = _openrouter_generate(prompt, OR_MODEL)
             m = re.search(r"\{[^}]+\}", raw, re.DOTALL)
             if not m:
-                raise ValueError("GitHub Models não retornou JSON")
+                raise ValueError("OpenRouter não retornou JSON")
             s = json.loads(m.group())
             acumulador_ia = int(s.get("acumulador", 0))
             motivo_ia = str(s.get("motivo", "")).strip()
             tipo = str(s.get("tipo_regra", "")).strip()
             acumulador_ia, normalizacao_msg = _normalize_ai_accumulator(acumulador_ia, regras, cfop)
-            motivo_final = f"[GitHub/{tipo or 'cfop'}] {motivo_ia}".strip() if motivo_ia else f"[GitHub/{tipo or 'cfop'}]"
+            motivo_final = f"[OpenRouter/{tipo or 'cfop'}] {motivo_ia}".strip() if motivo_ia else f"[OpenRouter/{tipo or 'cfop'}]"
             if normalizacao_msg:
                 motivo_final = f"{motivo_final} | {normalizacao_msg}".strip()
             return {
                 "acumulador_sugerido": acumulador_ia,
                 "motivo_sugerido": motivo_final,
                 "perfil": perfil,
-                "modo": "github",
+                "modo": "openrouter",
             }
     except Exception as exc_ia:
         aviso = aviso or f"IA indisponível ({exc_ia}). Usando heurística com tabela."
@@ -2584,14 +2585,14 @@ def _run_processing(
             modo = ""
             erro_ia = ""
 
-            if _github_available():
+            if _openrouter_available():
                 try:
-                    raw = _github_generate(prompt, GH_MODEL)
+                    raw = _openrouter_generate(prompt, OR_MODEL)
                     match = re.search(r"\[.*\]", raw, re.DOTALL)
                     if not match:
-                        raise ValueError("GitHub Models não retornou JSON array válido")
+                        raise ValueError("OpenRouter não retornou JSON array válido")
                     sugestoes = json.loads(match.group())
-                    modo = "github"
+                    modo = "openrouter"
                 except Exception as exc:
                     erro_ia = str(exc)
 
@@ -4513,32 +4514,93 @@ def _ollama_generate(prompt: str, model: str) -> str:
         return json.loads(r.read().decode())["response"]
 
 
-# ── GitHub Models ─────────────────────────────────────────────────────────
+# ── OpenRouter ─────────────────────────────────────────────────────────────
 
-def _github_available() -> bool:
-    return bool(GH_TOKEN)
+def _openrouter_available() -> bool:
+    return bool(OR_TOKEN)
 
 
-def _github_generate(prompt: str, model: str = "") -> str:
-    """Chama GitHub Models API (OpenAI-compatible)."""
-    if not GH_TOKEN:
-        raise RuntimeError("GITHUB_MODELS_TOKEN não configurado")
-    payload = json.dumps({
-        "model":       model or GH_MODEL,
-        "messages":    [{"role": "user", "content": prompt}],
-        "temperature": 0.1,
-    }).encode()
-    req = urllib.request.Request(
-        f"{GH_URL}/chat/completions",
-        data=payload,
-        headers={
-            "Content-Type":  "application/json",
-            "Authorization": f"Bearer {GH_TOKEN}",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=GH_TIMEOUT) as r:
-        data = json.loads(r.read().decode())
-        return data["choices"][0]["message"]["content"]
+def _openrouter_model_for(model: str = "") -> str:
+    """Usa o modelo pedido apenas se seguir o padrão OpenRouter (org/modelo)."""
+    modelo = str(model or "").strip()
+    return modelo if "/" in modelo else OR_MODEL
+
+
+def _openrouter_generate(prompt: str, model: str = "") -> str:
+    """Chama a API do OpenRouter (compatível com OpenAI).
+
+    Modelos free sofrem rate-limit e sobrecarga do provedor (o OpenRouter
+    pode devolver HTTP 200 com corpo {"error": ...}). Por isso há uma
+    cadeia de tentativas: modelo preferencial e, em seguida, o de
+    contingência, duas tentativas cada.
+    """
+    if not OR_TOKEN:
+        raise RuntimeError("OPENROUTER_API_KEY não configurada")
+
+    principal = str(model or "").strip()
+    if "/" not in principal:
+        principal = OR_MODEL
+    modelos: list[str] = []
+    for candidato in (principal, OR_MODEL, OR_MODEL_FB):
+        if candidato and candidato not in modelos:
+            modelos.append(candidato)
+
+    ultimo_erro = "OpenRouter não retornou conteúdo na mensagem"
+    combinacoes = [(m, t) for m in modelos for t in range(2)]
+    for idx, (modelo_atual, _) in enumerate(combinacoes):
+        if idx:
+            time.sleep(2)
+        payload = json.dumps({
+            "model":       modelo_atual,
+            "messages":    [{"role": "user", "content": prompt}],
+            "temperature": 0.1,
+        }).encode()
+        req = urllib.request.Request(
+            f"{OR_URL}/chat/completions",
+            data=payload,
+            headers={
+                "Content-Type":  "application/json",
+                "Authorization": f"Bearer {OR_TOKEN}",
+                "HTTP-Referer":  "https://automatic.saojudascontabilidade.com.br",
+                "X-Title":       "NF-e Dominio",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=OR_TIMEOUT) as r:
+                data = json.loads(r.read().decode())
+        except urllib.error.HTTPError as exc:
+            detalhe = exc.read().decode("utf-8", "replace")[:400]
+            ultimo_erro = f"OpenRouter HTTP {exc.code}: {detalhe}"
+            if exc.code == 401:
+                raise RuntimeError(ultimo_erro) from exc  # chave inválida: adianta tentar outro modelo
+            continue
+
+        erro = data.get("error")
+        if erro:
+            codigo = erro.get("code")
+            ultimo_erro = f"OpenRouter: {erro.get('message', 'erro')} (código {codigo})"
+            continue
+
+        message = ((data.get("choices") or [{}])[0]).get("message") or {}
+        content = str(message.get("content") or "").strip()
+        if not content:
+            # Modelos com raciocínio podem devolver o texto em reasoning_content.
+            content = str(message.get("reasoning_content") or message.get("reasoning") or "").strip()
+        if content:
+            return content
+        ultimo_erro = "OpenRouter não retornou conteúdo na mensagem"
+    raise RuntimeError(ultimo_erro)
+
+
+def _ollama_model_for(model: str = "") -> str:
+    """Escolhe um modelo local válido, ignorando nomes de modelos de nuvem."""
+    modelo = str(model or "").strip()
+    if modelo and "/" not in modelo:
+        return modelo
+    try:
+        return (_ollama_models() or ["llama3.1:8b"])[0]
+    except Exception:
+        return "llama3.1:8b"
 
 
 def _load_acumuladores() -> dict:
@@ -5796,7 +5858,7 @@ def _normalizar_sugestoes_ia(sugestoes: list, itens: list) -> list:
 
 
 def _sugerir_regras_ia_para_itens(cliente: dict, itens_sem_regra: list, model: str = "") -> tuple[list, str, str]:
-    """Gera sugestões de regras (IA/GitHub/Ollama/heurística) para itens sem regra."""
+    """Gera sugestões de regras (IA/OpenRouter/Ollama/heurística) para itens sem regra."""
     cnpj_cliente = _only_digits(cliente.get("cnpj", ""))
     perfil_info = _infer_profile_from_cnaes(cliente)
     perfil = perfil_info.get("perfil", "")
@@ -5829,35 +5891,35 @@ def _sugerir_regras_ia_para_itens(cliente: dict, itens_sem_regra: list, model: s
         contexto_cliente_auto=contexto_cliente_auto,
     )
 
-    # 1) GitHub Models preferencial
-    if _github_available():
+    # 1) OpenRouter preferencial
+    if _openrouter_available():
         try:
-            raw = _github_generate(prompt, model if model and model.startswith("openai/") else GH_MODEL)
+            raw = _openrouter_generate(prompt, _openrouter_model_for(model))
             match = re.search(r"\[.*\]", raw, re.DOTALL)
             if match:
                 sugestoes = json.loads(match.group())
-                return _normalizar_sugestoes_ia(sugestoes, itens_sem_regra), "github", ""
+                return _normalizar_sugestoes_ia(sugestoes, itens_sem_regra), "openrouter", ""
         except Exception as exc:
-            github_error = str(exc)
+            openrouter_error = str(exc)
         else:
-            github_error = "GitHub Models nao retornou JSON array valido"
+            openrouter_error = "OpenRouter nao retornou JSON array valido"
     else:
-        github_error = ""
+        openrouter_error = ""
 
     # 2) Ollama fallback
     try:
-        raw = _ollama_generate(prompt, model or GH_MODEL)
+        raw = _ollama_generate(prompt, _ollama_model_for(model))
         match = re.search(r"\[.*\]", raw, re.DOTALL)
         if not match:
             raise ValueError("Ollama nao retornou JSON array valido")
         sugestoes = json.loads(match.group())
-        return _normalizar_sugestoes_ia(sugestoes, itens_sem_regra), "ollama", github_error
+        return _normalizar_sugestoes_ia(sugestoes, itens_sem_regra), "ollama", openrouter_error
     except Exception as exc:
         # 3) Heurística final
         perfis = {cnpj_cliente: perfil_info.get("perfil", "indefinido")}
         regras_base = _load_rules()
         sugestoes = _sugestoes_heuristicas(itens_sem_regra, regras_base, perfis_por_cnpj=perfis)
-        aviso = str(exc) if str(exc) else github_error
+        aviso = str(exc) if str(exc) else openrouter_error
         return _normalizar_sugestoes_ia(sugestoes, itens_sem_regra), "heuristica", aviso
 
 
@@ -5936,7 +5998,7 @@ def ia_contexto_cliente(cnpj: str):
 @app.get("/api/ia/status")
 @require_permission("ia.use")
 def ia_status():
-    github_ok = _github_available()
+    openrouter_ok = _openrouter_available()
     ollama_models: list = []
     ollama_ok = False
     try:
@@ -5946,16 +6008,16 @@ def ia_status():
         pass
 
     modelos: list = []
-    if github_ok:
-        modelos.append(GH_MODEL)
+    if openrouter_ok:
+        modelos.append(OR_MODEL)
     modelos.extend(ollama_models)
 
     return jsonify({
-        "disponivel": github_ok or ollama_ok,
+        "disponivel": openrouter_ok or ollama_ok,
         "modelos":    modelos,
-        "provedor":   "github" if github_ok else ("ollama" if ollama_ok else "nenhum"),
-        "url":        GH_URL if github_ok else OLLAMA_BASE,
-        "github":     {"disponivel": github_ok, "modelo": GH_MODEL, "url": GH_URL},
+        "provedor":   "openrouter" if openrouter_ok else ("ollama" if ollama_ok else "nenhum"),
+        "url":        OR_URL if openrouter_ok else OLLAMA_BASE,
+        "openrouter": {"disponivel": openrouter_ok, "modelo": OR_MODEL, "fallback": OR_MODEL_FB, "url": OR_URL},
         "ollama":     {"disponivel": ollama_ok, "modelos": ollama_models, "url": OLLAMA_BASE},
     })
 
@@ -5965,7 +6027,7 @@ def ia_status():
 def ia_sugerir():
     data  = request.get_json(force=True) or {}
     itens = data.get("itens", [])
-    model = data.get("model", GH_MODEL)
+    model = data.get("model", OR_MODEL)
     prompt_usuario = str(data.get("prompt_usuario", ""))
     contexto_usuario = str(data.get("contexto_usuario", ""))
     contexto_cliente_auto = str(data.get("contexto_cliente_auto", ""))
@@ -6018,21 +6080,21 @@ def ia_sugerir():
         contexto_cliente_auto=contexto_cliente_auto,
     )
 
-    # 1. GitHub Models (preferencial quando token configurado)
-    if _github_available():
+    # 1. OpenRouter (preferencial quando API key configurada)
+    if _openrouter_available():
         try:
-            raw   = _github_generate(prompt, model if model == GH_MODEL or model.startswith("openai/") else GH_MODEL)
+            raw   = _openrouter_generate(prompt, _openrouter_model_for(model))
             match = re.search(r"\[.*\]", raw, re.DOTALL)
             if not match:
-                raise ValueError("GitHub Models não retornou JSON array válido")
+                raise ValueError("OpenRouter não retornou JSON array válido")
             sugestoes = json.loads(match.group())
-            return jsonify({"ok": True, "sugestoes": sugestoes, "modo": "github", "itens_analisados": len(itens)})
+            return jsonify({"ok": True, "sugestoes": sugestoes, "modo": "openrouter", "itens_analisados": len(itens)})
         except Exception as exc:
             pass  # cai para Ollama ou heurística
 
     # 2. Ollama (fallback local)
     try:
-        raw   = _ollama_generate(prompt, model)
+        raw   = _ollama_generate(prompt, _ollama_model_for(model))
         match = re.search(r"\[.*\]", raw, re.DOTALL)
         if not match:
             raise ValueError("Ollama não retornou JSON array válido")
@@ -6274,7 +6336,7 @@ def ia_gerar_regras_contexto():
     """Gera sugestões de regras de acumuladores a partir do contexto do cliente (XML + CNAE)."""
     data = request.get_json(force=True) or {}
     cnpj = _only_digits(data.get("cnpj", ""))
-    model = str(data.get("model", GH_MODEL))
+    model = str(data.get("model", OR_MODEL))
     contexto_usuario = str(data.get("contexto_usuario", "")).strip()
     instrucoes_usuario = str(data.get("instrucoes_usuario", "")).strip()
 
@@ -6335,22 +6397,22 @@ def ia_gerar_regras_contexto():
         contexto_cliente_auto=contexto_auto,
     )
 
-    # 1. GitHub Models
-    if _github_available():
+    # 1. OpenRouter
+    if _openrouter_available():
         try:
-            raw = _github_generate(prompt, model if model.startswith("openai/") else GH_MODEL)
+            raw = _openrouter_generate(prompt, _openrouter_model_for(model))
             match = re.search(r"\[.*\]", raw, re.DOTALL)
             if not match:
-                raise ValueError("GitHub Models não retornou JSON array válido")
+                raise ValueError("OpenRouter não retornou JSON array válido")
             sugestoes = json.loads(match.group())
-            return jsonify({"ok": True, "sugestoes": sugestoes, "modo": "github",
+            return jsonify({"ok": True, "sugestoes": sugestoes, "modo": "openrouter",
                             "aviso": aviso, "itens_analisados": len(amostras)})
         except Exception:
             pass  # cai para Ollama ou heurística
 
     # 2. Ollama
     try:
-        raw = _ollama_generate(prompt, model)
+        raw = _ollama_generate(prompt, _ollama_model_for(model))
         match = re.search(r"\[.*\]", raw, re.DOTALL)
         if not match:
             raise ValueError("Ollama não retornou JSON válido")

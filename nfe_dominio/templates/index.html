@@ -1478,7 +1478,7 @@
                               Sugestão IA: <span class="fw-semibold" x-text="row.acumulador_sugerido"></span>
                               <span class="badge text-bg-light ms-1"
                                     x-show="row.modo_sugerido"
-                                    x-text="row.modo_sugerido === 'github' ? 'GitHub' : (row.modo_sugerido === 'ollama' ? 'Ollama' : (row.modo_sugerido === 'heuristica' ? 'Heurística' : 'Regras'))">
+                                    x-text="row.modo_sugerido === 'openrouter' ? 'OpenRouter' : (row.modo_sugerido === 'github' ? 'GitHub' : (row.modo_sugerido === 'ollama' ? 'Ollama' : (row.modo_sugerido === 'heuristica' ? 'Heurística' : 'Regras')))">
                               </span>
                             </div>
                             <div class="small text-muted mt-1"
@@ -1790,7 +1790,7 @@
                         :disabled="iaLoading || !iaItens.length">
                   <template x-if="!iaLoading">
                     <span><i class="bi bi-stars me-1"></i>
-                      <span x-text="(iaStatus && iaStatus.disponivel) ? (iaStatus.provedor === 'github' ? 'Analisar com GitHub Models' : 'Analisar com Ollama') : 'Analisar (modo heurístico)'"></span>
+                      <span x-text="(iaStatus && iaStatus.disponivel) ? (iaStatus.provedor === 'openrouter' ? 'Analisar com OpenRouter' : (iaStatus.provedor === 'github' ? 'Analisar com GitHub Models' : 'Analisar com Ollama')) : 'Analisar (modo heurístico)'"></span>
                     </span>
                   </template>
                   <template x-if="iaLoading">

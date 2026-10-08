@@ -108,10 +108,10 @@ function app() {
     simLoading: false,
     // ── IA ────────────────────────────────────────────────────────────────
     iaStatus:    null,      // { disponivel, modelos, url, provedor }
-    iaModel:     'openai/gpt-4.1',  // selected model (GitHub Models default)
+    iaModel:     'nvidia/nemotron-3-super-120b-a12b:free',  // selected model (OpenRouter default)
     iaItens:     [],        // items without rules from last processing
     iaSugestoes: [],        // AI suggestions
-    iaModo:      null,      // 'github' | 'ollama' | 'heuristica'
+    iaModo:      null,      // 'openrouter' | 'ollama' | 'heuristica'
     iaAviso:     '',
     iaLoading:   false,
     iaSalvoMsg:  '',
@@ -1107,13 +1107,15 @@ function app() {
         }
         row.motivo_ajuste = (data.motivo_sugerido || '').replace(/^\[[^\]]+\]\s*/, '');
         
-        const modoLabel = data.modo === 'github'
-          ? 'GitHub Models'
-          : data.modo === 'ollama'
-            ? 'Ollama'
-            : data.modo === 'heuristica'
-              ? 'Heurística'
-              : 'Regras';
+        const modoLabel = data.modo === 'openrouter'
+          ? 'OpenRouter'
+          : data.modo === 'github'
+            ? 'GitHub Models'
+            : data.modo === 'ollama'
+              ? 'Ollama'
+              : data.modo === 'heuristica'
+                ? 'Heurística'
+                : 'Regras';
         row.sugestao_feedback = `Sugestão ${data.acumulador_sugerido} aplicada via ${modoLabel}.`;
         
         if (data.aviso) {
@@ -1388,10 +1390,10 @@ function app() {
       try {
         const s = await fetch('/api/ia/status').then(r => r.json());
         this.iaStatus = s;
-        // Prefere GitHub Models; senão pega o primeiro disponível
+        // Prefere OpenRouter; senão pega o primeiro disponível
         if (s.disponivel) {
-          if (s.github && s.github.disponivel) {
-            this.iaModel = s.github.modelo;
+          if (s.openrouter && s.openrouter.disponivel) {
+            this.iaModel = s.openrouter.modelo;
           } else if (s.modelos.length > 0) {
             this.iaModel = s.modelos[0];
           }
