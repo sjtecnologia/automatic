@@ -12,6 +12,7 @@ Uso:
 import json
 import copy
 import csv
+import io
 import logging
 import os
 import re
@@ -40,7 +41,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent))
 
 from src.nfe_parser import ItemNFe, NotaFiscal, cfop_para_entrada, parse_nfe_xml, read_nfe_event
-from src.rules_engine import RulesEngine
+from src.rules_engine import RulesEngine, perfis_efetivos
 from src.dominio_generator import gerar_txt
 from src.sefaz_downloader import baixar_nfes, verificar_certificado, _extrair_mes_ano_xml
 from src.ia_feedback_store import IAFeedbackStore
@@ -2059,6 +2060,23 @@ def _validate_export_ready(notas: list, engine: RulesEngine, cliente_cnpj: str) 
         )
 
 
+def _review_row_key(row: dict) -> str:
+    """Chave estável da linha de revisão (usada no export/import em Excel).
+
+    Identifica unicamente um item dentro de uma prévia: cliente do processo +
+    fornecedor + NF + série + item. Mantida em um único lugar para que a
+    exportação e a importação gerem/exijam exatamente a mesma chave.
+    """
+    campos = (
+        "process_cliente_cnpj",
+        "cliente_cnpj",
+        "n_nf",
+        "serie",
+        "item_indice",
+    )
+    return "|".join(str(row.get(campo, "") or "").strip() for campo in campos)
+
+
 def _build_review_rows(
     notas: list,
     engine: RulesEngine,
@@ -2085,7 +2103,7 @@ def _build_review_rows(
             else:
                 acumulador = 0
                 motivo = resultado_fiscal.mensagem or resultado_fiscal.motivo
-            rows.append({
+            row = {
                 "process_cliente_cnpj": _only_digits(cliente_cnpj),
                 "process_cliente_razao": (cliente_razao_social or "").strip(),
                 # Compatibilidade com frontend: `cliente_cnpj`/`razao_social` representam o fornecedor da linha.
@@ -2116,7 +2134,9 @@ def _build_review_rows(
                 "status_validacao": resultado_fiscal.status,
                 "codigo_erro_fiscal": resultado_fiscal.codigo_erro or "",
                 "motivo_pendencia": resultado_fiscal.mensagem if resultado_fiscal.status != "ok" else "",
-            })
+            }
+            row["chave_linha"] = _review_row_key(row)
+            rows.append(row)
     return rows
 
 
@@ -4072,6 +4092,325 @@ def api_processar_revisar():
             shutil.rmtree(str(upload_dir), ignore_errors=True)
 
 
+# ── Revisão ampliada: export/import em Excel ────────────────────────────────
+
+# Colunas da planilha exportada: (campo da linha de revisão, título da coluna).
+_REVISAO_EXPORT_COLUNAS: tuple[tuple[str, str], ...] = (
+    ("chave_linha", "Chave"),
+    ("process_cliente_cnpj", "Cliente Proc. CNPJ"),
+    ("process_cliente_razao", "Cliente Proc. Razão Social"),
+    ("cliente_cnpj", "Fornecedor CNPJ"),
+    ("razao_social", "Fornecedor"),
+    ("data", "Emissão"),
+    ("n_nf", "NF"),
+    ("serie", "Série"),
+    ("item_indice", "Item"),
+    ("codigo_item", "Código"),
+    ("produto", "Produto"),
+    ("cfop_xml", "CFOP XML"),
+    ("cfop_entrada", "CFOP Entrada"),
+    ("ncm", "NCM"),
+    ("natureza_fiscal", "Natureza Fiscal"),
+    ("status_validacao", "Status"),
+    ("acumulador_atual", "Acumulador Atual"),
+    ("acumulador_novo", "Acumulador Novo"),
+    ("acumulador_sugerido", "Sugestão IA"),
+    ("motivo_atual", "Motivo Atual"),
+    ("motivo_ajuste", "Motivo do Ajuste"),
+    ("motivo_pendencia", "Pendência"),
+)
+
+# Colunas que o usuário deve editar na planilha (destacadas na exportação).
+_REVISAO_COLUNAS_EDITAVEIS = {"Acumulador Novo", "Motivo do Ajuste"}
+
+
+def _revisao_celula_texto(valor) -> str:
+    """Texto da célula sem espaços sobrando (e sem 1151.0 quando for inteiro)."""
+    if valor is None:
+        return ""
+    if isinstance(valor, float) and valor.is_integer():
+        valor = int(valor)
+    return str(valor).strip()
+
+
+def _revisao_para_inteiro(valor):
+    """Converte célula em inteiro; retorna None quando não for inteiro limpo."""
+    if valor is None or isinstance(valor, bool):
+        return None
+    if isinstance(valor, int):
+        return valor
+    if isinstance(valor, float):
+        return int(valor) if valor.is_integer() else None
+    texto = str(valor).strip()
+    if not texto:
+        return None
+    if re.fullmatch(r"[+-]?\d+", texto):
+        return int(texto)
+    return None
+
+
+def _revisao_header_normalizado(titulo) -> str:
+    base = unicodedata.normalize("NFD", str(titulo or ""))
+    base = "".join(ch for ch in base if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", base).strip().lower()
+
+
+def _revisao_rows_to_xlsx(rows: list[dict]) -> bytes:
+    """Gera a planilha da Revisão ampliada (colunas de identificação + edição)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Revisão ampliada"
+
+    cabecalho = [titulo for _, titulo in _REVISAO_EXPORT_COLUNAS]
+    ws.append(cabecalho)
+
+    fill_cabecalho = PatternFill("solid", fgColor="D9E1F2")
+    fill_edicao = PatternFill("solid", fgColor="FFF2CC")
+    for col, titulo in enumerate(cabecalho, start=1):
+        cell = ws.cell(row=1, column=col)
+        cell.font = Font(bold=True)
+        cell.fill = fill_edicao if titulo in _REVISAO_COLUNAS_EDITAVEIS else fill_cabecalho
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+
+    for row in rows:
+        linha = []
+        for campo, titulo in _REVISAO_EXPORT_COLUNAS:
+            valor = row.get(campo, "")
+            if titulo == "Chave":
+                # Recalculada no servidor: idêntica à usada na importação.
+                valor = _review_row_key(row)
+            if isinstance(valor, (dict, list)):
+                valor = json.dumps(valor, ensure_ascii=False)
+            elif isinstance(valor, bool):
+                valor = "Sim" if valor else "Não"
+            elif isinstance(valor, float) and valor.is_integer():
+                valor = int(valor)
+            valor = "" if valor is None else str(valor)
+            if valor.startswith("="):
+                # Impede que a planilha interprete o texto como fórmula.
+                valor = "'" + valor
+            linha.append(valor)
+        ws.append(linha)
+
+    ws.freeze_panes = "A2"
+    if cabecalho:
+        ws.auto_filter.ref = ws.dimensions
+
+    larguras = {
+        "Chave": 34,
+        "Cliente Proc. Razão Social": 30,
+        "Fornecedor": 30,
+        "Produto": 42,
+        "Motivo Atual": 46,
+        "Motivo do Ajuste": 46,
+        "Pendência": 46,
+        "Natureza Fiscal": 20,
+        "Status": 12,
+        "Emissão": 12,
+    }
+    for col, titulo in enumerate(cabecalho, start=1):
+        ws.column_dimensions[get_column_letter(col)].width = larguras.get(titulo, 16)
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
+def _revisao_rows_from_xlsx(arquivo) -> tuple[list[dict], list[dict]]:
+    """
+    Lê a planilha corrigida e devolve (linhas_válidas, erros_por_linha).
+
+    Linhas válidas trazem `chave_linha`, `acumulador_novo`, `motivo_ajuste` e
+    `alterada`, prontas para serem aplicadas na prévia pelo frontend. Toda
+    recusa é reportada com o número da linha na planilha, para correção pontual
+    sem perder o restante do arquivo.
+    """
+    from openpyxl import load_workbook
+
+    wb = load_workbook(arquivo, data_only=True, read_only=True)
+    try:
+        if not wb.worksheets:
+            raise ValueError("A planilha está vazia.")
+        ws = wb.worksheets[0]
+
+        iterador = ws.iter_rows(values_only=True)
+        cabecalho = None
+        for linha in iterador:
+            if any(valor is not None and str(valor).strip() for valor in linha):
+                cabecalho = linha
+                break
+        if not cabecalho:
+            raise ValueError("A planilha não contém cabeçalho.")
+
+        colunas: dict[str, int] = {}
+        for idx, titulo in enumerate(cabecalho):
+            normalizado = _revisao_header_normalizado(titulo)
+            if normalizado and normalizado not in colunas:
+                colunas[normalizado] = idx
+
+        def _coluna(*aliases) -> int | None:
+            for alias in aliases:
+                if alias in colunas:
+                    return colunas[alias]
+            return None
+
+        idx_chave = _coluna("chave", "chave linha")
+        idx_novo = _coluna("acumulador novo")
+        idx_atual = _coluna("acumulador atual")
+        idx_motivo = _coluna("motivo do ajuste", "motivo ajuste", "motivo")
+        idx_proc = _coluna("cliente proc. cnpj")
+        idx_forn = _coluna("fornecedor cnpj")
+        idx_nf = _coluna("nf")
+        idx_serie = _coluna("serie")
+        idx_item = _coluna("item")
+
+        if idx_novo is None:
+            raise ValueError(
+                'A planilha não tem a coluna "Acumulador Novo". '
+                "Exporte a revisão pelo sistema e edite apenas "
+                '"Acumulador Novo" e "Motivo do Ajuste".'
+            )
+        if idx_chave is None and None in (idx_proc, idx_forn, idx_nf, idx_serie, idx_item):
+            raise ValueError(
+                'A planilha não tem a coluna "Chave" (nem as colunas de identificação: '
+                "Cliente Proc. CNPJ, Fornecedor CNPJ, NF, Série e Item)."
+            )
+
+        linhas: list[dict] = []
+        erros: list[dict] = []
+        chaves_vistas: set[str] = set()
+
+        for numero, linha in enumerate(iterador, start=2):
+            if not any(valor is not None and str(valor).strip() for valor in linha):
+                continue
+
+            def _valor(idx: int | None):
+                if idx is None or idx >= len(linha):
+                    return None
+                return linha[idx]
+
+            chave = _revisao_celula_texto(_valor(idx_chave)) if idx_chave is not None else ""
+            if not chave:
+                chave = _review_row_key({
+                    "process_cliente_cnpj": _revisao_celula_texto(_valor(idx_proc)),
+                    "cliente_cnpj": _revisao_celula_texto(_valor(idx_forn)),
+                    "n_nf": _revisao_celula_texto(_valor(idx_nf)),
+                    "serie": _revisao_celula_texto(_valor(idx_serie)),
+                    "item_indice": _revisao_celula_texto(_valor(idx_item)),
+                })
+
+            if not chave.strip("|"):
+                erros.append({"linha": numero, "erro": "Linha sem identificação: a coluna Chave está vazia."})
+                continue
+            if chave in chaves_vistas:
+                erros.append({"linha": numero, "erro": f"Chave duplicada ({chave}); a linha foi ignorada."})
+                continue
+            chaves_vistas.add(chave)
+
+            acumulador_novo = _revisao_para_inteiro(_valor(idx_novo))
+            if acumulador_novo is None or acumulador_novo <= 0:
+                bruto = _revisao_celula_texto(_valor(idx_novo)) or "vazio"
+                erros.append({
+                    "linha": numero,
+                    "erro": f"Acumulador Novo inválido ({bruto}): informe um número inteiro maior que zero.",
+                })
+                continue
+
+            ok_cat, _codigo_cat, msg_cat = acumuladores_catalog.validar_acumulador(acumulador_novo)
+            if not ok_cat:
+                erros.append({"linha": numero, "erro": msg_cat})
+                continue
+
+            atual_bruto = _valor(idx_atual)
+            acumulador_atual = None if atual_bruto is None else _revisao_para_inteiro(atual_bruto)
+            alterada = acumulador_atual is not None and acumulador_novo != acumulador_atual
+
+            motivo = _revisao_celula_texto(_valor(idx_motivo)) if idx_motivo is not None else ""
+            if alterada and not motivo:
+                if idx_motivo is None:
+                    erro_motivo = 'A coluna "Motivo do Ajuste" não foi encontrada na planilha.'
+                else:
+                    erro_motivo = "Linha alterada sem motivo: preencha a coluna “Motivo do Ajuste”."
+                erros.append({"linha": numero, "erro": erro_motivo})
+                continue
+
+            linhas.append({
+                "chave_linha": chave,
+                "acumulador_atual": acumulador_atual,
+                "acumulador_novo": acumulador_novo,
+                "motivo_ajuste": motivo,
+                "alterada": alterada,
+            })
+
+        return linhas, erros
+    finally:
+        wb.close()
+
+
+@app.post("/api/revisao/exportar")
+@require_permission("processar.execute")
+def api_revisao_exportar():
+    """Exporta as linhas da Revisão ampliada para Excel (.xlsx)."""
+    data = request.get_json(force=True, silent=True) or {}
+    rows = data.get("rows")
+    if not isinstance(rows, list) or not rows:
+        return jsonify({"ok": False, "message": "Nenhuma linha de revisão para exportar."}), 400
+
+    linhas = [row for row in rows if isinstance(row, dict)]
+    if not linhas:
+        return jsonify({"ok": False, "message": "Nenhuma linha válida para exportar."}), 400
+
+    try:
+        payload = _revisao_rows_to_xlsx(linhas)
+    except Exception as exc:
+        return jsonify({"ok": False, "message": f"Erro ao gerar a planilha: {exc}"}), 500
+
+    return send_file(
+        io.BytesIO(payload),
+        as_attachment=True,
+        download_name=f"revisao_ampliada_{time.strftime('%Y%m%d_%H%M%S')}.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
+@app.post("/api/revisao/importar")
+@require_permission("processar.execute")
+def api_revisao_importar():
+    """Importa a Revisão ampliada corrigida em Excel (.xlsx)."""
+    arquivo = request.files.get("planilha")
+    if arquivo is None or not arquivo.filename:
+        return jsonify({"ok": False, "message": "Envie a planilha .xlsx corrigida."}), 400
+    if not str(arquivo.filename).lower().endswith(".xlsx"):
+        return jsonify({"ok": False, "message": "Formato inválido: use o arquivo .xlsx exportado pelo sistema."}), 400
+
+    try:
+        linhas, erros = _revisao_rows_from_xlsx(arquivo.stream)
+    except ValueError as exc:
+        return jsonify({"ok": False, "message": str(exc), "linhas": [], "erros": []}), 400
+    except Exception as exc:
+        return jsonify({"ok": False, "message": f"Erro ao ler a planilha: {exc}", "linhas": [], "erros": []}), 400
+
+    if not linhas:
+        return jsonify({
+            "ok": False,
+            "message": "Nenhuma linha válida para aplicar na prévia.",
+            "linhas": [],
+            "erros": erros,
+        }), 400
+
+    return jsonify({
+        "ok": True,
+        "message": "",
+        "linhas": linhas,
+        "erros": erros,
+        "aplicadas": len(linhas),
+    })
+
+
 @app.post("/api/processar/upload")
 @require_permission("processar.execute")
 def api_processar_upload():
@@ -4864,21 +5203,29 @@ def _get_rules_scope(
 
 
 def _effective_rules_for_client(regras: dict, cliente_cnpj: str = "", perfil_atividade: str = "") -> dict:
-    """Monta visão efetiva das regras para um cliente (cliente + atividade + global)."""
+    """Monta visão efetiva das regras para um cliente (cliente + atividade + global).
+
+    Perfis compostos (`perfis_compostos`, ex.: misto/indefinido → revenda +
+    uso_consumo) são expandidos aqui também, mantendo a mesma visão usada pelo
+    motor de regras em `RulesEngine._effective_config`.
+    """
     cnpj = _only_digits(cliente_cnpj)
     perfil = str(perfil_atividade or "").strip().lower()
 
     por_atividade = regras.get("regras_por_atividade", {})
-    cfg_act = por_atividade.get(perfil) if isinstance(por_atividade, dict) and perfil else None
-    if not isinstance(cfg_act, dict):
-        cfg_act = {}
+    cfgs_act: list[dict] = []
+    if isinstance(por_atividade, dict) and perfil:
+        for nome_perfil in perfis_efetivos(regras, perfil):
+            bloco = por_atividade.get(nome_perfil)
+            if isinstance(bloco, dict) and bloco:
+                cfgs_act.append(bloco)
 
     por_cliente = regras.get("regras_por_cliente", {})
     cfg_cli = por_cliente.get(cnpj) if isinstance(por_cliente, dict) and cnpj else None
     if not isinstance(cfg_cli, dict):
         cfg_cli = {}
 
-    if not cfg_act and not cfg_cli:
+    if not cfgs_act and not cfg_cli:
         return regras
 
     regras_ctx = copy.deepcopy(regras)
@@ -4892,12 +5239,18 @@ def _effective_rules_for_client(regras: dict, cliente_cnpj: str = "", perfil_ati
         "regras_por_cfop",
     ):
         base = regras.get(key, []) if isinstance(regras.get(key, []), list) else []
-        act = cfg_act.get(key, []) if isinstance(cfg_act.get(key, []), list) else []
         cli = cfg_cli.get(key, []) if isinstance(cfg_cli.get(key, []), list) else []
+        act: list = []
+        for bloco in cfgs_act:
+            valor = bloco.get(key, [])
+            if isinstance(valor, list):
+                act.extend(valor)
         regras_ctx[key] = cli + act + base
 
-    if "acumulador_padrao" in cfg_act:
-        regras_ctx["acumulador_padrao"] = cfg_act.get("acumulador_padrao", regras.get("acumulador_padrao", 0))
+    for bloco in cfgs_act:
+        if "acumulador_padrao" in bloco:
+            regras_ctx["acumulador_padrao"] = bloco.get("acumulador_padrao", regras.get("acumulador_padrao", 0))
+            break
 
     if "acumulador_padrao" in cfg_cli:
         regras_ctx["acumulador_padrao"] = cfg_cli.get("acumulador_padrao", regras.get("acumulador_padrao", 0))

@@ -1,5 +1,9 @@
 {
   "acumulador_padrao": 0,
+  "perfis_compostos": {
+    "misto": ["revenda", "uso_consumo"],
+    "indefinido": ["revenda", "uso_consumo"]
+  },
   "regras_por_cliente": {
     "34482371000179": {
       "regras_especificas": [
@@ -2069,9 +2073,11 @@
       "acumulador": 2123
     },
     {
-      "descricao": "Combustíveis para revenda ou frota (CFOP 5656)",
+      "descricao": "Combustíveis para revenda ou frota (CFOP 5656 / 1653 / 2653)",
       "cfop": [
-        "5656"
+        "5656",
+        "1653",
+        "2653"
       ],
       "acumulador": 1603
     }

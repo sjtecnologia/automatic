@@ -1300,11 +1300,35 @@
               <h6 class="fw-bold mb-0 text-warning">
                 <i class="bi bi-pencil-square me-2"></i>Prévia pronta para revisão
               </h6>
-              <div class="d-flex gap-2">
+              <div class="d-flex gap-2 flex-wrap">
                 <button class="btn btn-outline-secondary"
                         @click="processScreen='operacao'">
                   <i class="bi bi-arrow-left me-1"></i>Voltar ao processamento
                 </button>
+                <button class="btn btn-outline-success"
+                        @click="exportarRevisaoExcel()"
+                        :disabled="reviewSaving || exportingReview"
+                        title="Baixar a revisão em planilha para ajuste em lote">
+                  <template x-if="!exportingReview">
+                    <span><i class="bi bi-file-earliest me-1"></i>Exportar Excel</span>
+                  </template>
+                  <template x-if="exportingReview">
+                    <span><span class="spinner-border spinner-border-sm me-1"></span>Exportando…</span>
+                  </template>
+                </button>
+                <label class="btn btn-outline-primary mb-0"
+                       :class="{'disabled': reviewSaving || importingReview}"
+                       title="Importar planilha corrigida (.xlsx) e aplicar nas linhas da prévia">
+                  <template x-if="!importingReview">
+                    <span><i class="bi bi-file-earmark-arrow-up me-1"></i>Importar Excel</span>
+                  </template>
+                  <template x-if="importingReview">
+                    <span><span class="spinner-border spinner-border-sm me-1"></span>Importando…</span>
+                  </template>
+                  <input type="file" accept=".xlsx" class="d-none"
+                         :disabled="reviewSaving || importingReview"
+                         @change="importarRevisaoExcel($event)">
+                </label>
                 <button class="btn btn-primary"
                         @click="confirmarRevisao()"
                         :disabled="reviewSaving || reviewHasMissingReason() || reviewHasInvalidAccumulator()">
@@ -1320,6 +1344,9 @@
 
             <div class="alert alert-warning py-2 small mb-3">
               Ajuste os acumuladores antes de gerar o TXT. Toda linha alterada precisa de um motivo para registrar a regra aplicada.
+              Para ajustar várias linhas de uma vez, use <strong>Exportar Excel</strong>, edite as colunas
+              <strong>Acumulador Novo</strong> e <strong>Motivo do Ajuste</strong> na planilha e volte com
+              <strong>Importar Excel</strong>.
             </div>
             <template x-if="reviewHasInvalidAccumulator()">
               <div class="alert alert-danger py-2 small mb-3">
@@ -1441,7 +1468,7 @@
                           <span class="badge text-bg-light align-self-start" x-text="'NCM ' + (row.ncm || '-')"></span>
                         </div>
                       </td>
-                      <td><span class="badge text-bg-light" x-text="row.acumulador_atual"></span></td>
+                      <td><span class="badge" :class="row.alerta_pendente ? 'text-bg-danger' : 'text-bg-light'" x-text="row.acumulador_atual"></span></td>
                       <td>
                         <div class="d-flex gap-1 align-items-start">
                           <div class="flex-grow-1">
@@ -1454,6 +1481,11 @@
                                     x-text="row.modo_sugerido === 'github' ? 'GitHub' : (row.modo_sugerido === 'ollama' ? 'Ollama' : (row.modo_sugerido === 'heuristica' ? 'Heurística' : 'Regras'))">
                               </span>
                             </div>
+                            <div class="small text-muted mt-1"
+                                 style="display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;"
+                                 x-show="row.motivo_sugerido"
+                                 :title="row.motivo_pendencia || row.motivo_sugerido"
+                                 x-text="row.motivo_sugerido"></div>
                           </div>
                           <button type="button"
                                   class="btn btn-outline-secondary btn-sm"

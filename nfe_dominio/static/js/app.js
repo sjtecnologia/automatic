@@ -86,6 +86,8 @@ function app() {
     reviewActive: false,
     reviewSaving: false,
     reviewSuggesting: false,
+    exportingReview: false,
+    importingReview: false,
     reviewFilters: {
       atualZero: false,
       cliente: '',
@@ -1121,6 +1123,113 @@ function app() {
         this.result = { ...(this.result || {}), message: 'Erro de conexão: ' + e.message };
       } finally {
         row._sugerindo = false;
+      }
+    },
+
+    reviewRowKey(row) {
+      if (!row) return '';
+      if (row.chave_linha) return String(row.chave_linha);
+      return [
+        row.process_cliente_cnpj, row.cliente_cnpj, row.n_nf, row.serie, row.item_indice,
+      ].map((v) => String(v ?? '').trim()).join('|');
+    },
+
+    async exportarRevisaoExcel() {
+      const rows = (this.result && Array.isArray(this.result.review_rows)) ? this.result.review_rows : [];
+      if (!rows.length) {
+        this.result = { ...(this.result || {}), ok: false, message: 'Não há linhas de revisão para exportar.' };
+        return;
+      }
+      this.exportingReview = true;
+      try {
+        const resp = await fetch('/api/revisao/exportar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rows }),
+        });
+        if (!resp.ok) {
+          const data = await resp.json().catch(() => ({}));
+          this.result = {
+            ...(this.result || {}),
+            message: data.message || data.erro || 'Não foi possível exportar a revisão.',
+          };
+          return;
+        }
+        const blob = await resp.blob();
+        const disposition = resp.headers.get('Content-Disposition') || '';
+        const match = /filename="?([^";]+)"?/i.exec(disposition);
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = match ? match[1] : 'revisao_ampliada.xlsx';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(link.href);
+        this.result = {
+          ...(this.result || {}),
+          message: `Planilha exportada com ${rows.length} linha(s). Edite as colunas “Acumulador Novo” e “Motivo do Ajuste” e use “Importar Excel” para aplicar.`,
+        };
+      } catch (e) {
+        this.result = { ...(this.result || {}), message: 'Erro de conexão: ' + e.message };
+      } finally {
+        this.exportingReview = false;
+      }
+    },
+
+    async importarRevisaoExcel(event) {
+      const input = event.target;
+      const arquivo = input.files && input.files[0];
+      if (!arquivo) return;
+      if (!this.result || !Array.isArray(this.result.review_rows)) {
+        input.value = '';
+        return;
+      }
+      this.importingReview = true;
+      try {
+        const fd = new FormData();
+        fd.append('planilha', arquivo);
+        const resp = await fetch('/api/revisao/importar', { method: 'POST', body: fd });
+        const data = await this.parseApiResponse(resp);
+        if (!data.ok) {
+          const detalhes = (data.erros || []).slice(0, 5)
+            .map((e) => `linha ${e.linha}: ${e.erro}`).join(' | ');
+          this.result = {
+            ...(this.result || {}),
+            message: (data.message || 'Não foi possível importar a planilha.')
+              + (detalhes ? ` (${detalhes})` : ''),
+          };
+          return;
+        }
+
+        const porChave = new Map(this.result.review_rows.map((row) => [this.reviewRowKey(row), row]));
+        let aplicadas = 0;
+        let naoEncontradas = 0;
+        for (const linha of (data.linhas || [])) {
+          const row = porChave.get(String(linha.chave_linha || ''));
+          if (!row) {
+            naoEncontradas += 1;
+            continue;
+          }
+          row.acumulador_novo = linha.acumulador_novo;
+          row.motivo_ajuste = linha.motivo_ajuste || '';
+          aplicadas += 1;
+        }
+
+        const partes = [`Importação concluída: ${aplicadas} linha(s) aplicada(s).`];
+        if (naoEncontradas) {
+          partes.push(`${naoEncontradas} linha(s) do arquivo não correspondem à prévia atual (refaça a prévia e importe de novo).`);
+        }
+        const erros = data.erros || [];
+        if (erros.length) {
+          const amostra = erros.slice(0, 3).map((e) => `linha ${e.linha}: ${e.erro}`).join('; ');
+          partes.push(`${erros.length} linha(s) com erro — corrija e reimporte: ${amostra}${erros.length > 3 ? ' …' : ''}`);
+        }
+        this.result = { ...(this.result || {}), message: partes.join(' ') };
+      } catch (e) {
+        this.result = { ...(this.result || {}), message: 'Erro de conexão: ' + e.message };
+      } finally {
+        this.importingReview = false;
+        input.value = '';
       }
     },
 

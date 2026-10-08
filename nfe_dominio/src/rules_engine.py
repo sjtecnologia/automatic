@@ -185,18 +185,37 @@ def _cfop_candidatos(valor: str) -> set[str]:
     return out
 
 
-def _regra_cfop_match(rule: dict, cfop_item: str, candidatos_item: set[str]) -> bool:
-    """Compara o CFOP bruto e o CFOP resultante da classificação fiscal."""
+def _regra_cfop_forca(rule: dict, cfop_item: str, candidatos_item: set[str]) -> int:
+    """
+    Força do casamento entre a regra e o CFOP do item.
+
+    - 0: não casou;
+    - 1: casou por equivalência (CFOP do emitente x ótica de entrada, ex.:
+      5656 ~ 1556 ~ 1656);
+    - 2: casou com o CFOP escrito literalmente no XML.
+
+    A distinção evita conflitos artificiais: uma regra cadastrada
+    explicitamente para o CFOP do XML é mais específica do que uma regra que
+    só casou pela tabela de equivalências (ex.: 5656 x "Compra para uso e
+    consumo / Despesas" de CFOP 1556).
+    """
     rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
     if not rule_cfops:
-        return False
+        return 0
+    if _normalizar_cfop(cfop_item) in rule_cfops:
+        return 2
     if rule_cfops & candidatos_item:
-        return True
+        return 1
 
     classificado = _normalizar_cfop(
         cfop_para_entrada(cfop_item, rule.get("acumulador"))
     )
-    return bool(classificado and classificado in rule_cfops)
+    return 1 if (classificado and classificado in rule_cfops) else 0
+
+
+def _regra_cfop_match(rule: dict, cfop_item: str, candidatos_item: set[str]) -> bool:
+    """Compara o CFOP bruto e o CFOP resultante da classificação fiscal."""
+    return _regra_cfop_forca(rule, cfop_item, candidatos_item) > 0
 
 
 def _normalizar_ncm(valor: str) -> str:
@@ -213,6 +232,50 @@ def _ncm_candidatos(valor: str) -> set[str]:
     if len(ncm) < 8:
         out.add(ncm.zfill(8))
     return out
+
+
+def perfis_efetivos(config: dict, perfil: str) -> list[str]:
+    """
+    Resolve o perfil de atividade em sua cadeia de perfis base.
+
+    `perfis_compostos` declara perfis que combinam outros perfis, ex.:
+
+        "perfis_compostos": {
+          "misto": ["revenda", "uso_consumo"],
+          "indefinido": ["revenda", "uso_consumo"]
+        }
+
+    Sem isso, clientes classificados como `misto`/`indefinido` não encontravam
+    nenhum bloco em `regras_por_atividade` e perdiam o efeito de todas as
+    regras por perfil (causa raiz dos acumuladores 0 em clientes mistos).
+
+    O próprio perfil vem primeiro na lista, para que regras gravadas
+    diretamente nele sejam lidas antes das dos perfis base. Laços de herança
+    são ignorados de forma segura.
+    """
+    perfil_norm = str(perfil or "").strip().lower()
+    if not perfil_norm:
+        return []
+
+    compostos = config.get("perfis_compostos", {}) if isinstance(config, dict) else None
+    if not isinstance(compostos, dict):
+        return [perfil_norm]
+
+    resolvidos: list[str] = []
+    pendentes = [perfil_norm]
+    vistos: set[str] = set()
+    while pendentes:
+        nome = pendentes.pop(0)
+        if not nome or nome in vistos:
+            continue
+        vistos.add(nome)
+        resolvidos.append(nome)
+        bases = compostos.get(nome, []) or []
+        if isinstance(bases, str):
+            bases = [bases]
+        if isinstance(bases, list):
+            pendentes.extend(str(base).strip().lower() for base in bases)
+    return resolvidos
 
 
 class RulesEngine:
@@ -247,21 +310,28 @@ class RulesEngine:
         """
         Retorna configuração efetiva combinando regras globais + regras do cliente.
         Regras do cliente têm prioridade por entrarem antes das globais nas listas.
+
+        Perfis compostos (`perfis_compostos`) são expandidos: um cliente `misto`
+        ou `indefinido` herda as regras dos perfis declarados como suas bases,
+        em vez de cair direto nas regras globais.
         """
         cliente_cnpj = self._context_cliente_cnpj
         perfil = self._context_perfil_atividade
 
         por_atividade = self.config.get("regras_por_atividade", {})
-        cfg_atividade = por_atividade.get(perfil, {}) if isinstance(por_atividade, dict) and perfil else {}
-        if not isinstance(cfg_atividade, dict):
-            cfg_atividade = {}
+        cfgs_atividade: list[dict] = []
+        if isinstance(por_atividade, dict) and perfil:
+            for nome_perfil in perfis_efetivos(self.config, perfil):
+                bloco = por_atividade.get(nome_perfil)
+                if isinstance(bloco, dict) and bloco:
+                    cfgs_atividade.append(bloco)
 
         por_cliente = self.config.get("regras_por_cliente", {})
         cfg_cliente = por_cliente.get(cliente_cnpj, {}) if isinstance(por_cliente, dict) and cliente_cnpj else {}
         if not isinstance(cfg_cliente, dict):
             cfg_cliente = {}
 
-        if not cfg_atividade and not cfg_cliente:
+        if not cfgs_atividade and not cfg_cliente:
             return self.config
 
         keys_lista = (
@@ -277,18 +347,23 @@ class RulesEngine:
         merged = dict(self.config)
         for key in keys_lista:
             base = self.config.get(key, [])
-            act = cfg_atividade.get(key, [])
-            cli = cfg_cliente.get(key, [])
             base_list = base if isinstance(base, list) else []
-            act_list = act if isinstance(act, list) else []
+            cli = cfg_cliente.get(key, [])
             cli_list = cli if isinstance(cli, list) else []
+            act_list: list = []
+            for bloco in cfgs_atividade:
+                act = bloco.get(key, [])
+                if isinstance(act, list):
+                    act_list.extend(act)
             merged[key] = cli_list + act_list + base_list
 
-        if "acumulador_padrao" in cfg_atividade:
-            merged["acumulador_padrao"] = cfg_atividade.get(
-                "acumulador_padrao",
-                self.config.get("acumulador_padrao", 0),
-            )
+        for bloco in cfgs_atividade:
+            if "acumulador_padrao" in bloco:
+                merged["acumulador_padrao"] = bloco.get(
+                    "acumulador_padrao",
+                    self.config.get("acumulador_padrao", 0),
+                )
+                break
 
         # Permite sobrescrever acumulador padrão no escopo do cliente
         if "acumulador_padrao" in cfg_cliente:
@@ -308,33 +383,52 @@ class RulesEngine:
     def explain_accumulator(self, nf: NotaFiscal, item: ItemNFe) -> Tuple[int, str]:
         """
         Retorna (acumulador, motivo) para fins de log/debug.
+
+        Dentro de cada prioridade, casamentos literais do CFOP do XML têm
+        precedência sobre casamentos feitos por equivalência de CFOP
+        (ver `_regra_cfop_forca`), mantendo o mesmo critério de
+        `explain_accumulator_com_conflito`.
         """
         cfg = self._effective_config()
         cfop = str(item.cfop).strip()
         ncm  = str(item.ncm).strip()
         cfop_item_cands = _cfop_candidatos(cfop)
         ncm_item_cands = _ncm_candidatos(ncm)
+        x_norm = _normalizar(item.x_prod)
+
+        def _selecionar(matches):
+            """Entre os matches da prioridade, fica o de maior especificidade."""
+            if not matches:
+                return None
+            melhor_forca = max(m[0] for m in matches)
+            return next(m for m in matches if m[0] == melhor_forca)
 
         # 1. CNPJ + CFOP + NCM
+        matches = []
         for rule in cfg.get("regras_especificas", []):
             rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
-
             ncm_ok = True if not rule_ncms else bool(rule_ncms & ncm_item_cands)
+            forca = _regra_cfop_forca(rule, cfop, cfop_item_cands)
             if (
                 _supplier_rule_match(rule, nf)
-                and _regra_cfop_match(rule, cfop, cfop_item_cands)
+                and forca
                 and ncm_ok
                 and _codigo_item_match(rule, item)
             ):
-                return rule["acumulador"], f"[Regra específica CNPJ+CFOP+NCM] {rule.get('descricao', '')}"
+                matches.append((forca, rule["acumulador"], f"[Regra específica CNPJ+CFOP+NCM] {rule.get('descricao', '')}"))
+        escolhido = _selecionar(matches)
+        if escolhido:
+            return escolhido[1], escolhido[2]
 
         # 2. CNPJ + CFOP
+        matches = []
         for rule in cfg.get("regras_por_fornecedor_cfop", []):
-            if (
-                _supplier_rule_match(rule, nf)
-                and _regra_cfop_match(rule, cfop, cfop_item_cands)
-            ):
-                return rule["acumulador"], f"[Regra CNPJ+CFOP] {rule.get('descricao', '')}"
+            forca = _regra_cfop_forca(rule, cfop, cfop_item_cands)
+            if _supplier_rule_match(rule, nf) and forca:
+                matches.append((forca, rule["acumulador"], f"[Regra CNPJ+CFOP] {rule.get('descricao', '')}"))
+        escolhido = _selecionar(matches)
+        if escolhido:
+            return escolhido[1], escolhido[2]
 
         # 3. CNPJ + NCM
         for rule in cfg.get("regras_por_fornecedor_ncm", []):
@@ -351,29 +445,41 @@ class RulesEngine:
                 return rule["acumulador"], f"[Regra CNPJ] {rule.get('descricao', '')}"
 
         # 5. CFOP + NCM
+        matches = []
         for rule in cfg.get("regras_por_cfop_ncm", []):
             rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
-            if (
-                _regra_cfop_match(rule, cfop, cfop_item_cands)
-                and bool(rule_ncms & ncm_item_cands)
-            ):
-                return rule["acumulador"], f"[Regra CFOP+NCM] {rule.get('descricao', '')}"
+            forca = _regra_cfop_forca(rule, cfop, cfop_item_cands)
+            if forca and bool(rule_ncms & ncm_item_cands):
+                matches.append((forca, rule["acumulador"], f"[Regra CFOP+NCM] {rule.get('descricao', '')}"))
+        escolhido = _selecionar(matches)
+        if escolhido:
+            return escolhido[1], escolhido[2]
 
         # 6. CFOP + Descrição do produto (palavras-chave em x_prod)
-        x_norm = _normalizar(item.x_prod)
+        matches = []
         for rule in cfg.get("regras_por_descricao", []):
             if "_instrucao" in rule:
                 continue
             rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
-            cfop_ok = not rule_cfops or _regra_cfop_match(rule, cfop, cfop_item_cands)
-            if cfop_ok and _descricao_rule_match(rule, x_norm):
-                return rule["acumulador"], f"[Regra Descrição] {rule.get('descricao', '')}"
+            forca = _regra_cfop_forca(rule, cfop, cfop_item_cands) if rule_cfops else 1
+            if forca and _descricao_rule_match(rule, x_norm):
+                matches.append((forca, rule["acumulador"], f"[Regra Descrição] {rule.get('descricao', '')}"))
+        escolhido = _selecionar(matches)
+        if escolhido:
+            return escolhido[1], escolhido[2]
 
         # 7. CFOP
+        matches = []
         for rule in cfg.get("regras_por_cfop", []):
             rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
-            if bool(rule_cfops & cfop_item_cands):
-                return rule["acumulador"], f"[Regra CFOP] {rule.get('descricao', '')}"
+            if not rule_cfops:
+                continue
+            forca = 2 if _normalizar_cfop(cfop) in rule_cfops else (1 if rule_cfops & cfop_item_cands else 0)
+            if forca:
+                matches.append((forca, rule["acumulador"], f"[Regra CFOP] {rule.get('descricao', '')}"))
+        escolhido = _selecionar(matches)
+        if escolhido:
+            return escolhido[1], escolhido[2]
 
         # 8. Padrão
         padrao = int(cfg.get("acumulador_padrao", 0))
@@ -402,20 +508,22 @@ class RulesEngine:
             for rule in cfg.get("regras_especificas", []):
                 rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
                 ncm_ok = True if not rule_ncms else bool(rule_ncms & ncm_item_cands)
+                forca = _regra_cfop_forca(rule, cfop, cfop_item_cands)
                 if (
                     _supplier_rule_match(rule, nf)
-                    and _regra_cfop_match(rule, cfop, cfop_item_cands)
+                    and forca
                     and ncm_ok
                     and _codigo_item_match(rule, item)
                 ):
-                    matches.append((rule["acumulador"], f"[Regra específica CNPJ+CFOP+NCM] {rule.get('descricao', '')}"))
+                    matches.append((rule["acumulador"], f"[Regra específica CNPJ+CFOP+NCM] {rule.get('descricao', '')}", forca))
             return matches
 
         def _tier_fornecedor_cfop():
             matches = []
             for rule in cfg.get("regras_por_fornecedor_cfop", []):
-                if _supplier_rule_match(rule, nf) and _regra_cfop_match(rule, cfop, cfop_item_cands):
-                    matches.append((rule["acumulador"], f"[Regra CNPJ+CFOP] {rule.get('descricao', '')}"))
+                forca = _regra_cfop_forca(rule, cfop, cfop_item_cands)
+                if _supplier_rule_match(rule, nf) and forca:
+                    matches.append((rule["acumulador"], f"[Regra CNPJ+CFOP] {rule.get('descricao', '')}", forca))
             return matches
 
         def _tier_fornecedor_ncm():
@@ -423,22 +531,23 @@ class RulesEngine:
             for rule in cfg.get("regras_por_fornecedor_ncm", []):
                 rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
                 if _supplier_rule_match(rule, nf) and bool(rule_ncms & ncm_item_cands):
-                    matches.append((rule["acumulador"], f"[Regra CNPJ+NCM] {rule.get('descricao', '')}"))
+                    matches.append((rule["acumulador"], f"[Regra CNPJ+NCM] {rule.get('descricao', '')}", 1))
             return matches
 
         def _tier_fornecedor():
             matches = []
             for rule in cfg.get("regras_por_fornecedor", []):
                 if _supplier_rule_match(rule, nf):
-                    matches.append((rule["acumulador"], f"[Regra CNPJ] {rule.get('descricao', '')}"))
+                    matches.append((rule["acumulador"], f"[Regra CNPJ] {rule.get('descricao', '')}", 1))
             return matches
 
         def _tier_cfop_ncm():
             matches = []
             for rule in cfg.get("regras_por_cfop_ncm", []):
                 rule_ncms = {_normalizar_ncm(n) for n in rule.get("ncm", []) if _normalizar_ncm(n)}
-                if _regra_cfop_match(rule, cfop, cfop_item_cands) and bool(rule_ncms & ncm_item_cands):
-                    matches.append((rule["acumulador"], f"[Regra CFOP+NCM] {rule.get('descricao', '')}"))
+                forca = _regra_cfop_forca(rule, cfop, cfop_item_cands)
+                if forca and bool(rule_ncms & ncm_item_cands):
+                    matches.append((rule["acumulador"], f"[Regra CFOP+NCM] {rule.get('descricao', '')}", forca))
             return matches
 
         def _tier_descricao():
@@ -447,17 +556,22 @@ class RulesEngine:
                 if "_instrucao" in rule:
                     continue
                 rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
-                cfop_ok = not rule_cfops or _regra_cfop_match(rule, cfop, cfop_item_cands)
-                if cfop_ok and _descricao_rule_match(rule, x_norm):
-                    matches.append((rule["acumulador"], f"[Regra Descrição] {rule.get('descricao', '')}"))
+                forca = _regra_cfop_forca(rule, cfop, cfop_item_cands) if rule_cfops else 1
+                if forca and _descricao_rule_match(rule, x_norm):
+                    matches.append((rule["acumulador"], f"[Regra Descrição] {rule.get('descricao', '')}", forca))
             return matches
 
         def _tier_cfop():
             matches = []
             for rule in cfg.get("regras_por_cfop", []):
                 rule_cfops = {_normalizar_cfop(c) for c in rule.get("cfop", []) if _normalizar_cfop(c)}
-                if bool(rule_cfops & cfop_item_cands):
-                    matches.append((rule["acumulador"], f"[Regra CFOP] {rule.get('descricao', '')}"))
+                if not rule_cfops:
+                    continue
+                # Só a interseção de candidatos (sem fallback de classificação),
+                # como sempre fez este tier.
+                forca = 2 if _normalizar_cfop(cfop) in rule_cfops else (1 if rule_cfops & cfop_item_cands else 0)
+                if forca:
+                    matches.append((rule["acumulador"], f"[Regra CFOP] {rule.get('descricao', '')}", forca))
             return matches
 
         tiers = (
@@ -473,16 +587,22 @@ class RulesEngine:
             matches = tier_fn()
             if not matches:
                 continue
-            distintos = {m[0] for m in matches}
+            # Dentro da mesma prioridade, o casamento literal do CFOP do XML
+            # vence o casamento feito por equivalência (ex.: 5656 vence a
+            # regra 1556 que casou via tabela de equivalências).
+            melhor_forca = max(m[2] for m in matches)
+            fortes = [m for m in matches if m[2] == melhor_forca]
+            candidatos = [(acc, motivo) for acc, motivo, _ in fortes]
+            distintos = {acc for acc, _ in candidatos}
             if len(distintos) > 1:
-                descricao_conflito = "; ".join(f"{acc} ({motivo})" for acc, motivo in matches)
+                descricao_conflito = "; ".join(f"{acc} ({motivo})" for acc, motivo in candidatos)
                 return (
                     None,
                     f"Conflito de regras de mesma prioridade: {descricao_conflito}",
                     True,
-                    matches,
+                    candidatos,
                 )
-            return matches[0][0], matches[0][1], False, matches
+            return candidatos[0][0], candidatos[0][1], False, candidatos
 
         padrao = int(cfg.get("acumulador_padrao", 0))
         return padrao, f"[Padrão] acumulador_padrao={padrao}", False, []
