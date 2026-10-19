@@ -245,6 +245,79 @@ def test_transferencia_5152_com_rota_cadastrada_resolve_acumulador(tmp_path):
     assert "transferência" in motivo.lower()
 
 
+def test_transferencia_rota_coringa_por_raiz_resolve(tmp_path):
+    rotas_path = tmp_path / "rotas_transferencia.json"
+    # Rota coringa: raiz da empresa (8 dígitos) + CFOP, origem/destino vazios.
+    transferencias.registrar_rota(
+        empresa_cnpj="11222333",
+        cnpj_origem="",
+        cnpj_destino="",
+        cfop_entrada="1152",
+        acumulador=3003,
+        usuario="contador.teste",
+        motivo="Rota coringa empresa+CFOP (todas as filiais).",
+        path=rotas_path,
+    )
+    acumulador, _ = transferencias.resolver_transferencia(
+        empresa_cnpj=EMPRESA,  # 11222333000181 -> casa com a raiz 11222333
+        cnpj_origem=FILIAL_ORIGEM,
+        cnpj_destino=EMPRESA,
+        cfop_entrada="1152",
+        path=rotas_path,
+    )
+    assert acumulador == 3003
+
+
+def test_rota_exata_tem_precedencia_sobre_rota_coringa(tmp_path):
+    rotas_path = tmp_path / "rotas_transferencia.json"
+    transferencias.registrar_rota(
+        empresa_cnpj="11222333", cnpj_origem="", cnpj_destino="", cfop_entrada="1152",
+        acumulador=3003, usuario="contador.teste", motivo="coringa", path=rotas_path,
+    )
+    transferencias.registrar_rota(
+        empresa_cnpj=EMPRESA, cnpj_origem=FILIAL_ORIGEM, cnpj_destino=EMPRESA,
+        cfop_entrada="1152", acumulador=3004, usuario="contador.teste",
+        motivo="rota exata", path=rotas_path,
+    )
+    acumulador, _ = transferencias.resolver_transferencia(
+        empresa_cnpj=EMPRESA, cnpj_origem=FILIAL_ORIGEM, cnpj_destino=EMPRESA,
+        cfop_entrada="1152", path=rotas_path,
+    )
+    assert acumulador == 3004
+
+
+def test_rota_inativa_e_ignorada_em_favor_da_coringa_ativa(tmp_path):
+    rotas_path = tmp_path / "rotas_transferencia.json"
+    transferencias.registrar_rota(
+        empresa_cnpj="11222333", cnpj_origem="", cnpj_destino="", cfop_entrada="1152",
+        acumulador=3003, usuario="contador.teste", motivo="coringa ativa", path=rotas_path,
+    )
+    transferencias.registrar_rota(
+        empresa_cnpj=EMPRESA, cnpj_origem=FILIAL_ORIGEM, cnpj_destino=EMPRESA,
+        cfop_entrada="1152", acumulador=3004, usuario="contador.teste",
+        motivo="exata desativada", ativo=False, path=rotas_path,
+    )
+    acumulador, _ = transferencias.resolver_transferencia(
+        empresa_cnpj=EMPRESA, cnpj_origem=FILIAL_ORIGEM, cnpj_destino=EMPRESA,
+        cfop_entrada="1152", path=rotas_path,
+    )
+    assert acumulador == 3003
+
+
+def test_coringa_de_cfop_diferente_nao_casa(tmp_path):
+    rotas_path = tmp_path / "rotas_transferencia.json"
+    transferencias.registrar_rota(
+        empresa_cnpj="11222333", cnpj_origem="", cnpj_destino="", cfop_entrada="1152",
+        acumulador=3003, usuario="contador.teste", motivo="coringa", path=rotas_path,
+    )
+    with pytest.raises(Exception) as excinfo:
+        transferencias.resolver_transferencia(
+            empresa_cnpj=EMPRESA, cnpj_origem=FILIAL_ORIGEM, cnpj_destino=EMPRESA,
+            cfop_entrada="1153", path=rotas_path,
+        )
+    assert "TRANSFERENCIA_SEM_REGRA" in str(excinfo.value)
+
+
 def test_registrar_rota_exige_usuario_e_motivo(tmp_path):
     rotas_path = tmp_path / "rotas_transferencia.json"
     with pytest.raises(ValueError):

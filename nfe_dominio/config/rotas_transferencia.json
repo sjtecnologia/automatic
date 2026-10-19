@@ -1,0 +1,15 @@
+{
+  "_instrucoes": [
+    "Rotas de transferência entre estabelecimentos (origem -> destino).",
+    "Cada rota aceita coringa para reduzir o cadastro:",
+    "  - campo vazio (\"\") casa com QUALQUER valor;",
+    "  - CNPJ com 8 dígitos (raiz) casa com qualquer filial da mesma raiz.",
+    "Exemplo de rota coringa (cobre todas as transferências 1152 de uma empresa):",
+    "  { \"empresa_cnpj\": \"04437575\", \"cnpj_origem\": \"\", \"cnpj_destino\": \"\",",
+    "    \"cfop_entrada\": \"1152\", \"acumulador\": 3003, \"ativo\": true,",
+    "    \"motivo\": \"Transferência de mercadoria para revenda\", \"usuario\": \"contador\" }",
+    "Cadastre via POST /api/rotas-transferencia ou editando este arquivo.",
+    "O acumulador deve existir na tabela oficial (config/acumuladores_oficiais.json)."
+  ],
+  "rotas": []
+}

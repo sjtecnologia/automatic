@@ -47,6 +47,8 @@ from src.sefaz_downloader import baixar_nfes, verificar_certificado, _extrair_me
 from src.ia_feedback_store import IAFeedbackStore
 from src import acumuladores_catalog, transferencias
 from src.fiscal_pipeline import avaliar_item as _avaliar_item_fiscal
+from src.cfop_acumulador_validator import validar_compatibilidade as _validar_compatibilidade
+from src.natureza_fiscal import TRANSFERENCIA as _NATUREZA_TRANSFERENCIA
 from src.fiscal_errors import TRANSFERENCIA_SEM_REGRA
 from datetime import datetime, timedelta
 import urllib.request
@@ -60,6 +62,7 @@ app.secret_key = None
 RULES_PATH    = Path(__file__).parent / "config" / "regras.json"
 ACUM_PATH     = Path(__file__).parent / "config" / "acumuladores.json"
 CLIENTS_PATH  = Path(__file__).parent / "config" / "clientes.json"
+NATUREZA_ACUM_PATH = Path(__file__).parent / "config" / "natureza_acumulador.json"
 USERS_PATH    = Path(__file__).parent / "config" / "usuarios.json"
 SETTINGS_PATH = Path(__file__).parent / "config" / "settings.json"
 CERTS_DIR     = Path(__file__).parent / "certs"
@@ -140,6 +143,10 @@ OR_TOKEN:   str = os.environ.get("OPENROUTER_API_KEY", "")
 OR_MODEL:   str = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3-super-120b-a12b:free")
 OR_MODEL_FB: str = os.environ.get("OPENROUTER_MODEL_FALLBACK", "nvidia/nemotron-3.5-lightning:free")
 OR_TIMEOUT: int = int(os.environ.get("OPENROUTER_TIMEOUT_SECONDS", "120"))
+
+# Limite apenas do PROMPT enviado ao modelo (não é truncamento de dados
+# retornados ao frontend nem da heurística, que usam a lista completa).
+_IA_PROMPT_MAX_ITENS: int = int(os.environ.get("NFE_IA_PROMPT_MAX_ITENS", "120"))
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -1860,9 +1867,42 @@ def _handle_api_exceptions(exc):
 _ensure_default_admin()
 
 
+# Cache de arquivos JSON lidos com muita frequência (clientes/regras) durante a
+# prévia e a finalização do lote. Chaveado por (mtime, tamanho) para se
+# auto-invalidar quando o arquivo muda; devolve sempre uma cópia profunda para
+# preservar o isolamento entre chamadores que eventualmente mutam o resultado.
+_JSON_READ_CACHE: dict[str, tuple[float, int, object]] = {}
+
+
+def _read_json_cached(path: Path, default):
+    """Lê `path` com cache por mtime/tamanho, retornando cópia profunda.
+
+    Em erro de leitura, retorna `default` (nunca deixa o cache servindo dado
+    velho de um arquivo que deixou de existir).
+    """
+    try:
+        stat = path.stat()
+    except OSError:
+        return default
+    key = str(path)
+    hit = _JSON_READ_CACHE.get(key)
+    if hit and hit[0] == stat.st_mtime and hit[1] == stat.st_size:
+        return copy.deepcopy(hit[2])
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return default
+    _JSON_READ_CACHE[key] = (stat.st_mtime, stat.st_size, data)
+    return copy.deepcopy(data)
+
+
 def _load_rules() -> dict:
-    with open(RULES_PATH, encoding="utf-8") as fh:
-        return json.load(fh)
+    data = _read_json_cached(RULES_PATH, None)
+    if not isinstance(data, dict):
+        # Mantém o contrato histórico: regras inválidas/ausentes é erro do fluxo.
+        with open(RULES_PATH, encoding="utf-8") as fh:
+            return json.load(fh)
+    return data
 
 
 def _save_rules(data: dict) -> None:
@@ -2149,20 +2189,36 @@ def _sugerir_ajuste_revisao(
     ncm: str,
     codigo_item: str,
     produto: str,
+    *,
+    natureza: str = "",
+    cfop_entrada: str = "",
+    regras: dict | None = None,
+    clientes: list | None = None,
+    engine: "RulesEngine | None" = None,
 ) -> dict:
     cliente = None
     perfil = ""
     aviso = ""
     if cliente_cnpj:
-        cliente = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == _only_digits(cliente_cnpj)), None)
+        clientes_ref = clientes if clientes is not None else _load_clients()
+        cliente = next((c for c in clientes_ref if _only_digits(c.get("cnpj", "")) == _only_digits(cliente_cnpj)), None)
         if cliente:
             perfil = _infer_profile_from_cnaes(cliente).get("perfil", "")
         else:
             aviso = "Cliente não encontrado. Usando tabela de acumuladores e regras."
 
+    # 0) Mapeamento configurável natureza -> acumulador (opt-in).
+    #    Prioriza a decisão do contador para naturezas que hoje ficariam
+    #    pendentes por ausência de regra contextual (industrialização etc.).
+    sugestao_natureza = _sugestao_por_natureza(natureza, cfop, cfop_entrada)
+    if sugestao_natureza:
+        sugestao_natureza["perfil"] = perfil
+        sugestao_natureza["aviso"] = aviso
+        return sugestao_natureza
+
     # 1) Tenta IA (OpenRouter → Ollama → heurística com tabela completa).
     try:
-        regras = _load_rules()
+        regras = regras if regras is not None else _load_rules()
         acum_ctx = _acum_context(regras)
         item_linha = {
             "cfop": str(cfop or "").strip(),
@@ -2232,8 +2288,7 @@ def _sugerir_ajuste_revisao(
 
     # 2) Heurística com tabela completa de acumuladores como fallback.
     try:
-        regras = _load_rules()
-        acum_ctx = _acum_context(regras)
+        regras = regras if regras is not None else _load_rules()
         item_linha = {
             "cfop": str(cfop or "").strip(),
             "ncm": str(ncm or "").strip(),
@@ -2263,7 +2318,8 @@ def _sugerir_ajuste_revisao(
         pass
 
     # 3) Fallback final: motor de regras atual.
-    engine = RulesEngine(str(RULES_PATH))
+    if engine is None:
+        engine = RulesEngine(str(RULES_PATH))
     engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
     nf = SimpleNamespace(
         cnpj_emit=_only_digits(cnpj) or _only_digits(cliente_cnpj),
@@ -2570,7 +2626,7 @@ def _run_processing(
                 perfil_info.get("perfil", ""),
             )
             prompt = _prompt_sugerir(
-                itens_sem_regra_unicos[:120],
+                itens_sem_regra_unicos[:_IA_PROMPT_MAX_ITENS],
                 _acum_context(regras_ctx),
                 prompt_usuario=(
                     "Crie regras priorizando tipo_regra fornecedor_cfop e cfop_ncm quando houver evidência "
@@ -2609,11 +2665,11 @@ def _run_processing(
                     erro_ia = erro_ia or str(exc)
 
             if not sugestoes:
-                sugestoes = _sugestoes_heuristicas(itens_sem_regra_unicos[:120], regras_ctx)
+                sugestoes = _sugestoes_heuristicas(itens_sem_regra_unicos, regras_ctx)
                 modo = "heuristica"
 
             ia_auto["modo"] = modo
-            ia_auto["itens_analisados"] = min(len(itens_sem_regra_unicos), 120)
+            ia_auto["itens_analisados"] = len(itens_sem_regra_unicos)
             if erro_ia and modo == "heuristica":
                 ia_auto["aviso"] = erro_ia
 
@@ -2693,7 +2749,7 @@ def _run_processing(
         "auditoria_path": audit["path"],
         "auditoria_total": audit["total"],
         "auditoria_pendentes": audit["pendentes"],
-        "itens_sem_regra": itens_sem_regra_unicos[:60],
+        "itens_sem_regra": itens_sem_regra_unicos,
         "ia_auto":        ia_auto,
     }
 
@@ -2704,9 +2760,13 @@ def _auto_fill_review_rows_with_ai(
     cliente_cnpj: str,
     cliente: dict | None,
     perfil_atividade: str,
-    max_items: int = 120,
+    max_items: int = 0,
 ) -> dict:
-    """Preenche sugestões na prévia usando a mesma lógica do botão IA (linha a linha)."""
+    """Preenche sugestões na prévia usando a mesma lógica do botão IA (linha a linha).
+
+    `max_items <= 0` analisa TODAS as pendências (sem limite), que é o
+    comportamento desejado na prévia do lote para reduzir itens sem acumulador.
+    """
     if not cliente_cnpj or not review_rows:
         return {
             "executado": False,
@@ -2726,11 +2786,17 @@ def _auto_fill_review_rows_with_ai(
             "aviso": "",
         }
 
+    # Contexto compartilhado: evita recarregar clientes/regras e recriar o
+    # RulesEngine a cada linha (a prévia do lote analisa centenas de itens).
+    clientes_ref = [cliente] if cliente else []
+    engine_compartilhado = RulesEngine(str(RULES_PATH))
+    engine_compartilhado.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil_atividade)
+
     aplicadas = 0
     erros: list[str] = []
     itens_analisados = 0
     for row in pending_rows:
-        if itens_analisados >= max_items:
+        if max_items and itens_analisados >= max_items:
             break
         itens_analisados += 1
 
@@ -2746,6 +2812,11 @@ def _auto_fill_review_rows_with_ai(
                 ncm=str(row.get("ncm", "")).strip(),
                 codigo_item=str(row.get("codigo_item", "")).strip(),
                 produto=str(row.get("produto", "")).strip(),
+                natureza=str(row.get("natureza_fiscal", "")).strip(),
+                cfop_entrada=str(row.get("cfop_entrada", "")).strip(),
+                regras=regras,
+                clientes=clientes_ref,
+                engine=engine_compartilhado,
             )
             acc = int(sugestao_linha.get("acumulador_sugerido") or 0)
             if not acc:
@@ -2850,7 +2921,7 @@ def _build_processing_preview(
         "auditoria_path": audit["path"],
         "auditoria_total": audit["total"],
         "auditoria_pendentes": audit["pendentes"],
-        "itens_sem_regra": itens_sem_regra[:60],
+        "itens_sem_regra": itens_sem_regra,
         "ia_auto_previa": ia_auto_previa,
         "encoding": encoding,
         "source_dir": source_dir,
@@ -3277,6 +3348,31 @@ def _build_processing_preview_lote(
         _remove_lote_stage(stage_dir)
         raise ValueError("Nenhuma nota fiscal válida encontrada para revisão no lote informado.")
 
+    # Resumo das transferências sem rota: agrupa em (empresa, CFOP de entrada)
+    # para que o contador cadastre poucas rotas coringa (empresa+CFOP, com
+    # origem/destino vazios) em vez de revisar item a item.
+    transferencias_agrupadas: dict[tuple[str, str], int] = {}
+    for row in review_rows:
+        if row.get("codigo_erro_fiscal") != TRANSFERENCIA_SEM_REGRA:
+            continue
+        empresa = _only_digits(row.get("process_cliente_cnpj", ""))
+        cfop_entrada = str(row.get("cfop_entrada", "") or "").strip()
+        chave = (empresa, cfop_entrada)
+        transferencias_agrupadas[chave] = transferencias_agrupadas.get(chave, 0) + 1
+    transferencias_sem_rota = sorted(
+        (
+            {
+                "empresa_cnpj": empresa,
+                "empresa_raiz": empresa[:8] if len(empresa) == 14 else empresa,
+                "cfop_entrada": cfop_entrada,
+                "itens": itens,
+            }
+            for (empresa, cfop_entrada), itens in transferencias_agrupadas.items()
+        ),
+        key=lambda r: r["itens"],
+        reverse=True,
+    )
+
     payload = {
         "mes_ano": mes_ano,
         "entries": entries,
@@ -3299,7 +3395,8 @@ def _build_processing_preview_lote(
         "erros": erros,
         "review_rows": review_rows,
         "review_total": len(review_rows),
-        "itens_sem_regra": itens_sem_regra[:120],
+        "itens_sem_regra": itens_sem_regra,
+        "transferencias_sem_rota": transferencias_sem_rota,
         "ia_auto_previa_lote": ia_auto_resumo,
         "encoding": encoding,
         "source_kind": "lote",
@@ -4604,26 +4701,103 @@ def _ollama_model_for(model: str = "") -> str:
 
 
 def _load_acumuladores() -> dict:
-    """Carrega acumuladores.json; retorna vazio se ausente."""
+    """Carrega acumuladores.json; retorna dict vazio se ausente/ilegível.
+
+    O arquivo tem dois formatos históricos:
+    * legado: ``{"grupos": {...}}`` (descrições agrupadas por bloco);
+    * atual: lista de registros ``{"CFOP", "TIPO_OPERACAO", "ACUMULADOR"}``
+      exportada da planilha oficial.
+
+    A lista é normalizada para ``{"matriz": [...]}`` de modo que os consumidores
+    continuem tratando o retorno como dict.
+    """
     try:
         with open(ACUM_PATH, encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
     except Exception:
         return {}
+    if isinstance(data, dict):
+        return data
+    if isinstance(data, list):
+        return {"matriz": data}
+    return {}
+
+
+def _acumuladores_descricoes() -> dict[int, str]:
+    """codigo -> descrição do acumulador, usada no contexto enviado à IA.
+
+    Combina a tabela oficial (acumuladores_oficiais.json) com o formato legado
+    de acumuladores.json (``{"grupos": {...}}``). A tabela oficial prevalece.
+    """
+    descricoes: dict[int, str] = {}
+
+    # 1) Formato legado de acumuladores.json, se ainda existir.
+    grupos = _load_acumuladores().get("grupos", {}) or {}
+    if isinstance(grupos, dict):
+        for grupo in grupos.values():
+            if not isinstance(grupo, dict):
+                continue
+            titulo = str(grupo.get("titulo", "") or "").strip()
+            for entry in grupo.get("acumuladores", []) or []:
+                if not isinstance(entry, dict):
+                    continue
+                try:
+                    cod = int(entry.get("codigo"))
+                except (TypeError, ValueError):
+                    continue
+                desc = str(entry.get("descricao", "") or "").strip()
+                if desc:
+                    descricoes[cod] = f"{desc}  [{titulo}]" if titulo else desc
+
+    # 2) Tabela oficial (fonte primária de descrição).
+    for cod, entry in acumuladores_catalog.carregar_catalogo().items():
+        if not entry.get("ativo", True):
+            continue
+        desc = str(entry.get("descricao", "") or "").strip()
+        contextos = entry.get("contextos") or []
+        titulo = ""
+        if isinstance(contextos, list) and contextos and isinstance(contextos[0], dict):
+            titulo = str(contextos[0].get("titulo_grupo", "") or "").strip()
+        descricoes[cod] = f"{desc}  [{titulo}]" if desc and titulo else (
+            desc or f"Acumulador {cod}"
+        )
+
+    return descricoes
 
 
 def _valid_accumulators_set(regras: dict | None = None) -> set[int]:
     """Retorna os códigos de acumulador válidos a partir da tabela configurada."""
     valid: set[int] = set()
 
+    # Tabela oficial (acumuladores_oficiais.json): códigos ativos.
+    for cod, entry in acumuladores_catalog.carregar_catalogo().items():
+        if entry.get("ativo", True):
+            valid.add(cod)
+
     acum_data = _load_acumuladores()
-    grupos = acum_data.get("grupos", {}) if isinstance(acum_data, dict) else {}
-    for grupo in grupos.values():
-        for entry in (grupo.get("acumuladores", []) or []):
-            try:
-                valid.add(int(entry.get("codigo")))
-            except Exception:
+
+    # Matriz da planilha (lista de registros CFOP x acumulador).
+    for registro in acum_data.get("matriz", []) or []:
+        if not isinstance(registro, dict):
+            continue
+        try:
+            valid.add(int(registro.get("ACUMULADOR")))
+        except Exception:
+            continue
+
+    # Formato legado {"grupos": {...}}.
+    grupos = acum_data.get("grupos", {}) or {}
+    if isinstance(grupos, dict):
+        for grupo in grupos.values():
+            if not isinstance(grupo, dict):
                 continue
+            for entry in grupo.get("acumuladores", []) or []:
+                if not isinstance(entry, dict):
+                    continue
+                try:
+                    valid.add(int(entry.get("codigo")))
+                except Exception:
+                    continue
 
     # Compatibilidade: se a tabela estiver vazia, usa os acumuladores das regras.
     if not valid and isinstance(regras, dict):
@@ -4642,6 +4816,58 @@ def _valid_accumulators_set(regras: dict | None = None) -> set[int]:
                     continue
 
     return valid
+
+
+def _load_natureza_acumulador() -> dict:
+    """Mapeamento opcional natureza fiscal -> acumulador (config).
+
+    Opt-in: enquanto o arquivo estiver ausente ou com `mapa` vazio, a prévia
+    mantém o comportamento estrito (item pendente). É usado para mitigar itens
+    sem regra contextual, como industrialização/bonificação/remessa-retorno.
+    """
+    data = _read_json_cached(NATUREZA_ACUM_PATH, {})
+    if not isinstance(data, dict):
+        return {}
+    mapa = data.get("mapa", {})
+    if not isinstance(mapa, dict):
+        return {}
+    limpo: dict[str, int] = {}
+    for natureza, codigo in mapa.items():
+        try:
+            limpo[str(natureza).strip()] = int(codigo)
+        except (TypeError, ValueError):
+            continue
+    return limpo
+
+
+def _sugestao_por_natureza(natureza: str, cfop: str, cfop_entrada: str = "") -> dict | None:
+    """Sugestão de acumulador baseada no mapeamento natureza->acumulador.
+
+    Retorna None quando não há mapeamento, o código é inválido/inativo ou é
+    incompatível com o CFOP. Transferências são ignoradas de propósito (devem
+    ser resolvidas por rotas).
+    """
+    nat = str(natureza or "").strip()
+    if not nat or nat == _NATUREZA_TRANSFERENCIA:
+        return None
+    codigo = _load_natureza_acumulador().get(nat)
+    if not codigo:
+        return None
+
+    ok, codigo_erro, _ = acumuladores_catalog.validar_acumulador(codigo)
+    if not ok:
+        return None
+
+    cfop_ref = str(cfop_entrada or "").strip() or cfop_para_entrada(cfop, None)
+    compat = _validar_compatibilidade(cfop_ref, codigo, natureza=nat)
+    if not compat.ok:
+        return None
+
+    return {
+        "acumulador_sugerido": codigo,
+        "motivo_sugerido": f"[Natureza/{nat}] Acumulador configurado para a natureza {nat}.",
+        "modo": "natureza",
+    }
 
 
 def _normalize_ai_accumulator(acumulador_raw: int, regras: dict, cfop_contexto: str = "") -> tuple[int, str]:
@@ -4687,21 +4913,10 @@ def _normalize_ai_accumulator(acumulador_raw: int, regras: dict, cfop_contexto: 
 
 
 def _acum_context(regras: dict) -> str:
-    """Describe configured accumulators (for the LLM prompt), using acumuladores.json as primary source."""
-    # 1) Usa a tabela completa de acumuladores.json
-    acum_data = _load_acumuladores()
-    grupos = acum_data.get("grupos", {})
-    acums_from_table: dict[int, str] = {}
-    for grupo in grupos.values():
-        cfops_ref = ", ".join(grupo.get("cfops_referencia", [])[:4])
-        titulo = grupo.get("titulo", "")
-        for entry in grupo.get("acumuladores", []):
-            cod = entry.get("codigo")
-            desc = entry.get("descricao", "")
-            if cod is not None:
-                acums_from_table[int(cod)] = f"{desc}  [{titulo}]" if titulo else desc
+    """Describe configured accumulators (for the LLM prompt), using the official table as primary source."""
+    acums_from_table = _acumuladores_descricoes()
 
-    # 2) Complementa/sobrescreve com os acumuladores das regras configuradas
+    # 2) Complementa com os acumuladores das regras configuradas
     for rule in regras.get("regras_por_cfop", []):
         a = rule.get("acumulador")
         desc = rule.get("descricao", "")
@@ -4881,10 +5096,14 @@ def _infer_item_usage(item: dict) -> str:
         "tinta", "verniz", "solvente", "desengordurante", "detergente industrial",
     ]
 
-    # CFOP com significado direto
+    # CFOP com significado direto. O item carrega o CFOP do emitente (5xxx/6xxx),
+    # então a comparação é feita sempre na forma de entrada equivalente (1xxx/2xxx).
+    cfop_entrada = cfop_para_entrada(cfop, None)
     cfop_producao = {"1102", "2102", "1113", "2113"}  # Compra p/ produção
     cfop_revenda = {"1102", "2102", "1113", "2113"}  # (sem dif clara)
     cfop_consumo = {"1556", "2556", "1403", "2403"}  # Consumo/uso
+    # Demais CFOPs de uso/consumo da tabela oficial (ver src/natureza_fiscal.py).
+    cfop_consumo_prod = {"1407", "2407", "1409", "2409"}
     cfop_servico = {"1358", "2358"}  # Serviço
 
     # Análise de descrição
@@ -4921,9 +5140,9 @@ def _infer_item_usage(item: dict) -> str:
         return "revenda"
     elif score_consumo > score_producao and score_consumo > score_revenda and score_consumo > 0:
         return "consumo"
-    elif cfop in cfop_consumo:
+    elif cfop_entrada in cfop_consumo:
         return "consumo"
-    elif cfop in cfop_consumo_prod:
+    elif cfop_entrada in cfop_consumo_prod:
         return "consumo"
     else:
         return "indefinido"
@@ -6507,10 +6726,14 @@ def ia_metricas():
 def _load_clients() -> list:
     if not CLIENTS_PATH.exists():
         return []
-    try:
-        return json.loads(CLIENTS_PATH.read_text(encoding="utf-8")).get("clientes", [])
-    except Exception:
-        return []
+    data = _read_json_cached(CLIENTS_PATH, None)
+    if not isinstance(data, dict):
+        try:
+            return json.loads(CLIENTS_PATH.read_text(encoding="utf-8")).get("clientes", [])
+        except Exception:
+            return []
+    clientes = data.get("clientes", [])
+    return clientes if isinstance(clientes, list) else []
 
 
 def _save_clients(clientes: list) -> None:
@@ -8552,7 +8775,7 @@ def limpar_xmls_saida(cnpj: str):
         return jsonify({"ok": False, "message": "CNPJ inválido."}), 400
     
     # Localiza diretório do cliente
-    clientes = _load_clientes()
+    clientes = _load_clients()
     cliente = next((c for c in clientes if _only_digits(c.get("cnpj", "")) == cnpj), None)
     
     if not cliente:

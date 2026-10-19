@@ -12,13 +12,35 @@ Prioridade das regras (da mais específica para a mais geral):
   8. acumulador_padrao (fallback)
 """
 
+import copy
 import json
+import os
 import re
 from decimal import Decimal, InvalidOperation
 import unicodedata
 from typing import Tuple
 
 from .nfe_parser import NotaFiscal, ItemNFe, cfop_para_entrada
+
+# Cache do JSON de regras por (mtime, tamanho). Cada RulesEngine recebe uma
+# cópia profunda para continuar isolado (chamadores mutam `engine.config`).
+_CONFIG_CACHE: dict[str, tuple[float, int, dict]] = {}
+
+
+def _load_config_shared(path: str) -> dict:
+    try:
+        stat = os.stat(path)
+    except OSError:
+        with open(path, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    key = str(path)
+    hit = _CONFIG_CACHE.get(key)
+    if hit and hit[0] == stat.st_mtime and hit[1] == stat.st_size:
+        return copy.deepcopy(hit[2])
+    with open(path, "r", encoding="utf-8") as fh:
+        data = json.load(fh)
+    _CONFIG_CACHE[key] = (stat.st_mtime, stat.st_size, data)
+    return copy.deepcopy(data)
 
 
 def _apenas_digitos(valor: str) -> str:
@@ -291,8 +313,7 @@ class RulesEngine:
         self._context_perfil_atividade = ""
 
     def _load(self, path: str) -> dict:
-        with open(path, "r", encoding="utf-8") as fh:
-            return json.load(fh)
+        return _load_config_shared(path)
 
     def reload(self):
         """Recarrega as regras do arquivo (útil para reprocessamento sem reiniciar)."""

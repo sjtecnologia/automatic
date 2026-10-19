@@ -36,6 +36,38 @@ def test_preview_keeps_all_review_rows(monkeypatch, tmp_path):
     assert len(payload["review_rows"]) == 300
 
 
+def test_preview_autofill_sem_teto_de_itens(monkeypatch, tmp_path):
+    """A prévia não pode reintroduzir o antigo `max_items=120` (teto de itens)."""
+    chamadas: list[dict] = []
+
+    def _registrar(rows, regras, **kwargs):
+        chamadas.append(kwargs)
+        return {"executado": False, "itens_analisados": 0, "sugestoes_aplicadas": 0, "aviso": ""}
+
+    monkeypatch.setattr(app_module, "_parse_xml_notes", lambda xml_files, cliente_cnpj="": ([{"id": 1}], []))
+    monkeypatch.setattr(app_module, "_load_rules", lambda: {"acumulador_padrao": 0})
+    monkeypatch.setattr(app_module, "_load_clients", lambda: [])
+    monkeypatch.setattr(app_module, "_infer_profile_from_cnaes", lambda cliente: {"perfil": ""})
+    monkeypatch.setattr(
+        app_module,
+        "_build_audit_report",
+        lambda *args, **kwargs: {"arquivo": "audit.csv", "path": tmp_path / "audit.csv", "total": 1, "pendentes": 0},
+    )
+    monkeypatch.setattr(
+        app_module,
+        "RulesEngine",
+        lambda *args, **kwargs: type("Engine", (), {"set_context": lambda self, **_: None})(),
+    )
+    monkeypatch.setattr(app_module, "_build_review_rows", lambda *args, **kwargs: [{"id": i, "alerta_pendente": True} for i in range(300)])
+    monkeypatch.setattr(app_module, "_auto_fill_review_rows_with_ai", _registrar)
+
+    app_module._build_processing_preview(["fake.xml"], "utf-8", cliente_cnpj="")
+
+    assert chamadas, "a prévia deve disparar o auto-fill"
+    # `max_items` ausente ou 0 == analisar TODAS as pendências (default ilimitado).
+    assert chamadas[0].get("max_items", 0) == 0
+
+
 def test_uploaded_certificate_survives_scan_until_import(monkeypatch):
     captured = {}
 
@@ -357,3 +389,33 @@ def test_discard_lote_preview_removes_payload_and_stage(monkeypatch, tmp_path):
 
     assert not stage_dir.exists()
     assert not app_module._lote_preview_file(token).exists()
+
+
+def test_endpoint_limpar_xmls_saida_usa_load_clients(monkeypatch, tmp_path):
+    """Regressão: o endpoint chamava `_load_clientes` (inexistente) e estourava NameError."""
+    xml_dir = tmp_path / "cliente"
+    xml_dir.mkdir()
+    monkeypatch.setattr(
+        app_module,
+        "_load_clients",
+        lambda: [{"cnpj": "19508022000195", "pasta_xml": str(xml_dir)}],
+    )
+    monkeypatch.setattr(
+        app_module,
+        "_limpar_xmls_saida",
+        lambda *args, **kwargs: {"removidos": 3, "mantidos": 5, "erros": []},
+    )
+
+    endpoint = app_module.limpar_xmls_saida
+    while hasattr(endpoint, "__wrapped__"):
+        endpoint = endpoint.__wrapped__
+
+    with app_module.app.test_request_context(
+        "/api/clientes/19508022000195/limpar-xmls-saida", method="POST"
+    ):
+        response = endpoint("19508022000195")
+
+    payload = response.get_json()
+    assert payload["ok"] is True
+    assert payload["removidos"] == 3
+    assert payload["mantidos"] == 5

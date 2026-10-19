@@ -1,0 +1,18 @@
+{
+  "_instrucoes": [
+    "Mapeamento OPCIONAL de natureza fiscal -> acumulador, para itens que ficam",
+    "pendentes por ausência de regra contextual (CFOP sem regra por fornecedor/",
+    "NCM/descrição). Quando uma natureza estiver mapeada aqui, a prévia do lote",
+    "passa a SUGERIR (e auto-preencher) esse acumulador para os itens daquela",
+    "natureza, reduzindo a intervenção humana.",
+    "O comportamento estrito continua sendo o padrão: com o 'mapa' vazio, nada",
+    "é sugerido e os itens permanecem pendentes para revisão do contador.",
+    "A chave deve ser exatamente a natureza fiscal informada pela prévia (coluna",
+    "natureza_fiscal), por exemplo: industrializacao, bonificacao, remessa_retorno.",
+    "O valor precisa ser um acumulador válido da tabela oficial; sugestões com",
+    "código inválido ou incompatível com o CFOP são descartadas automaticamente.",
+    "A natureza 'transferencia' é ignorada aqui de propósito: transferências devem",
+    "ser resolvidas por rotas (config/rotas_transferencia.json)."
+  ],
+  "mapa": {}
+}

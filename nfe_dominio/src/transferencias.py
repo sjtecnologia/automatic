@@ -10,6 +10,21 @@ inferida automaticamente por coincidência de razão social ou raiz de CNPJ.
 Quando não existir rota cadastrada e ativa para a combinação
 (empresa, CNPJ origem, CNPJ destino, CFOP de entrada), o item é marcado com a
 pendência TRANSFERENCIA_SEM_REGRA e o TXT não pode ser liberado.
+
+Rotas coringa (mitigação de intervenção humana)
+-----------------------------------------------
+Para reduzir o número de rotas a cadastrar sem abrir mão da decisão fiscal,
+cada campo da rota aceita um "coringa":
+
+  * campo vazio ("") casa com qualquer valor;
+  * CNPJ com exatamente 8 dígitos (raiz) casa com qualquer filial da mesma
+    raiz (ex.: "04437575" casa com "04437575000399").
+
+Assim, uma única rota ``empresa(raiz)+CFOP`` com origem/destino vazios cobre
+todas as transferências entre filiais da mesma empresa. O casamento mais
+específico sempre vence (CNPJ completo > raiz > vazio); em empate, a rota ativa
+prevalece. O comportamento estrito permanece: sem nenhuma rota que case, o item
+continua pendente.
 """
 
 import json
@@ -96,6 +111,64 @@ def _chave(empresa_cnpj: str, cnpj_origem: str, cnpj_destino: str, cfop_entrada:
     )
 
 
+# Especificidade do casamento de um campo coringa: quanto maior, mais específico.
+_MATCH_EXATO = 2
+_MATCH_RAIZ = 1
+_MATCH_QUALQUER = 0
+_MATCH_NENHUM = -1
+
+
+def _match_cnpj(padrao: str, valor: str) -> int:
+    """Casa um campo CNPJ (empresa/origem/destino) admitindo coringa.
+
+    * padrao vazio  -> casa com qualquer valor (menos específico);
+    * padrao == valor -> casamento exato (mais específico);
+    * padrao com 8 dígitos (raiz) -> casa qualquer filial com a mesma raiz.
+    """
+    pat = _only_digits(padrao)
+    val = _only_digits(valor)
+    if not pat:
+        return _MATCH_QUALQUER
+    if pat == val:
+        return _MATCH_EXATO
+    if len(pat) == 8 and len(val) == 14 and val.startswith(pat):
+        return _MATCH_RAIZ
+    return _MATCH_NENHUM
+
+
+def _match_cfop(padrao: str, valor: str) -> int:
+    pat = _normalizar_cfop(padrao)
+    val = _normalizar_cfop(valor)
+    if not pat:
+        return _MATCH_QUALQUER
+    if pat == val:
+        return _MATCH_EXATO
+    return _MATCH_NENHUM
+
+
+def _especificidade_rota(
+    rota: dict,
+    empresa_cnpj: str,
+    cnpj_origem: str,
+    cnpj_destino: str,
+    cfop_entrada: str,
+) -> int:
+    """Pontua o quão específica é a rota para a operação informada (-1 = não casa)."""
+    e = _match_cnpj(rota.get("empresa_cnpj", ""), empresa_cnpj)
+    if e == _MATCH_NENHUM:
+        return _MATCH_NENHUM
+    o = _match_cnpj(rota.get("cnpj_origem", ""), cnpj_origem)
+    if o == _MATCH_NENHUM:
+        return _MATCH_NENHUM
+    d = _match_cnpj(rota.get("cnpj_destino", ""), cnpj_destino)
+    if d == _MATCH_NENHUM:
+        return _MATCH_NENHUM
+    c = _match_cfop(rota.get("cfop_entrada", ""), cfop_entrada)
+    if c == _MATCH_NENHUM:
+        return _MATCH_NENHUM
+    return e + o + d + c
+
+
 def buscar_rota(
     empresa_cnpj: str,
     cnpj_origem: str,
@@ -103,17 +176,32 @@ def buscar_rota(
     cfop_entrada: str,
     path: Optional[Path] = None,
 ) -> Optional[dict]:
-    alvo = _chave(empresa_cnpj, cnpj_origem, cnpj_destino, cfop_entrada)
+    """Retorna a rota mais específica que casa com a operação.
+
+    Campos coringa (vazio) e raiz de CNPJ (8 dígitos) são aceitos. Rotas
+    inativas são ignoradas: se não houver rota ativa que case, retorna a rota
+    inativa mais específica apenas para que o erro de pendência seja informativo
+    (o chamador decide bloquear). Entre as rotas, o casamento mais específico
+    vence; em empate, a primeira cadastrada.
+    """
+    melhor_ativo: Optional[dict] = None
+    melhor_ativo_score = _MATCH_NENHUM
+    melhor_inativo: Optional[dict] = None
+    melhor_inativo_score = _MATCH_NENHUM
+
     for rota in carregar_rotas(path):
-        atual = _chave(
-            rota.get("empresa_cnpj", ""),
-            rota.get("cnpj_origem", ""),
-            rota.get("cnpj_destino", ""),
-            rota.get("cfop_entrada", ""),
-        )
-        if atual == alvo:
-            return rota
-    return None
+        score = _especificidade_rota(rota, empresa_cnpj, cnpj_origem, cnpj_destino, cfop_entrada)
+        if score == _MATCH_NENHUM:
+            continue
+        if bool(rota.get("ativo", True)):
+            if score > melhor_ativo_score:
+                melhor_ativo = rota
+                melhor_ativo_score = score
+        elif score > melhor_inativo_score:
+            melhor_inativo = rota
+            melhor_inativo_score = score
+
+    return melhor_ativo if melhor_ativo is not None else melhor_inativo
 
 
 def registrar_rota(
