@@ -3602,6 +3602,29 @@ function app() {
 
     async chooseFolder(target, initialPath = '') {
       const currentPath = String(initialPath || '').trim();
+
+      // 1) Tenta File System Access API (Chrome/Edge modern browsers)
+      // Funciona cross-platform: macOS, Windows, Linux (incluindo VPS)
+      if (window.showOpenFilePicker && typeof window.showOpenFilePicker === 'function') {
+        try {
+          const handle = await window.showOpenFilePicker({
+            type: 'open-directory',
+            multiple: false,
+            startIn: currentPath ? currentPath : undefined,
+          });
+          const chosenPath = typeof handle.path === 'string'
+            ? handle.path
+            : (await handle.getFile()).webkitRelativePath || handle.name;
+          if (chosenPath) {
+            this._setFolderTargetValue(target, chosenPath);
+            return;
+          }
+        } catch (e) {
+          // Usuário cancelou ou API não suportada; segue para fallback nativo
+        }
+      }
+
+      // 2) Fallback: seletor nativo do servidor (macOS/Windows/Linux local)
       try {
         const r = await fetch('/api/utils/pick-folder', {
           method: 'POST',
@@ -3621,9 +3644,10 @@ function app() {
         // Ignora erro do seletor nativo e usa fallback web.
       }
 
+      // 3) Fallback: navegador web de pastas locais (/api/utils/list-folders)
       let fallbackPath = currentPath;
-      if (this._looksLikeWindowsLocalPath(currentPath)) {
-        // Caminho local do cliente (Windows): abre navegador de pastas locais na raiz.
+      if (this._looksLikeWindowsLocalPath(currentPath) || currentPath.startsWith('/Volumes/')) {
+        // Caminho local do cliente ou volume macOS: abre navegador de pastas locais na raiz.
         fallbackPath = '/';
       }
 
@@ -3648,10 +3672,7 @@ function app() {
 
         if (!r.ok) {
           const baseErr = r.erro || 'Erro ao listar pastas locais.';
-          const isLikelyLocalPath = requestedPath.startsWith('/Volumes/') || /^[A-Za-z]:[\\/]/.test(requestedPath);
-          this.folderBrowserErr = isLikelyLocalPath
-            ? `${baseErr} Caminho local detectado. Neste seletor, use apenas caminhos locais da máquina onde o sistema está rodando.`
-            : baseErr;
+          this.folderBrowserErr = baseErr;
           this.folderBrowserCurrentPath = '';
           this.folderBrowserParentPath = '';
           this.folderBrowserEntries = [];

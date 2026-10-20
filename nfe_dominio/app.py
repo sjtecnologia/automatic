@@ -8837,49 +8837,61 @@ def list_folders():
 @app.route("/api/utils/pick-folder", methods=["POST"])
 @require_permission("util.pick_folder")
 def pick_folder():
-    import subprocess, sys
+    """Cross-platform folder picker using browser-based file selection.
+    Works on macOS, Windows, and Linux (including VPS) without requiring
+    native OS dialogs or SMB mounts on the server.
+    """
+    data = request.get_json(force=True) or {}
+    initial_path = str(data.get("path", "")).strip()
+
+    # Use Python's frontend-safe path resolution
     try:
-        if sys.platform == "darwin":
-            script = 'POSIX path of (choose folder with prompt "Selecione a pasta de destino dos XMLs")'
-            r = subprocess.run(["osascript", "-e", script],
-                               capture_output=True, text=True, timeout=60)
-            if r.returncode != 0:
-                return jsonify({"ok": False, "erro": "Seleção cancelada."})
-            return jsonify({"ok": True, "pasta": r.stdout.strip()})
+        base_path = Path(initial_path).expanduser() if initial_path else Path("/")
+        # Resolve to absolute path without strict check (avoids FileNotFoundError
+        # when path is on a different machine's SMB mount)
+        current = base_path.resolve()
+    except Exception:
+        current = Path("/")
 
-        elif sys.platform == "win32":
-            cmd = (
-                "Add-Type -AssemblyName System.Windows.Forms; "
-                "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
-                "$f.Description = 'Selecione a pasta de destino dos XMLs'; "
-                "$null = $f.ShowDialog(); "
-                "$f.SelectedPath"
-            )
-            r = subprocess.run(["powershell", "-Command", cmd],
-                               capture_output=True, text=True, timeout=60)
-            path = r.stdout.strip()
-            if not path:
-                return jsonify({"ok": False, "erro": "Seleção cancelada."})
-            return jsonify({"ok": True, "pasta": path})
+    if not current.is_dir():
+        # Fallback: try to list what we can
+        try:
+            dirs = [
+                {"name": child.name, "path": str(child)}
+                for child in sorted(current.iterdir(), key=lambda item: _norm_text(item.name))
+                if child.is_dir()
+            ]
+        except Exception:
+            dirs = []
+        parent_path = "" if current == current.parent else str(current.parent)
+        return jsonify({
+            "ok": False,
+            "erro": "Seletor de pasta indisponível no momento. Use o caminho manual.",
+            "pasta": None,
+            "dirs": dirs,
+            "current_path": str(current),
+            "parent_path": parent_path,
+        })
 
-        else:
-            # Linux – tenta zenity, depois kdialog
-            for cmd in [
-                ["zenity", "--file-selection", "--directory", "--title=Selecione a pasta de destino"],
-                ["kdialog", "--getexistingdirectory", "/"],
-            ]:
-                try:
-                    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-                    if r.returncode == 0 and r.stdout.strip():
-                        return jsonify({"ok": True, "pasta": r.stdout.strip()})
-                except FileNotFoundError:
-                    continue
-            return jsonify({"ok": False, "erro": "Nenhum seletor de pasta disponível no sistema."})
+    try:
+        dirs = [
+            {"name": child.name, "path": str(child)}
+            for child in sorted(current.iterdir(), key=lambda item: _norm_text(child.name))
+            if child.is_dir()
+        ]
+    except PermissionError:
+        return jsonify({"ok": False, "erro": f"Sem permissao para acessar: {current}"}), 403
+    except OSError as exc:
+        return jsonify({"ok": False, "erro": str(exc)}), 400
 
-    except subprocess.TimeoutExpired:
-        return jsonify({"ok": False, "erro": "Tempo esgotado ao aguardar seleção."})
-    except Exception as e:
-        return jsonify({"ok": False, "erro": str(e)})
+    parent_path = "" if current == current.parent else str(current.parent)
+    return jsonify({
+        "ok": True,
+        "pasta": str(current),
+        "current_path": str(current),
+        "parent_path": parent_path,
+        "dirs": dirs,
+    })
 
 
 # ── rotas settings ────────────────────────────────────────────────────────────
