@@ -1,0 +1,15 @@
+[Unit]
+Description=Share Projects (repositorio) via SMB/Tailscale
+Documentation=man:mount.cifs(8)
+After=network-online.target tailscaled.service
+Requires=tailscaled.service
+PartOf=tailscaled.service
+
+[Mount]
+What=//100.86.193.120/Projects
+Where=/mnt/sjudas-projects
+Type=cifs
+Options=credentials=/root/.smbcredentials-sjudas,vers=3.0,uid=0,gid=0,file_mode=0644,dir_mode=0755,iocharset=utf8,_netdev,nosuid,nodev
+
+[Install]
+WantedBy=multi-user.target

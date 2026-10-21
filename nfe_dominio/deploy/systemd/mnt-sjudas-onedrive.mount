@@ -1,0 +1,18 @@
+[Unit]
+Description=Share OneDrive do escritorio (Sao Judas) via SMB/Tailscale
+Documentation=man:mount.cifs(8)
+After=network-online.target tailscaled.service
+Requires=tailscaled.service
+PartOf=tailscaled.service
+
+# ATENCAO: nao usar aspas em What= (o systemd as incluiria no valor) e nao usar
+# escapes octais (\303\243) — o parser do systemd nao entende escapes octais e
+# o nome do share ficaria incorreto. Escrever o UTF-8 literal.
+[Mount]
+What=//100.86.193.120/OneDrive - Escritorio Contabil São Judas Tadeu SS Ltda
+Where=/mnt/sjudas-onedrive
+Type=cifs
+Options=credentials=/root/.smbcredentials-sjudas,vers=3.0,uid=0,gid=0,file_mode=0644,dir_mode=0755,iocharset=utf8,_netdev,nosuid,nodev
+
+[Install]
+WantedBy=multi-user.target

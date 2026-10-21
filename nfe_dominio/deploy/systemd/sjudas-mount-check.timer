@@ -1,0 +1,11 @@
+[Unit]
+Description=Verificar mounts SMB Sao Judas periodicamente
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=sjudas-mount-check.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,8 @@
+[Unit]
+Description=Garantir mounts SMB Sao Judas (via Tailscale)
+After=tailscaled.service
+Wants=tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/check-sjudas-mounts.sh
