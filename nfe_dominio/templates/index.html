@@ -956,21 +956,21 @@
                 </template>
               </select>
 
-              <label class="form-label fw-semibold small">Caminho da pasta com os XMLs (Windows)</label>
+              <label class="form-label fw-semibold small">Caminho da pasta com os XMLs</label>
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-folder2"></i></span>
                 <input type="text" class="form-control" x-model="pastaXml"
-                    placeholder="C:\\XMLs\\Empresa\\NF-e"
+                    placeholder="/mnt/sjudas-onedrive/08 - XMLS"
                        @keydown.enter="processar()">
                 <button class="btn btn-outline-secondary" type="button"
                         @click="chooseFolder('pastaXml', pastaXml)" :disabled="folderBrowserLoading" title="Selecionar pasta">
                   <span x-show="folderBrowserLoading" class="spinner-border spinner-border-sm me-1"></span>
-                  <i x-show="!folderBrowserLoading" class="bi bi-search me-1"></i>
-                  Pesquisar
+                  <i x-show="!folderBrowserLoading" class="bi bi-folder2-open me-1"></i>
+                  Selecionar
                 </button>
               </div>
               <div class="text-secondary small mt-1">
-                A busca é recursiva. Informe o caminho manualmente neste campo.
+                A busca é recursiva. Selecione a pasta no servidor onde o sistema está rodando.
               </div>
               <button class="btn btn-primary w-100 mt-3" @click="processar()"
                       :disabled="processing || !processClienteCnpj || !pastaXml.trim()">
@@ -2307,22 +2307,22 @@
         <template x-if="!settingsLoading">
           <div class="row g-3">
             <div class="col-12">
-              <label class="form-label small fw-semibold">Caminho da Pasta Base (Servidor local mapeado)</label>
+              <label class="form-label small fw-semibold">Caminho da Pasta Base (Servidor)</label>
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-folder2"></i></span>
                 <input type="text" class="form-control" x-model="settingsFormPastaBase"
-                       placeholder="Ex.: /Volumes/OneDrive .../08 - XMLS"
+                       placeholder="Ex.: /mnt/sjudas-onedrive/08 - XMLS"
                        @keydown.enter="saveSettings()">
                 <button class="btn btn-outline-secondary" type="button"
                         @click="chooseFolder('settingsFormPastaBase', settingsFormPastaBase)" :disabled="folderBrowserLoading" title="Selecionar pasta">
                   <span x-show="folderBrowserLoading" class="spinner-border spinner-border-sm me-1"></span>
-                  <i x-show="!folderBrowserLoading" class="bi bi-search me-1"></i>
-                  Pesquisar
+                  <i x-show="!folderBrowserLoading" class="bi bi-folder2-open me-1"></i>
+                  Selecionar
                 </button>
               </div>
               <div class="form-text text-muted">
-                Insira o caminho completo da pasta mapeada na máquina onde o sistema está rodando.
-                <br>Ex: <code>/Volumes/OneDrive - Empresa/08 - XMLS</code> ou <code>C:\\NFeDOM\\XMLs</code>
+                Caminho completo da pasta no servidor onde o sistema está rodando.
+                <br>Ex: <code>/mnt/sjudas-onedrive/08 - XMLS</code> (Linux/VPS) ou <code>C:\\NFeDOM\\XMLs</code> (Windows)
               </div>
             </div>
             <div class="col-12">
@@ -2330,13 +2330,13 @@
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
                 <input type="text" class="form-control" x-model="settingsFormPastaBaseCert"
-                       placeholder="Ex.: /Volumes/OneDrive .../03 - EMPRESAS ATIVAS"
+                       placeholder="Ex.: /mnt/sjudas-onedrive/03 - EMPRESAS ATIVAS"
                        @keydown.enter="saveSettings()">
                 <button class="btn btn-outline-secondary" type="button"
                         @click="chooseFolder('settingsFormPastaBaseCert', settingsFormPastaBaseCert)" :disabled="folderBrowserLoading" title="Selecionar pasta">
                   <span x-show="folderBrowserLoading" class="spinner-border spinner-border-sm me-1"></span>
-                  <i x-show="!folderBrowserLoading" class="bi bi-search me-1"></i>
-                  Pesquisar
+                  <i x-show="!folderBrowserLoading" class="bi bi-folder2-open me-1"></i>
+                  Selecionar
                 </button>
               </div>
               <div class="form-text text-muted">
@@ -2663,13 +2663,13 @@
                 <label class="form-label small fw-semibold">Pasta destino dos XMLs (Windows)</label>
                 <div class="input-group">
                   <input type="text" class="form-control font-monospace" x-model="clienteForm.pasta_destino"
-                        placeholder="Ex: C:\\NFeDOM\\XMLs\\EMPRESA">
+                        placeholder="Ex: /mnt/sjudas-onedrive/08 - XMLS">
                   <button class="btn btn-outline-secondary" type="button"
                           @click="chooseFolder('clienteForm.pasta_destino', clienteForm.pasta_destino)"
                           :disabled="folderBrowserLoading" title="Selecionar pasta destino">
                     <span x-show="folderBrowserLoading" class="spinner-border spinner-border-sm me-1"></span>
-                    <i x-show="!folderBrowserLoading" class="bi bi-search me-1"></i>
-                    Pesquisar
+                    <i x-show="!folderBrowserLoading" class="bi bi-folder2-open me-1"></i>
+                    Selecionar
                   </button>
                 </div>
                 <div class="form-text">Deixe em branco para usar o diretório padrão do sistema.</div>
@@ -3365,7 +3365,7 @@
       <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title"><i class="bi bi-folder2-open me-2"></i>Pastas da Máquina Local</h5>
+            <h5 class="modal-title"><i class="bi bi-folder2-open me-2"></i>Pastas do Servidor</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
           </div>
           <div class="modal-body">
@@ -3396,6 +3396,22 @@
 
             <div class="small text-warning mb-2" x-show="folderBrowserErr && folderBrowserInputPath">
               Caminho solicitado: <span class="font-monospace" x-text="folderBrowserInputPath"></span>
+            </div>
+
+            <div class="mb-3" x-show="folderBrowserSuggestions && folderBrowserSuggestions.length">
+              <div class="small fw-semibold mb-1">
+                <i class="bi bi-hdd-network me-1"></i>Atalhos de rede e volumes montados
+              </div>
+              <div class="d-flex flex-wrap gap-1">
+                <template x-for="sug in folderBrowserSuggestions" :key="sug.path">
+                  <button type="button" class="btn btn-outline-secondary btn-sm"
+                          :disabled="folderBrowserLoading"
+                          @click="folderBrowserGoSuggestion(sug.path)"
+                          :title="sug.path">
+                    <i class="bi bi-folder2-open me-1"></i><span x-text="sug.label"></span>
+                  </button>
+                </template>
+              </div>
             </div>
 
             <div class="table-responsive border rounded" style="max-height: 420px; overflow:auto;">

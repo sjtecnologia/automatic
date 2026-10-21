@@ -8799,6 +8799,68 @@ def limpar_xmls_saida(cnpj: str):
 
 # ── pick-folder (seletor nativo de pasta) ────────────────────────────────────
 
+# Diretórios usados como atalho no navegador de pastas (cross-platform).
+_SHORTCUT_DIRS = (
+    "/mnt",
+    "/media",
+    "/Volumes",
+    "/opt",
+    "/srv",
+    "/data",
+    "/home",
+    "/root",
+    "/Users",
+)
+
+
+def _folder_suggestions() -> list:
+    """Pastas existentes no servidor para atalho no navegador de pastas.
+
+    Inclui pontos de montagem de rede (cifs/smbfs/nfs) para que o usuário
+    encontre rapidamente os volumes da rede local onde ficam os XMLs.
+    """
+    candidates: list[str] = list(_SHORTCUT_DIRS)
+
+    try:
+        candidates.append(str(Path.home()))
+    except Exception:
+        pass
+
+    # Subpastas de diretórios de montagem (ex.: /mnt/sjudas-onedrive)
+    for parent in ("/mnt", "/media", "/Volumes"):
+        try:
+            candidates.extend(str(child) for child in Path(parent).iterdir() if child.is_dir())
+        except OSError:
+            continue
+
+    # Pontos de montagem de rede ativos (Linux)
+    try:
+        with open("/proc/mounts", "r", encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                parts = line.split()
+                if len(parts) >= 3 and parts[1].startswith("/") and parts[2] in {
+                    "cifs", "smbfs", "smb3", "nfs", "nfs4", "fuse.sshfs", "davfs",
+                }:
+                    candidates.append(parts[1])
+    except OSError:
+        pass
+
+    seen: set[str] = set()
+    out: list[dict] = []
+    for path in candidates:
+        if not path or path in seen:
+            continue
+        seen.add(path)
+        try:
+            resolved = Path(path)
+            if not resolved.is_dir():
+                continue
+            out.append({"path": str(resolved), "label": resolved.name or str(resolved)})
+        except OSError:
+            continue
+    return out
+
+
 @app.route("/api/utils/list-folders", methods=["POST"])
 def list_folders():
     data = request.get_json(force=True) or {}
@@ -8808,12 +8870,24 @@ def list_folders():
     try:
         current = base_path.resolve(strict=True)
     except FileNotFoundError:
-        return jsonify({"ok": False, "erro": f"Pasta nao encontrada: {raw_path}"}), 400
+        return jsonify({
+            "ok": False,
+            "erro": f"Pasta nao encontrada no servidor: {raw_path}",
+            "suggestions": _folder_suggestions(),
+        }), 400
     except OSError as exc:
-        return jsonify({"ok": False, "erro": str(exc)}), 400
+        return jsonify({
+            "ok": False,
+            "erro": str(exc),
+            "suggestions": _folder_suggestions(),
+        }), 400
 
     if not current.is_dir():
-        return jsonify({"ok": False, "erro": f"Caminho nao e uma pasta: {current}"}), 400
+        return jsonify({
+            "ok": False,
+            "erro": f"Caminho nao e uma pasta: {current}",
+            "suggestions": _folder_suggestions(),
+        }), 400
 
     try:
         dirs = [
@@ -8822,9 +8896,17 @@ def list_folders():
             if child.is_dir()
         ]
     except PermissionError:
-        return jsonify({"ok": False, "erro": f"Sem permissao para acessar: {current}"}), 403
+        return jsonify({
+            "ok": False,
+            "erro": f"Sem permissao para acessar: {current}",
+            "suggestions": _folder_suggestions(),
+        }), 403
     except OSError as exc:
-        return jsonify({"ok": False, "erro": str(exc)}), 400
+        return jsonify({
+            "ok": False,
+            "erro": str(exc),
+            "suggestions": _folder_suggestions(),
+        }), 400
 
     parent_path = "" if current == current.parent else str(current.parent)
     return jsonify({
@@ -8832,66 +8914,82 @@ def list_folders():
         "current_path": str(current),
         "parent_path": parent_path,
         "dirs": dirs,
+        "suggestions": _folder_suggestions(),
     })
 
 @app.route("/api/utils/pick-folder", methods=["POST"])
 @require_permission("util.pick_folder")
 def pick_folder():
-    """Cross-platform folder picker using browser-based file selection.
-    Works on macOS, Windows, and Linux (including VPS) without requiring
-    native OS dialogs or SMB mounts on the server.
+    """Seletor de pasta nativo do servidor.
+
+    Em maquinas com interface grafica (macOS, Windows, Linux desktop) abre o
+    dialogo nativo do sistema. Em servidores headless (VPS) nao existe dialogo
+    nativo, entao a resposta orienta o uso do navegador de pastas web, que
+    funciona em qualquer sistema operacional.
     """
+    import subprocess
+    import sys
+
     data = request.get_json(force=True) or {}
     initial_path = str(data.get("path", "")).strip()
 
-    # Use Python's frontend-safe path resolution
-    try:
-        base_path = Path(initial_path).expanduser() if initial_path else Path("/")
-        # Resolve to absolute path without strict check (avoids FileNotFoundError
-        # when path is on a different machine's SMB mount)
-        current = base_path.resolve()
-    except Exception:
-        current = Path("/")
-
-    if not current.is_dir():
-        # Fallback: try to list what we can
-        try:
-            dirs = [
-                {"name": child.name, "path": str(child)}
-                for child in sorted(current.iterdir(), key=lambda item: _norm_text(item.name))
-                if child.is_dir()
-            ]
-        except Exception:
-            dirs = []
-        parent_path = "" if current == current.parent else str(current.parent)
+    def _resposta_headless(motivo: str):
         return jsonify({
             "ok": False,
-            "erro": "Seletor de pasta indisponível no momento. Use o caminho manual.",
-            "pasta": None,
-            "dirs": dirs,
-            "current_path": str(current),
-            "parent_path": parent_path,
+            "headless": True,
+            "erro": motivo,
+            "suggestions": _folder_suggestions(),
         })
 
     try:
-        dirs = [
-            {"name": child.name, "path": str(child)}
-            for child in sorted(current.iterdir(), key=lambda item: _norm_text(child.name))
-            if child.is_dir()
-        ]
-    except PermissionError:
-        return jsonify({"ok": False, "erro": f"Sem permissao para acessar: {current}"}), 403
-    except OSError as exc:
-        return jsonify({"ok": False, "erro": str(exc)}), 400
+        if sys.platform == "darwin":
+            script = 'POSIX path of (choose folder with prompt "Selecione a pasta de destino dos XMLs")'
+            r = subprocess.run(["osascript", "-e", script],
+                               capture_output=True, text=True, timeout=60)
+            if r.returncode != 0:
+                return jsonify({"ok": False, "erro": "Seleção cancelada."})
+            return jsonify({"ok": True, "pasta": r.stdout.strip()})
 
-    parent_path = "" if current == current.parent else str(current.parent)
-    return jsonify({
-        "ok": True,
-        "pasta": str(current),
-        "current_path": str(current),
-        "parent_path": parent_path,
-        "dirs": dirs,
-    })
+        if sys.platform == "win32":
+            cmd = (
+                "Add-Type -AssemblyName System.Windows.Forms; "
+                "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
+                "$f.Description = 'Selecione a pasta de destino dos XMLs'; "
+                "$null = $f.ShowDialog(); "
+                "$f.SelectedPath"
+            )
+            r = subprocess.run(["powershell", "-Command", cmd],
+                               capture_output=True, text=True, timeout=60)
+            path = r.stdout.strip()
+            if not path:
+                return jsonify({"ok": False, "erro": "Seleção cancelada."})
+            return jsonify({"ok": True, "pasta": path})
+
+        # Linux: exige display grafico. Em VPS headless nao ha como abrir dialogo.
+        if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+            return _resposta_headless(
+                "Este servidor nao possui interface grafica. Use o navegador de pastas abaixo."
+            )
+
+        for cmd in (
+            ["zenity", "--file-selection", "--directory", "--title=Selecione a pasta de destino"],
+            ["kdialog", "--getexistingdirectory", "/"],
+        ):
+            try:
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+                if r.returncode == 0 and r.stdout.strip():
+                    return jsonify({"ok": True, "pasta": r.stdout.strip()})
+            except FileNotFoundError:
+                continue
+
+        return _resposta_headless(
+            "Nenhum seletor de pasta nativo disponivel. Use o navegador de pastas abaixo."
+        )
+
+    except subprocess.TimeoutExpired:
+        return jsonify({"ok": False, "erro": "Tempo esgotado ao aguardar selecao."})
+    except Exception as e:
+        return jsonify({"ok": False, "erro": str(e)})
 
 
 # ── rotas settings ────────────────────────────────────────────────────────────

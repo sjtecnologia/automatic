@@ -245,6 +245,7 @@ function app() {
       folderBrowserEntries: [],
       folderBrowserLoading: false,
       folderBrowserErr: '',
+      folderBrowserSuggestions: [],
 
     // ══════════════════════════════════════════════════════════
     // Init
@@ -3602,29 +3603,6 @@ function app() {
 
     async chooseFolder(target, initialPath = '') {
       const currentPath = String(initialPath || '').trim();
-
-      // 1) Tenta File System Access API (Chrome/Edge modern browsers)
-      // Funciona cross-platform: macOS, Windows, Linux (incluindo VPS)
-      if (window.showOpenFilePicker && typeof window.showOpenFilePicker === 'function') {
-        try {
-          const handle = await window.showOpenFilePicker({
-            type: 'open-directory',
-            multiple: false,
-            startIn: currentPath ? currentPath : undefined,
-          });
-          const chosenPath = typeof handle.path === 'string'
-            ? handle.path
-            : (await handle.getFile()).webkitRelativePath || handle.name;
-          if (chosenPath) {
-            this._setFolderTargetValue(target, chosenPath);
-            return;
-          }
-        } catch (e) {
-          // Usuário cancelou ou API não suportada; segue para fallback nativo
-        }
-      }
-
-      // 2) Fallback: seletor nativo do servidor (macOS/Windows/Linux local)
       try {
         const r = await fetch('/api/utils/pick-folder', {
           method: 'POST',
@@ -3640,14 +3618,22 @@ function app() {
         const erro = String((r && r.erro) || '').toLowerCase();
         // Em cancelamento do seletor nativo, mantém o campo sem alterar.
         if (erro.includes('cancelada')) return;
+
+        // Servidor sem interface gráfica: segue direto para o navegador web
+        // de pastas, que funciona em macOS, Windows e Linux.
+        if (r && r.headless) {
+          this.folderBrowserSuggestions = Array.isArray(r.suggestions) ? r.suggestions : [];
+          await this.openFolderBrowser(target, currentPath || '/');
+          return;
+        }
       } catch (e) {
         // Ignora erro do seletor nativo e usa fallback web.
       }
 
-      // 3) Fallback: navegador web de pastas locais (/api/utils/list-folders)
+      // Caminho local do cliente (Windows) ou volume macOS: abre na raiz,
+      // pois o servidor pode não enxergar esses caminhos.
       let fallbackPath = currentPath;
       if (this._looksLikeWindowsLocalPath(currentPath) || currentPath.startsWith('/Volumes/')) {
-        // Caminho local do cliente ou volume macOS: abre navegador de pastas locais na raiz.
         fallbackPath = '/';
       }
 
@@ -3671,12 +3657,12 @@ function app() {
         }).then(x => x.json());
 
         if (!r.ok) {
-          const baseErr = r.erro || 'Erro ao listar pastas locais.';
-          this.folderBrowserErr = baseErr;
+          this.folderBrowserErr = r.erro || 'Erro ao listar pastas do servidor.';
           this.folderBrowserCurrentPath = '';
           this.folderBrowserParentPath = '';
           this.folderBrowserEntries = [];
           this.folderBrowserInputPath = requestedPath;
+          if (Array.isArray(r.suggestions)) this.folderBrowserSuggestions = r.suggestions;
           return;
         }
 
@@ -3684,6 +3670,7 @@ function app() {
         this.folderBrowserParentPath = r.parent_path || '';
         this.folderBrowserEntries = r.dirs || [];
         this.folderBrowserInputPath = this.folderBrowserCurrentPath;
+        if (Array.isArray(r.suggestions)) this.folderBrowserSuggestions = r.suggestions;
       } catch (e) {
         this.folderBrowserErr = String(e);
       } finally {
@@ -3699,6 +3686,12 @@ function app() {
     async folderBrowserGoUp() {
       if (!this.folderBrowserParentPath) return;
       await this.loadFolderBrowser(this.folderBrowserParentPath);
+    },
+
+    async folderBrowserGoSuggestion(path) {
+      const target = String(path || '').trim();
+      if (!target) return;
+      await this.loadFolderBrowser(target);
     },
 
     async folderBrowserOpenEntry(path) {
