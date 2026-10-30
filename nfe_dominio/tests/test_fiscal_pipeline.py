@@ -402,6 +402,27 @@ def test_pipeline_transferencia_com_rota_cadastrada(engine, tmp_path, monkeypatc
     assert resultado.natureza == "transferencia"
 
 
+def test_exportacao_bloqueia_item_pendente_sem_acumulador_contextual(engine, monkeypatch):
+    import app as app_module
+
+    monkeypatch.setattr(app_module, "_load_rules", lambda: {"acumulador_padrao": 0})
+    monkeypatch.setattr(app_module, "_load_clients", lambda: [{"cnpj": EMPRESA, "ativo": True}])
+    nf = _nf(FORNECEDOR)
+    nf.itens = [_item("5105")]
+    with pytest.raises(ValueError, match="pendentes de revisão"):
+        app_module._validate_export_ready([nf], engine, EMPRESA)
+
+
+def test_exportacao_permite_item_com_regra_contextual(engine, monkeypatch):
+    import app as app_module
+
+    monkeypatch.setattr(app_module, "_load_rules", lambda: {"acumulador_padrao": 0})
+    monkeypatch.setattr(app_module, "_load_clients", lambda: [{"cnpj": EMPRESA, "ativo": True}])
+    nf = _nf(FORNECEDOR)
+    nf.itens = [_item("5102")]
+    app_module._validate_export_ready([nf], engine, EMPRESA)
+
+
 def test_conflito_entre_regras_de_mesma_prioridade(rules_path):
     payload = json.loads(rules_path.read_text(encoding="utf-8"))
     payload["regras_por_cfop"] = [

@@ -2150,6 +2150,39 @@ def _validate_export_ready(notas: list, engine: RulesEngine, cliente_cnpj: str) 
             "do cliente selecionado. Refaça a prévia."
         )
 
+    regras = _load_rules()
+    validos = _valid_accumulators_set(regras)
+    pendentes: list[str] = []
+    for nf in notas:
+        if int(getattr(nf, "situacao", 0) or 0) == 2:
+            continue
+        for item in nf.itens:
+            acumulador_forcado = getattr(item, "acumulador_forcado", None)
+            if acumulador_forcado is not None:
+                ok_cat, codigo_cat, msg_cat = acumuladores_catalog.validar_acumulador(acumulador_forcado)
+                if not ok_cat:
+                    pendentes.append(f"NF {nf.n_nf}, item {item.n_item}: [{codigo_cat}] {msg_cat}")
+                continue
+
+            resultado = _avaliar_item_fiscal(nf, item, engine, cliente_digits)
+            if resultado.status != "ok":
+                pendentes.append(
+                    f"NF {nf.n_nf}, item {item.n_item}, acumulador {resultado.acumulador}: "
+                    f"[{resultado.codigo_erro or 'PENDENTE'}] {resultado.mensagem}"
+                )
+                continue
+            if resultado.acumulador <= 0 or (validos and resultado.acumulador not in validos):
+                pendentes.append(f"NF {nf.n_nf}, item {item.n_item}, acumulador {resultado.acumulador}")
+
+    if pendentes:
+        amostra = "; ".join(pendentes[:5])
+        adicional = f" e mais {len(pendentes) - 5}" if len(pendentes) > 5 else ""
+        raise ValueError(
+            "A geração foi bloqueada: existem itens sem acumulador válido, com divergência fiscal "
+            "não aprovada ou pendentes de revisão. "
+            f"Revise todas as linhas ({amostra}{adicional})."
+        )
+
 
 def _apply_automatic_classifications(
     notas: list,
@@ -2221,57 +2254,6 @@ def _apply_automatic_classifications(
             except Exception:
                 resumo["pendentes"] += 1
     return resumo
-
-    regras = _load_rules()
-    validos = _valid_accumulators_set(regras)
-    pendentes: list[str] = []
-    for nf in notas:
-        if int(getattr(nf, "situacao", 0) or 0) == 2:
-            continue
-        for item in nf.itens:
-            acumulador_forcado = getattr(item, "acumulador_forcado", None)
-            if acumulador_forcado is not None:
-                # Ajuste manual já passou por revisão humana; ainda assim exige
-                # acumulador válido na tabela oficial (nunca <=0/inexistente/inativo).
-                ok_cat, codigo_cat, msg_cat = acumuladores_catalog.validar_acumulador(acumulador_forcado)
-                if not ok_cat:
-                    pendentes.append(f"NF {nf.n_nf}, item {item.n_item}: [{codigo_cat}] {msg_cat}")
-                continue
-
-            acumulador_sugerido = getattr(item, "acumulador_sugerido", None)
-            if acumulador_sugerido is not None:
-                resultado_sugerido = _avaliar_item_fiscal(
-                    nf, item, engine, cliente_digits,
-                    acumulador_sugerido=acumulador_sugerido,
-                    motivo_sugerido=getattr(item, "motivo_sugerido", ""),
-                )
-                if resultado_sugerido.status != "ok":
-                    pendentes.append(
-                        f"NF {nf.n_nf}, item {item.n_item}: [{resultado_sugerido.codigo_erro or 'PENDENTE'}] "
-                        f"{resultado_sugerido.mensagem}"
-                    )
-                continue
-
-            resultado = _avaliar_item_fiscal(nf, item, engine, cliente_digits)
-            if resultado.status != "ok":
-                pendentes.append(
-                    f"NF {nf.n_nf}, item {item.n_item}, acumulador {resultado.acumulador}: "
-                    f"[{resultado.codigo_erro or 'PENDENTE'}] {resultado.mensagem}"
-                )
-                continue
-
-            acumulador = resultado.acumulador
-            if acumulador <= 0 or (validos and acumulador not in validos):
-                pendentes.append(f"NF {nf.n_nf}, item {item.n_item}, acumulador {acumulador}")
-
-    if pendentes:
-        amostra = "; ".join(pendentes[:5])
-        adicional = f" e mais {len(pendentes) - 5}" if len(pendentes) > 5 else ""
-        raise ValueError(
-            "A geração foi bloqueada: existem itens sem acumulador válido, com divergência fiscal "
-            "não aprovada ou pendentes de revisão. "
-            f"Revise todas as linhas ({amostra}{adicional})."
-        )
 
 
 def _review_row_key(row: dict) -> str:
