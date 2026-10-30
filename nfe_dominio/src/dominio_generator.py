@@ -166,6 +166,14 @@ def gerar_txt(
                     motivo = f"[Ajuste manual] {motivo_forcado}".strip()
                 except Exception:
                     pass
+            else:
+                acumulador_sugerido = getattr(item, "acumulador_sugerido", None)
+                if acumulador_sugerido is not None:
+                    try:
+                        acumulador = int(acumulador_sugerido)
+                        motivo = str(getattr(item, "motivo_sugerido", "Classificação automática validada"))
+                    except Exception:
+                        pass
 
             if verbose:
                 status_str = "CANCELADA" if nf.situacao == 2 else "OK"

@@ -179,6 +179,28 @@ def test_1102_aceita_1151():
     assert resultado.ok
 
 
+def test_sugestao_contextual_valida_complementa_ausencia_de_regra(engine):
+    nf = _nf(FORNECEDOR)
+    resultado = avaliar_item(
+        nf, _item("5102"), engine, EMPRESA,
+        acumulador_sugerido=1151,
+        motivo_sugerido="Sugestão automática validada",
+    )
+    assert resultado.status == "ok"
+    assert resultado.acumulador == 1151
+
+
+def test_sugestao_contextual_incompativel_continua_bloqueada(engine):
+    nf = _nf(FORNECEDOR)
+    resultado = avaliar_item(
+        nf, _item("5551"), engine, EMPRESA,
+        acumulador_sugerido=1151,
+        motivo_sugerido="Sugestão automática inválida",
+    )
+    assert resultado.status == "pendente"
+    assert resultado.codigo_erro == CFOP_INCOMPATIVEL_COM_ACUMULADOR
+
+
 def test_2102_aceita_1152():
     resultado = validar_compatibilidade("2102", 1152)
     assert resultado.ok
@@ -391,6 +413,22 @@ def test_conflito_entre_regras_de_mesma_prioridade(rules_path):
 
     nf = _nf(FORNECEDOR)
     resultado = avaliar_item(nf, _item("5102"), engine, EMPRESA)
+    assert resultado.status == "conflito"
+    assert resultado.codigo_erro == CONFLITO_DE_REGRAS
+
+
+def test_sugestao_nao_abafa_conflito_de_regras(rules_path):
+    payload = json.loads(rules_path.read_text(encoding="utf-8"))
+    payload["regras_por_cfop"] = [
+        {"descricao": "Regra A", "cfop": ["1102"], "acumulador": 1151},
+        {"descricao": "Regra B conflitante", "cfop": ["1102"], "acumulador": 2115},
+    ]
+    rules_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    engine = RulesEngine(str(rules_path))
+    resultado = avaliar_item(
+        _nf(FORNECEDOR), _item("5102"), engine, EMPRESA,
+        acumulador_sugerido=1151,
+    )
     assert resultado.status == "conflito"
     assert resultado.codigo_erro == CONFLITO_DE_REGRAS
 

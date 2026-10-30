@@ -70,6 +70,8 @@ def avaliar_item(
     empresa_cnpj: str,
     *,
     finalidade: str = "",
+    acumulador_sugerido: int | None = None,
+    motivo_sugerido: str = "",
 ) -> ResultadoAvaliacaoItem:
     """Avalia um item de NF-e de entrada e retorna o resultado fiscal completo."""
     elegivel, motivo_inelegivel = documento_elegivel(nf, empresa_cnpj)
@@ -119,9 +121,13 @@ def avaliar_item(
                 mensagem=motivo,
                 candidatos_conflito=candidatos,
             )
-        # O acumulador padrão não é evidência fiscal. Itens sem regra
-        # contextual precisam de revisão/configuração, mesmo quando o
-        # catálogo considera 2115 (ou outro padrão) um código válido.
+        if acumulador_sugerido is not None:
+            # Sugestões complementam lacunas, não sobrescrevem regra cadastrada.
+            if not str(motivo).startswith("[Padrão]"):
+                acumulador_sugerido = None
+            else:
+                acumulador = int(acumulador_sugerido)
+                motivo = str(motivo_sugerido or "[Classificação automática validada]")
         if str(motivo).startswith("[Padrão]"):
             return ResultadoAvaliacaoItem(
                 acumulador=0,

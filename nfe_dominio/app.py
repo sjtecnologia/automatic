@@ -1132,6 +1132,85 @@ def _apply_manual_overrides_to_notas(notas: list, ajustes: list) -> int:
     return aplicados
 
 
+def _validar_ajustes_da_revisao(
+    notas: list,
+    ajustes: list,
+    cliente_cnpj: str,
+    engine: RulesEngine,
+) -> list[dict]:
+    """Confere ajustes recebidos com os itens reais da prévia antes de aprender/aplicar."""
+    if not isinstance(ajustes, list):
+        return []
+    encontrados: dict[str, tuple] = {}
+    for nf in notas:
+        for item in nf.itens:
+            chave = "|".join((
+                _only_digits(cliente_cnpj), _only_digits(nf.cnpj_emit),
+                str(nf.n_nf).strip(), str(nf.serie).strip(), str(item.n_item).strip(),
+            ))
+            encontrados[chave] = (nf, item)
+
+    validos: list[dict] = []
+    vistos: set[str] = set()
+    for idx, raw in enumerate(ajustes, start=1):
+        if not isinstance(raw, dict):
+            continue
+        cnpj_proc = _only_digits(raw.get("process_cliente_cnpj", "")) or _only_digits(cliente_cnpj)
+        fornecedor = _only_digits(raw.get("cnpj", "")) or _only_digits(raw.get("cliente_cnpj", ""))
+        chave = "|".join((
+            cnpj_proc, fornecedor, str(raw.get("n_nf", "")).strip(),
+            str(raw.get("serie", "")).strip(), str(raw.get("item_indice", "")).strip(),
+        ))
+        if chave in vistos or chave not in encontrados:
+            raise ValueError(f"Ajuste #{idx}: a linha informada não corresponde a um item da prévia.")
+        vistos.add(chave)
+        nf, item = encontrados[chave]
+        if _only_digits(nf.cnpj_dest) != _only_digits(cliente_cnpj):
+            raise ValueError(f"Ajuste #{idx}: destinatário divergente do cliente selecionado.")
+        if raw.get("cfop") and str(raw.get("cfop")).strip() != str(item.cfop).strip():
+            raise ValueError(f"Ajuste #{idx}: CFOP divergente do XML.")
+        if raw.get("ncm") and _only_digits(raw.get("ncm")) != _only_digits(item.ncm):
+            raise ValueError(f"Ajuste #{idx}: NCM divergente do XML.")
+        if raw.get("codigo_item") and str(raw.get("codigo_item")).strip() != str(item.c_prod).strip():
+            raise ValueError(f"Ajuste #{idx}: código do item divergente do XML.")
+        try:
+            acumulador = int(raw.get("acumulador_novo"))
+        except Exception as exc:
+            raise ValueError(f"Ajuste #{idx}: acumulador inválido.") from exc
+        atual = _avaliar_item_fiscal(nf, item, engine, cliente_cnpj)
+        sugestao = _avaliar_item_fiscal(
+            nf, item, engine, cliente_cnpj,
+            acumulador_sugerido=acumulador,
+            motivo_sugerido=str(raw.get("motivo", "")),
+        )
+        if atual.codigo_erro in ("CONFLITO_DE_REGRAS", TRANSFERENCIA_SEM_REGRA):
+            raise ValueError(f"Ajuste #{idx}: conflito fiscal exige correção de regra/rota antes da aprovação.")
+        if sugestao.status != "ok":
+            raise ValueError(f"Ajuste #{idx}: {sugestao.mensagem or sugestao.motivo}")
+        validos.append({**raw, "acumulador_novo": acumulador})
+    return validos
+
+
+def _aplicar_ajustes_validos_como_overrides(notas: list, ajustes: list) -> int:
+    """Aplica ajustes já validados sem deixar regras recém-aprendidas alterar o lote atual."""
+    aplicados = 0
+    for ajuste in ajustes or []:
+        for nf in notas:
+            if str(nf.n_nf).strip() != str(ajuste.get("n_nf", "")).strip():
+                continue
+            if str(nf.serie).strip() != str(ajuste.get("serie", "")).strip():
+                continue
+            if _only_digits(nf.cnpj_emit) != (_only_digits(ajuste.get("cnpj", "")) or _only_digits(ajuste.get("cliente_cnpj", ""))):
+                continue
+            for item in nf.itens:
+                if str(item.n_item).strip() != str(ajuste.get("item_indice", "")).strip():
+                    continue
+                item.acumulador_forcado = int(ajuste["acumulador_novo"])
+                item.motivo_forcado = str(ajuste.get("motivo", "Ajuste confirmado"))
+                aplicados += 1
+    return aplicados
+
+
 def _build_audit_report(
     uid: str,
     notas: list,
@@ -1177,6 +1256,14 @@ def _build_audit_report(
                         motivo = f"[Ajuste manual] {motivo_forcado}".strip()
                     except Exception:
                         pass
+                else:
+                    acumulador_sugerido = getattr(item, "acumulador_sugerido", None)
+                    if acumulador_sugerido is not None:
+                        try:
+                            acumulador = int(acumulador_sugerido)
+                            motivo = str(getattr(item, "motivo_sugerido", "Classificação automática validada"))
+                        except Exception:
+                            pass
                 alerta = int(acumulador == acumulador_padrao or "Padrão" in motivo)
                 pendentes += alerta
                 total += 1
@@ -2063,6 +2150,78 @@ def _validate_export_ready(notas: list, engine: RulesEngine, cliente_cnpj: str) 
             "do cliente selecionado. Refaça a prévia."
         )
 
+
+def _apply_automatic_classifications(
+    notas: list,
+    engine: RulesEngine,
+    cliente_cnpj: str,
+    cliente: dict | None = None,
+    *,
+    usar_ia: bool = True,
+) -> dict:
+    """Propõe acumuladores para itens sem regra, sem aprová-los para o TXT."""
+    resumo = {"analisados": 0, "aplicados": 0, "pendentes": 0}
+    regras = _load_rules()
+    for nf in notas:
+        if int(getattr(nf, "situacao", 0) or 0) != 0:
+            continue
+        for item in nf.itens:
+            if getattr(item, "acumulador_forcado", None) is not None:
+                continue
+            atual = _avaliar_item_fiscal(nf, item, engine, cliente_cnpj)
+            if atual.status == "ok":
+                continue
+            resumo["analisados"] += 1
+            if atual.codigo_erro in ("CONFLITO_DE_REGRAS", TRANSFERENCIA_SEM_REGRA):
+                resumo["pendentes"] += 1
+                continue
+            try:
+                if usar_ia:
+                    sugestao = _sugerir_ajuste_revisao(
+                        cliente_cnpj=cliente_cnpj,
+                        cnpj=_only_digits(nf.cnpj_emit),
+                        razao_social=nf.razao_social_emit,
+                        cfop=item.cfop,
+                        ncm=item.ncm,
+                        codigo_item=item.c_prod,
+                        produto=item.x_prod,
+                        natureza=atual.natureza,
+                        cfop_entrada=atual.cfop_entrada,
+                        regras=regras,
+                        clientes=[cliente] if cliente else [],
+                        engine=engine,
+                    )
+                else:
+                    sugestao = _sugestao_por_natureza(atual.natureza, item.cfop, atual.cfop_entrada) or {}
+                    if not sugestao:
+                        contexto_item = {
+                            "cfop": item.cfop, "ncm": item.ncm, "x_prod": item.x_prod,
+                            "codigo_item": item.c_prod, "cnpj": _only_digits(nf.cnpj_emit),
+                            "razao_social": nf.razao_social_emit,
+                        }
+                        heuristicas = _sugestoes_heuristicas([contexto_item], regras)
+                        if heuristicas:
+                            h = heuristicas[0]
+                            sugestao = {"acumulador_sugerido": h.get("acumulador"), "motivo_sugerido": h.get("motivo", ""), "modo": "heuristica"}
+                acc = int(sugestao.get("acumulador_sugerido") or 0)
+                if not acc:
+                    resumo["pendentes"] += 1
+                    continue
+                check = _avaliar_item_fiscal(
+                    nf, item, engine, cliente_cnpj,
+                    acumulador_sugerido=acc,
+                    motivo_sugerido=str(sugestao.get("motivo_sugerido", "")),
+                )
+                if check.status != "ok":
+                    resumo["pendentes"] += 1
+                    continue
+                item.acumulador_sugerido = acc
+                item.motivo_sugerido = str(sugestao.get("motivo_sugerido", "Classificação automática validada"))
+                resumo["aplicados"] += 1
+            except Exception:
+                resumo["pendentes"] += 1
+    return resumo
+
     regras = _load_rules()
     validos = _valid_accumulators_set(regras)
     pendentes: list[str] = []
@@ -2077,6 +2236,20 @@ def _validate_export_ready(notas: list, engine: RulesEngine, cliente_cnpj: str) 
                 ok_cat, codigo_cat, msg_cat = acumuladores_catalog.validar_acumulador(acumulador_forcado)
                 if not ok_cat:
                     pendentes.append(f"NF {nf.n_nf}, item {item.n_item}: [{codigo_cat}] {msg_cat}")
+                continue
+
+            acumulador_sugerido = getattr(item, "acumulador_sugerido", None)
+            if acumulador_sugerido is not None:
+                resultado_sugerido = _avaliar_item_fiscal(
+                    nf, item, engine, cliente_digits,
+                    acumulador_sugerido=acumulador_sugerido,
+                    motivo_sugerido=getattr(item, "motivo_sugerido", ""),
+                )
+                if resultado_sugerido.status != "ok":
+                    pendentes.append(
+                        f"NF {nf.n_nf}, item {item.n_item}: [{resultado_sugerido.codigo_erro or 'PENDENTE'}] "
+                        f"{resultado_sugerido.mensagem}"
+                    )
                 continue
 
             resultado = _avaliar_item_fiscal(nf, item, engine, cliente_digits)
@@ -2141,8 +2314,10 @@ def _build_review_rows(
             if resultado_fiscal.status == "ok":
                 acumulador = resultado_fiscal.acumulador
                 motivo = resultado_fiscal.motivo
+                acumulador_novo = acumulador
             else:
                 acumulador = 0
+                acumulador_novo = 0
                 motivo = resultado_fiscal.mensagem or resultado_fiscal.motivo
             row = {
                 "process_cliente_cnpj": _only_digits(cliente_cnpj),
@@ -2165,7 +2340,7 @@ def _build_review_rows(
                 "codigo_item": item.c_prod,
                 "produto": item.x_prod,
                 "acumulador_atual": acumulador,
-                "acumulador_novo": acumulador,
+                "acumulador_novo": acumulador_novo,
                 "acumulador_sugerido": acumulador,
                 "motivo_atual": motivo,
                 "motivo_sugerido": motivo,
@@ -2175,6 +2350,8 @@ def _build_review_rows(
                 "status_validacao": resultado_fiscal.status,
                 "codigo_erro_fiscal": resultado_fiscal.codigo_erro or "",
                 "motivo_pendencia": resultado_fiscal.mensagem if resultado_fiscal.status != "ok" else "",
+                "modo_sugerido": "regras" if resultado_fiscal.status == "ok" else "",
+                "motivo_ajuste": "",
             }
             row["chave_linha"] = _review_row_key(row)
             rows.append(row)
@@ -2488,29 +2665,6 @@ def _manual_adjustments_to_suggestions(ajustes: list, cliente_cnpj: str = "", pe
             sugestao["codigo_item"] = codigo_item
         sugestoes.append(sugestao)
 
-        # Aprendizado generalizado no escopo do cliente: quando houver CFOP+NCM,
-        # cria tambem regra por CFOP+NCM para reduzir reincidencia em produtos
-        # equivalentes de outros fornecedores/filiais do mesmo cliente.
-        if cfop and ncm:
-            sugestoes.append({
-                "tipo_regra": "cfop_ncm",
-                "acumulador": acumulador,
-                "motivo": f"Ajuste manual generalizado por CFOP+NCM: {motivo}"[:500],
-                "cfops": [cfop],
-                "ncms": [ncm],
-            })
-
-        palavras = _palavras_chave_aprendizado(produto)
-        if cfop and palavras:
-            sugestoes.append({
-                "tipo_regra": "descricao",
-                "acumulador": acumulador,
-                "motivo": f"Ajuste manual por semelhanca de descricao: {motivo}"[:500],
-                "cfops": [cfop],
-                "palavras_chave": palavras,
-                "x_prod": produto,
-            })
-
     return sugestoes
 
 
@@ -2545,6 +2699,8 @@ def _run_processing(
 
     if not notas:
         raise ValueError("Nenhuma NF-e de entrada encontrada para o cliente selecionado.")
+
+    _validate_export_ready(notas, engine, cliente_cnpj)
 
     uid = uuid.uuid4().hex[:10]
     out_dir = _resolve_txt_output_dir(source_dir)
@@ -2822,6 +2978,21 @@ def _auto_fill_review_rows_with_ai(
             if not acc:
                 continue
 
+            # Sugestões automáticas só viram classificação efetiva após passar
+            # pelo catálogo e pela validação CFOP x acumulador.
+            ok_cat, _codigo_cat, _msg_cat = acumuladores_catalog.validar_acumulador(acc)
+            if not ok_cat:
+                continue
+            cfop_validacao = str(row.get("cfop_entrada", "")).strip() or cfop_para_entrada(row.get("cfop", ""), acc)
+            compat = _validar_compatibilidade(
+                cfop_validacao,
+                acc,
+                natureza=str(row.get("natureza_fiscal", "") or ""),
+            )
+            if not compat.ok:
+                row["motivo_sugestao_rejeitada"] = compat.mensagem
+                continue
+
             motivo = str(sugestao_linha.get("motivo_sugerido", "")).strip()
             modo = str(sugestao_linha.get("modo", "regras")).strip() or "regras"
             motivo_ajuste = re.sub(r"^\[[^\]]+\]\s*", "", motivo).strip()
@@ -2831,7 +3002,12 @@ def _auto_fill_review_rows_with_ai(
             row["cfop_entrada"] = cfop_para_entrada(row.get("cfop", ""), acc)
             row["motivo_sugerido"] = motivo or f"[IA Auto/{modo}] Sugestão automática aplicada"
             row["modo_sugerido"] = modo
-            row["motivo_ajuste"] = motivo_ajuste
+            row["motivo_ajuste"] = motivo_ajuste or "Sugestão automática validada fiscalmente"
+            row["sugestao_automatica_aplicada"] = True
+            row["alerta_pendente"] = True  # revisão do contador ainda é obrigatória
+            row["status_validacao"] = "sugerido"
+            row["codigo_erro_fiscal"] = ""
+            row["motivo_pendencia"] = "Sugestão automática validada fiscalmente; confirme para aplicar."
             aplicadas += 1
         except Exception as exc:
             if len(erros) < 3:
@@ -3434,12 +3610,20 @@ def _finalize_processing_lote_from_preview(
     for cnpj_proc, ajustes_cliente in ajustes_por_cliente.items():
         cliente_ctx = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == cnpj_proc), None)
         perfil = _infer_profile_from_cnaes(cliente_ctx).get("perfil", "") if cliente_ctx else ""
-        ajustes_aplicados += _aplicar_ajustes_manuais(
-            regras,
-            ajustes_cliente,
+        alterados = [a for a in ajustes_cliente if str(a.get("acumulador_atual", "")).strip() != str(a.get("acumulador_novo", "")).strip()]
+        sugestoes = _manual_adjustments_to_suggestions(
+            alterados,
             cliente_cnpj=cnpj_proc,
             perfil_atividade=perfil,
-        )
+        ) if alterados else []
+        if sugestoes:
+            ajustes_aplicados += _apply_ai_suggestions_to_rules(
+                regras,
+                sugestoes,
+                cliente_cnpj=cnpj_proc,
+                perfil_atividade=perfil,
+                overwrite_existing=True,
+            )
 
     if ajustes_aplicados > 0:
         _save_rules(regras)
@@ -3490,14 +3674,26 @@ def _finalize_processing_lote_from_preview(
             continue
 
         ajustes_cliente = ajustes_por_cliente.get(cliente_cnpj, [])
-        ajustes_forcados = _apply_manual_overrides_to_notas(notas, ajustes_cliente) if ajustes_cliente else 0
-        total_forcados += int(ajustes_forcados)
-
         engine = RulesEngine(str(RULES_PATH))
         cliente_ctx = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == cliente_cnpj), None)
         perfil = _infer_profile_from_cnaes(cliente_ctx).get("perfil", "") if cliente_ctx else ""
         engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
 
+        try:
+            ajustes_cliente = _validar_ajustes_da_revisao(
+                notas, ajustes_cliente, cliente_cnpj, engine
+            )
+        except ValueError as exc:
+            resultados.append({
+                "ok": False,
+                "cliente_cnpj": cliente_cnpj,
+                "cliente_razao_social": cliente_razao,
+                "message": str(exc),
+            })
+            continue
+
+        ajustes_forcados = _aplicar_ajustes_validos_como_overrides(notas, ajustes_cliente) if ajustes_cliente else 0
+        total_forcados += int(ajustes_forcados)
         try:
             _validate_export_ready(notas, engine, cliente_cnpj)
         except ValueError as exc:
@@ -3617,13 +3813,19 @@ def _finalize_processing_from_files(
     ajustes_list = ajustes if isinstance(ajustes, list) else []
     ajustes_recebidos = len(ajustes_list)
 
+    engine_pre_validacao = RulesEngine(str(RULES_PATH))
+    engine_pre_validacao.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
+    ajustes_list = _validar_ajustes_da_revisao(
+        notas, ajustes_list, cliente_cnpj, engine_pre_validacao
+    )
+
     adicionadas = 0
     if ajustes_list:
         adicionadas = _aplicar_ajustes_manuais(regras, ajustes_list, cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
         if adicionadas > 0:
             _save_rules(regras)
 
-    ajustes_forcados_itens = _apply_manual_overrides_to_notas(notas, ajustes_list) if ajustes_list else 0
+    ajustes_forcados_itens = _aplicar_ajustes_validos_como_overrides(notas, ajustes_list) if ajustes_list else 0
 
     engine = RulesEngine(str(RULES_PATH))
     engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
@@ -3905,6 +4107,7 @@ def api_testar():
     data = request.get_json(force=True)
     cnpj = _only_digits(data.get("cnpj", ""))
     cfop = str(data.get("cfop", "")).strip()
+    cfop_entrada = str(data.get("cfop_entrada", "")).strip()
     ncm  = str(data.get("ncm", "")).strip()
 
     dummy_nf = NotaFiscal(
@@ -4099,7 +4302,37 @@ def api_processar_sugerir_ajuste():
         return jsonify({"ok": False, "message": "Informe o CFOP da linha para sugerir o acumulador."}), 400
 
     try:
-        result = _sugerir_ajuste_revisao(cliente_cnpj, cnpj, razao_social, cfop, ncm, codigo_item, produto)
+        regras = _load_rules()
+        perfil = ""
+        cliente = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == cliente_cnpj), None)
+        if cliente:
+            perfil = _infer_profile_from_cnaes(cliente).get("perfil", "")
+        result = _sugerir_ajuste_revisao(
+            cliente_cnpj, cnpj, razao_social, cfop, ncm, codigo_item, produto,
+            cfop_entrada=cfop_entrada,
+            regras=regras,
+            clientes=[cliente] if cliente else [],
+        )
+        candidato = int(result.get("acumulador_sugerido") or 0)
+        if candidato:
+            nf = SimpleNamespace(
+                cnpj_emit=cnpj, cnpj_dest=cliente_cnpj, razao_social_emit=razao_social,
+                data_emissao=None, n_nf="", serie="", situacao=0,
+            )
+            item = SimpleNamespace(
+                cfop=cfop, ncm=ncm, c_prod=codigo_item, x_prod=produto, n_item=1,
+            )
+            engine = RulesEngine(str(RULES_PATH))
+            engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
+            avaliado = _avaliar_item_fiscal(
+                nf, item, engine, cliente_cnpj,
+                acumulador_sugerido=candidato,
+                motivo_sugerido=str(result.get("motivo_sugerido", "")),
+            )
+            if avaliado.status != "ok":
+                result["acumulador_sugerido"] = 0
+                result["motivo_sugerido"] = f"Sugestão descartada: {avaliado.mensagem or avaliado.motivo}"
+                result["aviso"] = result.get("aviso", "")
     except Exception as exc:
         return jsonify({"ok": False, "message": f"Erro interno: {exc}"}), 500
 

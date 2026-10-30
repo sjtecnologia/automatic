@@ -1045,7 +1045,7 @@ function app() {
 
     reviewRowsChanged() {
       if (!this.result || !Array.isArray(this.result.review_rows)) return [];
-      return this.result.review_rows.filter((row) => String(row.acumulador_novo ?? '') !== String(row.acumulador_atual ?? ''));
+      return this.result.review_rows.filter((row) => String(row.acumulador_novo ?? '') !== String(row.acumulador_atual ?? '') && !row.sugestao_automatica_aplicada);
     },
 
     filteredReviewRowsChanged() {
@@ -1085,6 +1085,7 @@ function app() {
             cnpj: row.cliente_cnpj || this.processClienteCnpj || '',
             razao_social: row.razao_social || '',
             cfop: row.cfop || '',
+            cfop_entrada: row.cfop_entrada || '',
             ncm: row.ncm || '',
             codigo_item: row.codigo_item || '',
             produto: row.produto || '',
@@ -1238,7 +1239,8 @@ function app() {
 
     async confirmarRevisao() {
       if (!this.result || !this.result.ok) return;
-      const ajustados = this.reviewRowsChanged();
+      const revisao = Array.isArray(this.result.review_rows) ? this.result.review_rows : [];
+      const ajustados = revisao.filter((row) => String(row.acumulador_novo ?? '') !== String(row.acumulador_atual ?? ''));
       if (this.reviewHasInvalidAccumulator()) {
         this.result.message = 'Informe um acumulador válido em todas as linhas alteradas.';
         return;
@@ -1265,7 +1267,7 @@ function app() {
           item_indice: row.item_indice,
           acumulador_atual: row.acumulador_atual,
           acumulador_novo: row.acumulador_novo,
-          motivo: row.motivo_ajuste,
+          motivo: row.motivo_ajuste || row.motivo_sugerido || 'Sugestão automática validada',
         }));
 
         const resp = await fetch('/api/processar/revisar', {

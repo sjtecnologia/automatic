@@ -1475,11 +1475,14 @@
                             <input type="number" class="form-control form-control-sm"
                                    x-model.number="row.acumulador_novo">
                             <div class="small text-muted mt-1" x-show="row.acumulador_sugerido !== undefined && row.acumulador_sugerido !== null">
-                              Sugestão IA: <span class="fw-semibold" x-text="row.acumulador_sugerido"></span>
+                              Sugestão automática: <span class="fw-semibold" x-text="row.acumulador_sugerido"></span>
                               <span class="badge text-bg-light ms-1"
                                     x-show="row.modo_sugerido"
                                     x-text="row.modo_sugerido === 'openrouter' ? 'OpenRouter' : (row.modo_sugerido === 'github' ? 'GitHub' : (row.modo_sugerido === 'ollama' ? 'Ollama' : (row.modo_sugerido === 'heuristica' ? 'Heurística' : 'Regras')))">
                               </span>
+                            </div>
+                            <div class="small text-success mt-1" x-show="row.sugestao_automatica_aplicada">
+                              Sugestão validada fiscalmente. Confirme para usar no TXT.
                             </div>
                             <div class="small text-muted mt-1"
                                  style="display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;"
