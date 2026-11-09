@@ -48,7 +48,7 @@ from src.ia_feedback_store import IAFeedbackStore
 from src import acumuladores_catalog, transferencias
 from src.fiscal_pipeline import avaliar_item as _avaliar_item_fiscal
 from src.cfop_acumulador_validator import validar_compatibilidade as _validar_compatibilidade
-from src.natureza_fiscal import TRANSFERENCIA as _NATUREZA_TRANSFERENCIA
+from src.natureza_fiscal import TRANSFERENCIA as _NATUREZA_TRANSFERENCIA, classificar_natureza
 from src.fiscal_errors import TRANSFERENCIA_SEM_REGRA
 from datetime import datetime, timedelta
 import urllib.request
@@ -140,9 +140,28 @@ OLLAMA_BASE: str = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 # OpenRouter (IA)
 OR_URL:     str = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 OR_TOKEN:   str = os.environ.get("OPENROUTER_API_KEY", "")
-OR_MODEL:   str = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3-super-120b-a12b:free")
-OR_MODEL_FB: str = os.environ.get("OPENROUTER_MODEL_FALLBACK", "nvidia/nemotron-3.5-lightning:free")
+OR_MODEL:   str = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3.5-lightning:free")
+OR_MODEL_FB: str = os.environ.get("OPENROUTER_MODEL_FALLBACK", "nvidia/nemotron-3-super-120b-a12b")
 OR_TIMEOUT: int = int(os.environ.get("OPENROUTER_TIMEOUT_SECONDS", "120"))
+
+
+def _env_float(name: str, default: float) -> float:
+    """Lê um float do ambiente sem derrubar o processo em valor inválido."""
+    try:
+        return float(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+# A prévia do lote é uma requisição HTTP síncrona: se a classificação por IA
+# demorar mais que o timeout do gunicorn o worker é morto e o usuário recebe
+# HTTP 500 sem JSON. Estes limites garantem que a prévia sempre responde.
+# Orçamento total (segundos) gasto em IA por prévia de lote.
+LOTE_AI_BUDGET_SECONDS: float = _env_float("NFE_LOTE_AI_BUDGET_SECONDS", 90.0)
+# Timeout de UMA chamada ao OpenRouter durante a prévia (curto de propósito).
+LOTE_AI_ITEM_TIMEOUT_SECONDS: float = _env_float("NFE_LOTE_AI_ITEM_TIMEOUT_SECONDS", 25.0)
+# Após N falhas seguidas da IA, para de tentar IA no restante do lote.
+LOTE_AI_MAX_FALHAS_SEGUIDAS: int = int(_env_float("NFE_LOTE_AI_MAX_FALHAS_SEGUIDAS", 3))
 
 # Limite apenas do PROMPT enviado ao modelo (não é truncamento de dados
 # retornados ao frontend nem da heurística, que usam a lista completa).
@@ -582,26 +601,30 @@ def _lote_motivo_key(resultado: dict, fallback: str = "falha") -> str:
 
 def _lote_job_set(job_id: str, patch: dict) -> None:
     with _lote_jobs_lock:
-        job = _lote_jobs.get(job_id)
+        # Recarrega do arquivo para não sobrescrever campos gravados por outro
+        # worker do gunicorn com uma cópia de memória desatualizada.
+        job = _lote_job_read(job_id) or _lote_jobs.get(job_id)
         if not job:
-            job = _lote_job_read(job_id)
-            if not job:
-                return
-            _lote_jobs[job_id] = job
+            return
+        _lote_jobs[job_id] = job
         job.update(patch)
         _lote_job_write(job_id, job)
 
 
 def _lote_job_get(job_id: str) -> dict | None:
+    """Lê o job do arquivo (fonte da verdade entre workers do gunicorn).
+
+    Com mais de um worker, o job pode ser atualizado no worker A enquanto a
+    consulta de status cai no worker B. Se B usasse apenas o cache em memória
+    veria um estado antigo para sempre; por isso o arquivo tem prioridade.
+    """
     with _lote_jobs_lock:
-        job = _lote_jobs.get(job_id)
-        if job:
-            return copy.deepcopy(job)
         job_file = _lote_job_read(job_id)
         if job_file:
             _lote_jobs[job_id] = job_file
             return copy.deepcopy(job_file)
-        return None
+        job = _lote_jobs.get(job_id)
+        return copy.deepcopy(job) if job else None
 
 
 def _lote_job_file(job_id: str) -> Path:
@@ -1178,6 +1201,28 @@ def _validar_ajustes_da_revisao(
         except Exception as exc:
             raise ValueError(f"Ajuste #{idx}: acumulador inválido.") from exc
         atual = _avaliar_item_fiscal(nf, item, engine, cliente_cnpj)
+        if atual.natureza == _NATUREZA_TRANSFERENCIA:
+            if acumuladores_catalog.tipo_de(acumulador) != "transferencia":
+                raise ValueError(
+                    f"Ajuste #{idx}: transferência exige um acumulador do tipo transferência."
+                )
+            compat = _validar_compatibilidade(
+                atual.cfop_entrada,
+                acumulador,
+                natureza=_NATUREZA_TRANSFERENCIA,
+            )
+            if not compat.ok:
+                raise ValueError(f"Ajuste #{idx}: {compat.mensagem}")
+            if not str(raw.get("motivo", "")).strip():
+                raise ValueError(f"Ajuste #{idx}: informe o motivo para cadastrar a rota.")
+            validos.append({
+                **raw,
+                "acumulador_novo": acumulador,
+                "natureza_fiscal": atual.natureza,
+                "cfop_entrada": atual.cfop_entrada,
+            })
+            continue
+
         sugestao = _avaliar_item_fiscal(
             nf, item, engine, cliente_cnpj,
             acumulador_sugerido=acumulador,
@@ -1189,6 +1234,73 @@ def _validar_ajustes_da_revisao(
             raise ValueError(f"Ajuste #{idx}: {sugestao.mensagem or sugestao.motivo}")
         validos.append({**raw, "acumulador_novo": acumulador})
     return validos
+
+
+def _eh_ajuste_transferencia(ajuste: dict) -> bool:
+    cfop_entrada = cfop_para_entrada(str(ajuste.get("cfop", "")).strip(), None)
+    return classificar_natureza(cfop_entrada) == _NATUREZA_TRANSFERENCIA
+
+
+def _aplicar_rotas_transferencia_confirmadas(
+    ajustes: list[dict],
+    empresa_cnpj: str,
+    usuario: str,
+) -> int:
+    propostas: dict[tuple[str, str, str, str], dict] = {}
+    empresa = _only_digits(empresa_cnpj)
+
+    for idx, ajuste in enumerate(ajustes or [], start=1):
+        if not _eh_ajuste_transferencia(ajuste):
+            continue
+        if str(ajuste.get("natureza_fiscal", "")) != _NATUREZA_TRANSFERENCIA:
+            raise ValueError(f"Ajuste #{idx}: natureza da transferência não foi validada.")
+
+        try:
+            acumulador = int(ajuste.get("acumulador_novo"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Ajuste #{idx}: acumulador inválido para a rota.") from exc
+
+        try:
+            if int(ajuste.get("acumulador_atual")) == acumulador:
+                continue
+        except (TypeError, ValueError):
+            pass
+
+        if acumuladores_catalog.tipo_de(acumulador) != "transferencia":
+            raise ValueError(f"Ajuste #{idx}: rota exige um acumulador do tipo transferência.")
+
+        origem = _only_digits(ajuste.get("cnpj", "") or ajuste.get("cliente_cnpj", ""))
+        destino = empresa
+        cfop_entrada = str(ajuste.get("cfop_entrada", "")).strip()
+        motivo = str(ajuste.get("motivo", "")).strip()
+        if not _validate_cnpj(empresa) or not _validate_cnpj(origem) or not cfop_entrada:
+            raise ValueError(f"Ajuste #{idx}: dados insuficientes para cadastrar a rota exata.")
+        if not motivo:
+            raise ValueError(f"Ajuste #{idx}: informe o motivo para cadastrar a rota.")
+
+        chave = (empresa, origem, destino, cfop_entrada)
+        proposta = {
+            "empresa_cnpj": empresa,
+            "cnpj_origem": origem,
+            "cnpj_destino": destino,
+            "cfop_entrada": cfop_entrada,
+            "acumulador": acumulador,
+            "motivo": motivo,
+        }
+        existente = propostas.get(chave)
+        if existente and existente["acumulador"] != acumulador:
+            raise ValueError(
+                f"Ajustes conflitantes: a mesma rota de transferência recebeu "
+                f"os acumuladores {existente['acumulador']} e {acumulador}."
+            )
+        propostas.setdefault(chave, proposta)
+
+    for proposta in propostas.values():
+        transferencias.registrar_rota(
+            **proposta,
+            usuario=usuario,
+        )
+    return len(propostas)
 
 
 def _aplicar_ajustes_validos_como_overrides(notas: list, ajustes: list) -> int:
@@ -2354,6 +2466,9 @@ def _sugerir_ajuste_revisao(
     regras: dict | None = None,
     clientes: list | None = None,
     engine: "RulesEngine | None" = None,
+    usar_ia: bool = True,
+    ia_timeout: float | None = None,
+    ia_deadline: float | None = None,
 ) -> dict:
     cliente = None
     perfil = ""
@@ -2422,9 +2537,14 @@ def _sugerir_ajuste_revisao(
             f"  Tipo de item: {item_usage}."
         ) if cliente_cnpj else ""
 
-        if _openrouter_available():
+        if usar_ia and _openrouter_available():
             prompt = _build_prompt_revisao_linha(item_linha, acum_ctx, bloco_cliente)
-            raw = _openrouter_generate(prompt, OR_MODEL)
+            raw = _openrouter_generate(
+                prompt,
+                OR_MODEL,
+                timeout=ia_timeout,
+                deadline=ia_deadline,
+            )
             m = re.search(r"\{[^}]+\}", raw, re.DOTALL)
             if not m:
                 raise ValueError("OpenRouter não retornou JSON")
@@ -2591,6 +2711,8 @@ def _manual_adjustments_to_suggestions(ajustes: list, cliente_cnpj: str = "", pe
 
     for idx, raw in enumerate(ajustes, start=1):
         if not isinstance(raw, dict):
+            continue
+        if _eh_ajuste_transferencia(raw):
             continue
 
         motivo = str(raw.get("motivo", "")).strip()
@@ -2899,11 +3021,18 @@ def _auto_fill_review_rows_with_ai(
     cliente: dict | None,
     perfil_atividade: str,
     max_items: int = 0,
+    time_budget_seconds: float | None = None,
+    ia_timeout: float | None = None,
 ) -> dict:
     """Preenche sugestões na prévia usando a mesma lógica do botão IA (linha a linha).
 
     `max_items <= 0` analisa TODAS as pendências (sem limite), que é o
     comportamento desejado na prévia do lote para reduzir itens sem acumulador.
+
+    `time_budget_seconds` limita o tempo total gasto na análise (a prévia é
+    uma requisição síncrona; sem teto o gunicorn mata o worker e o frontend
+    recebe HTTP 500). Linhas não analisadas por falta de tempo continuam
+    pendentes para revisão manual — nada é aplicado sem validação fiscal.
     """
     if not cliente_cnpj or not review_rows:
         return {
@@ -2930,77 +3059,151 @@ def _auto_fill_review_rows_with_ai(
     engine_compartilhado = RulesEngine(str(RULES_PATH))
     engine_compartilhado.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil_atividade)
 
+    orcamento = (
+        LOTE_AI_BUDGET_SECONDS
+        if time_budget_seconds is None
+        else max(0.0, float(time_budget_seconds))
+    )
+    deadline = time.monotonic() + orcamento
+    timeout_item = ia_timeout if ia_timeout and ia_timeout > 0 else LOTE_AI_ITEM_TIMEOUT_SECONDS
+
     aplicadas = 0
     erros: list[str] = []
     itens_analisados = 0
+    ignorados_por_tempo = 0
+    reaproveitadas = 0
+    falhas_ia_seguidas = 0
+    usar_ia = True
+    cache: dict[tuple, dict] = {}
+
+    def _aplicar_sugestao(row: dict, sugestao_linha: dict) -> bool:
+        acc = int(sugestao_linha.get("acumulador_sugerido") or 0)
+        if not acc:
+            return False
+
+        # Sugestões automáticas só viram classificação efetiva após passar
+        # pelo catálogo e pela validação CFOP x acumulador.
+        ok_cat, _codigo_cat, _msg_cat = acumuladores_catalog.validar_acumulador(acc)
+        if not ok_cat:
+            return False
+        cfop_validacao = str(row.get("cfop_entrada", "")).strip() or cfop_para_entrada(row.get("cfop", ""), acc)
+        natureza = str(row.get("natureza_fiscal", "") or "")
+        if (
+            natureza == _NATUREZA_TRANSFERENCIA
+            and acumuladores_catalog.tipo_de(acc) != "transferencia"
+        ):
+            row["motivo_sugestao_rejeitada"] = (
+                "Transferência exige um acumulador do tipo transferência."
+            )
+            return False
+        compat = _validar_compatibilidade(
+            cfop_validacao,
+            acc,
+            natureza=natureza,
+        )
+        if not compat.ok:
+            row["motivo_sugestao_rejeitada"] = compat.mensagem
+            return False
+
+        motivo = str(sugestao_linha.get("motivo_sugerido", "")).strip()
+        modo = str(sugestao_linha.get("modo", "regras")).strip() or "regras"
+        motivo_ajuste = re.sub(r"^\[[^\]]+\]\s*", "", motivo).strip()
+
+        row["acumulador_sugerido"] = acc
+        row["acumulador_novo"] = acc
+        row["cfop_entrada"] = cfop_para_entrada(row.get("cfop", ""), acc)
+        row["motivo_sugerido"] = motivo or f"[IA Auto/{modo}] Sugestão automática aplicada"
+        row["modo_sugerido"] = modo
+        row["motivo_ajuste"] = motivo_ajuste or "Sugestão automática validada fiscalmente"
+        row["sugestao_automatica_aplicada"] = True
+        row["alerta_pendente"] = True  # revisão do contador ainda é obrigatória
+        row["status_validacao"] = "sugerido"
+        row["codigo_erro_fiscal"] = ""
+        row["motivo_pendencia"] = "Sugestão automática validada fiscalmente; confirme para aplicar."
+        return True
+
     for row in pending_rows:
         if max_items and itens_analisados >= max_items:
             break
+        if deadline is not None and time.monotonic() >= deadline:
+            ignorados_por_tempo = len(pending_rows) - itens_analisados
+            break
         itens_analisados += 1
 
-        if not bool(row.get("alerta_pendente")):
-            continue
-
-        try:
-            sugestao_linha = _sugerir_ajuste_revisao(
-                cliente_cnpj=cliente_cnpj,
-                cnpj=_only_digits(row.get("cliente_cnpj", "")),
-                razao_social=str(row.get("razao_social", "")).strip(),
-                cfop=str(row.get("cfop", "")).strip(),
-                ncm=str(row.get("ncm", "")).strip(),
-                codigo_item=str(row.get("codigo_item", "")).strip(),
-                produto=str(row.get("produto", "")).strip(),
-                natureza=str(row.get("natureza_fiscal", "")).strip(),
-                cfop_entrada=str(row.get("cfop_entrada", "")).strip(),
-                regras=regras,
-                clientes=clientes_ref,
-                engine=engine_compartilhado,
-            )
-            acc = int(sugestao_linha.get("acumulador_sugerido") or 0)
-            if not acc:
+        chave = (
+            cliente_cnpj,
+            _only_digits(row.get("cliente_cnpj", "")),
+            str(row.get("cfop", "")).strip(),
+            str(row.get("ncm", "")).strip(),
+            str(row.get("codigo_item", "")).strip(),
+            str(row.get("produto", "")).strip(),
+            str(row.get("natureza_fiscal", "")).strip(),
+            str(row.get("cfop_entrada", "")).strip(),
+        )
+        sugestao_linha = cache.get(chave)
+        if sugestao_linha is not None:
+            reaproveitadas += 1
+        else:
+            try:
+                sugestao_linha = _sugerir_ajuste_revisao(
+                    cliente_cnpj=cliente_cnpj,
+                    cnpj=_only_digits(row.get("cliente_cnpj", "")),
+                    razao_social=str(row.get("razao_social", "")).strip(),
+                    cfop=str(row.get("cfop", "")).strip(),
+                    ncm=str(row.get("ncm", "")).strip(),
+                    codigo_item=str(row.get("codigo_item", "")).strip(),
+                    produto=str(row.get("produto", "")).strip(),
+                    natureza=str(row.get("natureza_fiscal", "")).strip(),
+                    cfop_entrada=str(row.get("cfop_entrada", "")).strip(),
+                    regras=regras,
+                    clientes=clientes_ref,
+                    engine=engine_compartilhado,
+                    usar_ia=usar_ia,
+                    ia_timeout=timeout_item,
+                    ia_deadline=deadline,
+                )
+                cache[chave] = sugestao_linha
+                falhas_ia_seguidas = 0
+            except Exception as exc:
+                falhas_ia_seguidas += 1
+                if len(erros) < 3:
+                    erros.append(str(exc))
+                if usar_ia and falhas_ia_seguidas >= LOTE_AI_MAX_FALHAS_SEGUIDAS:
+                    # IA instável/indisponível: segue só com heurística para não
+                    # gastar o orçamento de tempo repetindo a mesma falha.
+                    usar_ia = False
+                    if len(erros) < 3:
+                        erros.append("IA desativada nesta prévia após falhas seguidas")
                 continue
 
-            # Sugestões automáticas só viram classificação efetiva após passar
-            # pelo catálogo e pela validação CFOP x acumulador.
-            ok_cat, _codigo_cat, _msg_cat = acumuladores_catalog.validar_acumulador(acc)
-            if not ok_cat:
-                continue
-            cfop_validacao = str(row.get("cfop_entrada", "")).strip() or cfop_para_entrada(row.get("cfop", ""), acc)
-            compat = _validar_compatibilidade(
-                cfop_validacao,
-                acc,
-                natureza=str(row.get("natureza_fiscal", "") or ""),
-            )
-            if not compat.ok:
-                row["motivo_sugestao_rejeitada"] = compat.mensagem
-                continue
+        if not sugestao_linha.get("acumulador_sugerido") and "IA indisponível" in str(sugestao_linha.get("aviso", "")):
+            falhas_ia_seguidas += 1
+            if usar_ia and falhas_ia_seguidas >= LOTE_AI_MAX_FALHAS_SEGUIDAS:
+                usar_ia = False
+        elif sugestao_linha.get("acumulador_sugerido"):
+            falhas_ia_seguidas = 0
 
-            motivo = str(sugestao_linha.get("motivo_sugerido", "")).strip()
-            modo = str(sugestao_linha.get("modo", "regras")).strip() or "regras"
-            motivo_ajuste = re.sub(r"^\[[^\]]+\]\s*", "", motivo).strip()
-
-            row["acumulador_sugerido"] = acc
-            row["acumulador_novo"] = acc
-            row["cfop_entrada"] = cfop_para_entrada(row.get("cfop", ""), acc)
-            row["motivo_sugerido"] = motivo or f"[IA Auto/{modo}] Sugestão automática aplicada"
-            row["modo_sugerido"] = modo
-            row["motivo_ajuste"] = motivo_ajuste or "Sugestão automática validada fiscalmente"
-            row["sugestao_automatica_aplicada"] = True
-            row["alerta_pendente"] = True  # revisão do contador ainda é obrigatória
-            row["status_validacao"] = "sugerido"
-            row["codigo_erro_fiscal"] = ""
-            row["motivo_pendencia"] = "Sugestão automática validada fiscalmente; confirme para aplicar."
+        if _aplicar_sugestao(row, sugestao_linha):
             aplicadas += 1
-        except Exception as exc:
-            if len(erros) < 3:
-                erros.append(str(exc))
+
+    aviso = ""
+    if erros:
+        aviso = "erros: " + "; ".join(erros)
+    if ignorados_por_tempo:
+        aviso = (
+            f"{aviso + ' | ' if aviso else ''}"
+            f"tempo limite da IA atingido: {ignorados_por_tempo} item(ns) seguem pendentes para revisão manual"
+        )
 
     return {
         "executado": True,
         "modo": "linha",
         "itens_analisados": itens_analisados,
         "sugestoes_aplicadas": aplicadas,
-        "aviso": ("erros: " + "; ".join(erros)) if erros else "",
+        "sugestoes_reaproveitadas": reaproveitadas,
+        "itens_ignorados_por_tempo": ignorados_por_tempo,
+        "ia_desativada": not usar_ia,
+        "aviso": aviso,
     }
 
 
@@ -3235,7 +3438,11 @@ def _lote_log(message: str, level: str = "info") -> None:
         print(f"[lote] {message}")
 
 
-def _collect_lote_entries(mes_ano: str, clientes_cnpj: list[str] | None = None) -> tuple[list[dict], dict]:
+def _collect_lote_entries(
+    mes_ano: str,
+    clientes_cnpj: list[str] | None = None,
+    progress_cb=None,
+) -> tuple[list[dict], dict]:
     settings = _load_settings()
     pasta_base = str(settings.get("pasta_base_downloads", "")).strip()
     if not pasta_base:
@@ -3354,7 +3561,18 @@ def _collect_lote_entries(mes_ano: str, clientes_cnpj: list[str] | None = None) 
 
     with ThreadPoolExecutor(max_workers=scan_workers, thread_name_prefix="lote-scan") as executor:
         scan_results = executor.map(_scan_cliente, clientes)
-        for scan in scan_results:
+        for scan_idx, scan in enumerate(scan_results, start=1):
+            if progress_cb is not None:
+                try:
+                    progress_cb(
+                        {
+                            "etapa": "varrendo_pastas",
+                            "clientes_processados": scan_idx,
+                            "clientes_total": len(clientes),
+                        }
+                    )
+                except Exception:
+                    pass
             status = scan["status"]
             cliente = scan["cliente"]
             cnpj = scan["cnpj"]
@@ -3392,11 +3610,34 @@ def _build_processing_preview_lote(
     mes_ano: str,
     encoding: str,
     clientes_cnpj: list[str] | None = None,
+    progress_cb=None,
 ) -> dict:
+    """Monta a prévia do lote.
+
+    `progress_cb` recebe dicionários de andamento ({etapa, ...}) para a versão
+    assíncrona da prévia. A prévia é demorada (varredura SMB + IA), por isso
+    o endpoint síncrono foi mantido apenas como compatibilidade.
+    """
     if not _mes_ano_valido(mes_ano):
         raise ValueError("Informe o ano-mês no formato AAAA-MM.")
 
-    entries, stats = _collect_lote_entries(mes_ano, clientes_cnpj=clientes_cnpj)
+    def _report(**info) -> None:
+        if progress_cb is None:
+            return
+        try:
+            progress_cb(info)
+        except Exception:
+            pass
+
+    _report(etapa="varrendo_pastas", percentual=2)
+    entries, stats = _collect_lote_entries(
+        mes_ano,
+        clientes_cnpj=clientes_cnpj,
+        progress_cb=lambda info: _report(
+            percentual=min(25, 2 + int(23 * info.get("clientes_processados", 0) / max(1, info.get("clientes_total", 1)))),
+            **info,
+        ),
+    )
     if not entries:
         _lote_log(
             "nenhum_xml_encontrado "
@@ -3406,7 +3647,9 @@ def _build_processing_preview_lote(
         )
         raise ValueError("Nenhum XML encontrado para os clientes ativos no mês informado.")
 
+    _report(etapa="arquivos_encontrados", percentual=26, clientes=len(entries))
     entries, stage_dir = _stage_lote_entries(entries)
+    _report(etapa="lendo_xmls", percentual=30)
 
     regras = _load_rules()
     acumulador_padrao = int(regras.get("acumulador_padrao", 0))
@@ -3416,8 +3659,17 @@ def _build_processing_preview_lote(
     lote_resumo: list[dict] = []
     ia_auto_resumo: list[dict] = []
     total_notas = 0
+    # Orçamento ÚNICO de IA para toda a prévia do lote: garante que a
+    # requisição (síncrona) termine antes do timeout do gunicorn.
+    ia_deadline = time.monotonic() + LOTE_AI_BUDGET_SECONDS
 
-    for entry in entries:
+    for entry_idx, entry in enumerate(entries, start=1):
+        _report(
+            etapa="processando_clientes",
+            percentual=30 + int(60 * (entry_idx - 1) / max(1, len(entries))),
+            clientes_processados=entry_idx - 1,
+            clientes_total=len(entries),
+        )
         cliente_cnpj = _only_digits(entry.get("cliente_cnpj", ""))
         cliente_razao = str(entry.get("cliente_razao_social", "")).strip()
         source_dir = str(entry.get("source_dir", "")).strip()
@@ -3459,12 +3711,21 @@ def _build_processing_preview_lote(
         )
 
         # Aplica sugestao automatica na previa de lote com a mesma logica do botao IA.
+        ia_restante = max(0.0, ia_deadline - time.monotonic())
         ia_auto_cliente = _auto_fill_review_rows_with_ai(
             rows_cliente,
             regras,
             cliente_cnpj=cliente_cnpj,
             cliente=cliente_ctx,
             perfil_atividade=perfil,
+            time_budget_seconds=ia_restante,
+            ia_timeout=LOTE_AI_ITEM_TIMEOUT_SECONDS,
+        )
+        _lote_log(
+            f"ia_auto cnpj={cliente_cnpj} analisados={ia_auto_cliente.get('itens_analisados', 0)} "
+            f"aplicadas={ia_auto_cliente.get('sugestoes_aplicadas', 0)} "
+            f"ignorados_tempo={ia_auto_cliente.get('itens_ignorados_por_tempo', 0)} "
+            f"desativada={ia_auto_cliente.get('ia_desativada', False)}"
         )
         ia_auto_resumo.append({
             "cliente_cnpj": cliente_cnpj,
@@ -3472,6 +3733,9 @@ def _build_processing_preview_lote(
             "executado": bool(ia_auto_cliente.get("executado")),
             "itens_analisados": int(ia_auto_cliente.get("itens_analisados") or 0),
             "sugestoes_aplicadas": int(ia_auto_cliente.get("sugestoes_aplicadas") or 0),
+            "sugestoes_reaproveitadas": int(ia_auto_cliente.get("sugestoes_reaproveitadas") or 0),
+            "itens_ignorados_por_tempo": int(ia_auto_cliente.get("itens_ignorados_por_tempo") or 0),
+            "ia_desativada": bool(ia_auto_cliente.get("ia_desativada")),
             "aviso": str(ia_auto_cliente.get("aviso", "") or ""),
         })
 
@@ -3531,6 +3795,7 @@ def _build_processing_preview_lote(
         reverse=True,
     )
 
+    _report(etapa="montando_previa", percentual=95)
     payload = {
         "mes_ano": mes_ano,
         "entries": entries,
@@ -3568,6 +3833,7 @@ def _finalize_processing_lote_from_preview(
     token: str,
     encoding: str,
     ajustes: list | None = None,
+    usuario: str = "",
 ) -> dict:
     payload = _load_lote_preview_payload(token)
     if not payload:
@@ -3589,26 +3855,7 @@ def _finalize_processing_lote_from_preview(
 
     regras = _load_rules()
     ajustes_aplicados = 0
-    for cnpj_proc, ajustes_cliente in ajustes_por_cliente.items():
-        cliente_ctx = next((c for c in _load_clients() if _only_digits(c.get("cnpj", "")) == cnpj_proc), None)
-        perfil = _infer_profile_from_cnaes(cliente_ctx).get("perfil", "") if cliente_ctx else ""
-        alterados = [a for a in ajustes_cliente if str(a.get("acumulador_atual", "")).strip() != str(a.get("acumulador_novo", "")).strip()]
-        sugestoes = _manual_adjustments_to_suggestions(
-            alterados,
-            cliente_cnpj=cnpj_proc,
-            perfil_atividade=perfil,
-        ) if alterados else []
-        if sugestoes:
-            ajustes_aplicados += _apply_ai_suggestions_to_rules(
-                regras,
-                sugestoes,
-                cliente_cnpj=cnpj_proc,
-                perfil_atividade=perfil,
-                overwrite_existing=True,
-            )
-
-    if ajustes_aplicados > 0:
-        _save_rules(regras)
+    rotas_transferencia_aplicadas = 0
 
     regras_after = _load_rules()
     acumulador_padrao = int(regras_after.get("acumulador_padrao", 0))
@@ -3673,6 +3920,29 @@ def _finalize_processing_lote_from_preview(
                 "message": str(exc),
             })
             continue
+
+        rotas_transferencia_aplicadas += _aplicar_rotas_transferencia_confirmadas(
+            ajustes_cliente,
+            empresa_cnpj=cliente_cnpj,
+            usuario=usuario,
+        )
+
+        sugestoes = _manual_adjustments_to_suggestions(
+            ajustes_cliente,
+            cliente_cnpj=cliente_cnpj,
+            perfil_atividade=perfil,
+        )
+        if sugestoes:
+            adicionadas = _apply_ai_suggestions_to_rules(
+                regras,
+                sugestoes,
+                cliente_cnpj=cliente_cnpj,
+                perfil_atividade=perfil,
+                overwrite_existing=True,
+            )
+            ajustes_aplicados += adicionadas
+            if adicionadas > 0:
+                _save_rules(regras)
 
         ajustes_forcados = _aplicar_ajustes_validos_como_overrides(notas, ajustes_cliente) if ajustes_cliente else 0
         total_forcados += int(ajustes_forcados)
@@ -3754,6 +4024,7 @@ def _finalize_processing_lote_from_preview(
         "resultados": resultados,
         "ajustes_recebidos": len(ajustes_list),
         "ajustes_aplicados": int(ajustes_aplicados),
+        "rotas_transferencia_aplicadas": int(rotas_transferencia_aplicadas),
         "ajustes_forcados_itens": int(total_forcados),
     }
 
@@ -3779,6 +4050,7 @@ def _finalize_processing_from_files(
     cliente_cnpj: str = "",
     source_dir: str = "",
     ajustes: list | None = None,
+    usuario: str = "",
 ) -> dict:
     notas, erros = _parse_xml_notes(xml_files, cliente_cnpj=cliente_cnpj)
     if not notas:
@@ -3801,6 +4073,11 @@ def _finalize_processing_from_files(
         notas, ajustes_list, cliente_cnpj, engine_pre_validacao
     )
 
+    rotas_transferencia_aplicadas = _aplicar_rotas_transferencia_confirmadas(
+        ajustes_list,
+        empresa_cnpj=cliente_cnpj,
+        usuario=usuario,
+    )
     adicionadas = 0
     if ajustes_list:
         adicionadas = _aplicar_ajustes_manuais(regras, ajustes_list, cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
@@ -3855,6 +4132,7 @@ def _finalize_processing_from_files(
         "auditoria_pendentes": audit["pendentes"],
         "ajustes_recebidos": int(ajustes_recebidos),
         "ajustes_aplicados": int(adicionadas),
+        "rotas_transferencia_aplicadas": int(rotas_transferencia_aplicadas),
         "ajustes_forcados_itens": int(ajustes_forcados_itens),
     }
     _recent.append(result)
@@ -4203,6 +4481,133 @@ def api_processar_previa():
     return jsonify(result)
 
 
+def _lote_preview_result_file(token: str) -> Path:
+    safe = _sanitize_preview_token(token)
+    return LOTE_PREVIEW_DIR / f"result_{safe}.json"
+
+
+def _store_lote_preview_result(payload: dict) -> str:
+    token = uuid.uuid4().hex[:12]
+    _lote_preview_result_file(token).write_text(
+        json.dumps(payload, ensure_ascii=False), encoding="utf-8"
+    )
+    return token
+
+
+def _load_lote_preview_result(token: str) -> dict | None:
+    safe = _sanitize_preview_token(token)
+    if not safe:
+        return None
+    f = _lote_preview_result_file(safe)
+    if not f.exists():
+        return None
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _run_lote_preview_job(
+    job_id: str,
+    mes_ano: str,
+    encoding: str,
+    clientes_cnpj: list[str],
+) -> None:
+    """Executa a prévia do lote em segundo plano, reportando progresso."""
+
+    def _patch(info: dict) -> None:
+        patch = dict(info)
+        patch["updated_at"] = datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+        _lote_job_set(job_id, patch)
+
+    try:
+        _patch({"status": "running", "etapa": "varrendo_pastas", "percentual": 1})
+        result = _build_processing_preview_lote(
+            mes_ano=mes_ano,
+            encoding=encoding,
+            clientes_cnpj=clientes_cnpj,
+            progress_cb=_patch,
+        )
+        result_token = _store_lote_preview_result(result)
+        _patch({
+            "status": "done",
+            "ok": True,
+            "percentual": 100,
+            "etapa": "concluido",
+            "result_token": result_token,
+            "message": "",
+        })
+    except ValueError as exc:
+        _lote_log(f"erro_previa mes={mes_ano} erro={exc}", "warning")
+        _patch({"status": "done", "ok": False, "etapa": "erro", "erro": str(exc), "message": str(exc)})
+    except Exception as exc:
+        _lote_log(f"erro_interno_previa mes={mes_ano} erro={exc}", "error")
+        _patch({
+            "status": "done",
+            "ok": False,
+            "etapa": "erro",
+            "erro": str(exc),
+            "message": f"Erro interno: {exc}",
+        })
+    finally:
+        _lote_job_set(job_id, {
+            "finished_at": datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+        })
+
+
+@app.post("/api/processar/lote/previa/iniciar")
+@require_permission("processar.execute")
+def api_processar_lote_previa_iniciar():
+    """Inicia a prévia do lote em segundo plano (evita timeout do gunicorn)."""
+    data = request.get_json(force=True) or {}
+    mes_ano = str(data.get("mes_ano", "")).strip()
+    encoding = str(data.get("encoding", "cp1252"))
+    clientes_cnpj = data.get("clientes_cnpj") or []
+    if not isinstance(clientes_cnpj, list):
+        clientes_cnpj = []
+
+    job_id = uuid.uuid4().hex
+    job = {
+        "id": job_id,
+        "status": "running",
+        "ok": False,
+        "erro": "",
+        "message": "",
+        "etapa": "iniciando",
+        "percentual": 0,
+        "result_token": "",
+        "started_at": datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+        "finished_at": "",
+        "updated_at": datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+    }
+    with _lote_jobs_lock:
+        _lote_jobs[job_id] = job
+        _lote_job_write(job_id, job)
+
+    threading.Thread(
+        target=_run_lote_preview_job,
+        args=(job_id, mes_ano, encoding, [_only_digits(c) for c in clientes_cnpj]),
+        daemon=True,
+    ).start()
+
+    return jsonify({"ok": True, "job_id": job_id})
+
+
+@app.get("/api/processar/lote/previa/status/<job_id>")
+@require_permission("processar.execute")
+def api_processar_lote_previa_status(job_id: str):
+    job = _lote_job_get(job_id)
+    if not job:
+        return jsonify({"ok": False, "message": "Prévia não encontrada."}), 404
+
+    result = None
+    if job.get("status") == "done" and job.get("ok") and job.get("result_token"):
+        result = _load_lote_preview_result(str(job.get("result_token")))
+
+    return jsonify({"ok": True, "job": job, "result": result})
+
+
 @app.post("/api/processar/lote/previa")
 @require_permission("processar.execute")
 def api_processar_lote_previa():
@@ -4276,6 +4681,7 @@ def api_processar_sugerir_ajuste():
     cnpj = _only_digits(data.get("cnpj", ""))
     razao_social = str(data.get("razao_social", "")).strip()
     cfop = str(data.get("cfop", "")).strip()
+    cfop_entrada = str(data.get("cfop_entrada", "")).strip() or cfop_para_entrada(cfop, None)
     ncm = str(data.get("ncm", "")).strip()
     codigo_item = str(data.get("codigo_item", "")).strip()
     produto = str(data.get("produto", "")).strip()
@@ -4297,23 +4703,42 @@ def api_processar_sugerir_ajuste():
         )
         candidato = int(result.get("acumulador_sugerido") or 0)
         if candidato:
-            nf = SimpleNamespace(
-                cnpj_emit=cnpj, cnpj_dest=cliente_cnpj, razao_social_emit=razao_social,
-                data_emissao=None, n_nf="", serie="", situacao=0,
-            )
-            item = SimpleNamespace(
-                cfop=cfop, ncm=ncm, c_prod=codigo_item, x_prod=produto, n_item=1,
-            )
-            engine = RulesEngine(str(RULES_PATH))
-            engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
-            avaliado = _avaliar_item_fiscal(
-                nf, item, engine, cliente_cnpj,
-                acumulador_sugerido=candidato,
-                motivo_sugerido=str(result.get("motivo_sugerido", "")),
-            )
-            if avaliado.status != "ok":
+            natureza = classificar_natureza(cfop_entrada)
+            if natureza == _NATUREZA_TRANSFERENCIA:
+                compat = _validar_compatibilidade(
+                    cfop_entrada,
+                    candidato,
+                    natureza=natureza,
+                )
+                sugestao_valida = (
+                    acumuladores_catalog.tipo_de(candidato) == "transferencia"
+                    and compat.ok
+                )
+                motivo_rejeicao = (
+                    compat.mensagem
+                    if acumuladores_catalog.tipo_de(candidato) == "transferencia"
+                    else "Transferência exige um acumulador do tipo transferência."
+                )
+            else:
+                nf = SimpleNamespace(
+                    cnpj_emit=cnpj, cnpj_dest=cliente_cnpj, razao_social_emit=razao_social,
+                    data_emissao=None, n_nf="", serie="", situacao=0,
+                )
+                item = SimpleNamespace(
+                    cfop=cfop, ncm=ncm, c_prod=codigo_item, x_prod=produto, n_item=1,
+                )
+                engine = RulesEngine(str(RULES_PATH))
+                engine.set_context(cliente_cnpj=cliente_cnpj, perfil_atividade=perfil)
+                avaliado = _avaliar_item_fiscal(
+                    nf, item, engine, cliente_cnpj,
+                    acumulador_sugerido=candidato,
+                    motivo_sugerido=str(result.get("motivo_sugerido", "")),
+                )
+                sugestao_valida = avaliado.status == "ok"
+                motivo_rejeicao = avaliado.mensagem or avaliado.motivo
+            if not sugestao_valida:
                 result["acumulador_sugerido"] = 0
-                result["motivo_sugerido"] = f"Sugestão descartada: {avaliado.mensagem or avaliado.motivo}"
+                result["motivo_sugerido"] = f"Sugestão descartada: {motivo_rejeicao}"
                 result["aviso"] = result.get("aviso", "")
     except Exception as exc:
         return jsonify({"ok": False, "message": f"Erro interno: {exc}"}), 500
@@ -4329,6 +4754,7 @@ def api_processar_sugerir_ajuste():
 @require_permission("processar.execute")
 def api_processar_revisar():
     data = request.get_json(force=True) or {}
+    usuario = str((_current_user() or {}).get("username", "")).strip()
     source_kind = str(data.get("source_kind", "pasta")).strip().lower() or "pasta"
     source_ref = str(data.get("source_ref", "")).strip()
     pasta = (data.get("pasta_xml") or source_ref or "").strip()
@@ -4352,6 +4778,7 @@ def api_processar_revisar():
                 token=token,
                 encoding=encoding,
                 ajustes=ajustes,
+                usuario=usuario,
             )
             return jsonify(result)
         except ValueError as exc:
@@ -4394,6 +4821,7 @@ def api_processar_revisar():
             cliente_cnpj=cliente_cnpj,
             source_dir=source_dir,
             ajustes=ajustes,
+            usuario=usuario,
         )
         return jsonify(result)
     except ValueError as exc:
@@ -4838,17 +5266,22 @@ def _openrouter_model_for(model: str = "") -> str:
     return modelo if "/" in modelo else OR_MODEL
 
 
-def _openrouter_generate(prompt: str, model: str = "") -> str:
+def _openrouter_generate(prompt: str, model: str = "", timeout: float | None = None, deadline: float | None = None) -> str:
     """Chama a API do OpenRouter (compatível com OpenAI).
 
     Modelos free sofrem rate-limit e sobrecarga do provedor (o OpenRouter
     pode devolver HTTP 200 com corpo {"error": ...}). Por isso há uma
     cadeia de tentativas: modelo preferencial e, em seguida, o de
-    contingência, duas tentativas cada.
+    contingência, até duas tentativas cada.
+
+    `timeout` limita cada requisição (a prévia do lote usa um valor curto) e
+    `deadline` (time.monotonic) aborta a cadeia inteira quando o orçamento
+    de tempo da prévia acaba. Modelo inexistente (HTTP 404) não é repetido.
     """
     if not OR_TOKEN:
         raise RuntimeError("OPENROUTER_API_KEY não configurada")
 
+    timeout_s = float(timeout if timeout and timeout > 0 else OR_TIMEOUT)
     principal = str(model or "").strip()
     if "/" not in principal:
         principal = OR_MODEL
@@ -4858,49 +5291,70 @@ def _openrouter_generate(prompt: str, model: str = "") -> str:
             modelos.append(candidato)
 
     ultimo_erro = "OpenRouter não retornou conteúdo na mensagem"
-    combinacoes = [(m, t) for m in modelos for t in range(2)]
-    for idx, (modelo_atual, _) in enumerate(combinacoes):
-        if idx:
-            time.sleep(2)
-        payload = json.dumps({
-            "model":       modelo_atual,
-            "messages":    [{"role": "user", "content": prompt}],
-            "temperature": 0.1,
-        }).encode()
-        req = urllib.request.Request(
-            f"{OR_URL}/chat/completions",
-            data=payload,
-            headers={
-                "Content-Type":  "application/json",
-                "Authorization": f"Bearer {OR_TOKEN}",
-                "HTTP-Referer":  "https://automatic.saojudascontabilidade.com.br",
-                "X-Title":       "NF-e Dominio",
-            },
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=OR_TIMEOUT) as r:
-                data = json.loads(r.read().decode())
-        except urllib.error.HTTPError as exc:
-            detalhe = exc.read().decode("utf-8", "replace")[:400]
-            ultimo_erro = f"OpenRouter HTTP {exc.code}: {detalhe}"
-            if exc.code == 401:
-                raise RuntimeError(ultimo_erro) from exc  # chave inválida: adianta tentar outro modelo
-            continue
+    primeira_tentativa = True
+    for modelo_atual in modelos:
+        for tentativa in range(2):
+            if deadline is not None and time.monotonic() >= deadline:
+                raise TimeoutError("Tempo esgotado para consultar a IA")
+            if not primeira_tentativa:
+                time.sleep(1.5)
+            primeira_tentativa = False
 
-        erro = data.get("error")
-        if erro:
-            codigo = erro.get("code")
-            ultimo_erro = f"OpenRouter: {erro.get('message', 'erro')} (código {codigo})"
-            continue
+            payload = json.dumps({
+                "model":       modelo_atual,
+                "messages":    [{"role": "user", "content": prompt}],
+                "temperature": 0.1,
+            }).encode()
+            req = urllib.request.Request(
+                f"{OR_URL}/chat/completions",
+                data=payload,
+                headers={
+                    "Content-Type":  "application/json",
+                    "Authorization": f"Bearer {OR_TOKEN}",
+                    "HTTP-Referer":  "https://automatic.saojudascontabilidade.com.br",
+                    "X-Title":       "NF-e Dominio",
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout_s) as r:
+                    data = json.loads(r.read().decode())
+            except urllib.error.HTTPError as exc:
+                detalhe = exc.read().decode("utf-8", "replace")[:400]
+                ultimo_erro = f"OpenRouter HTTP {exc.code}: {detalhe}"
+                if exc.code in (401, 403):
+                    # Chave inválida/sem permissão: não adianta insistir.
+                    raise RuntimeError(ultimo_erro) from exc
+                if exc.code == 404:
+                    # Modelo indisponível: passa direto ao próximo slug.
+                    break
+                continue
+            except TimeoutError:
+                raise
+            except Exception as exc:
+                ultimo_erro = f"OpenRouter falhou: {exc}"
+                if tentativa == 1:
+                    break
+                continue
 
-        message = ((data.get("choices") or [{}])[0]).get("message") or {}
-        content = str(message.get("content") or "").strip()
-        if not content:
-            # Modelos com raciocínio podem devolver o texto em reasoning_content.
-            content = str(message.get("reasoning_content") or message.get("reasoning") or "").strip()
-        if content:
-            return content
-        ultimo_erro = "OpenRouter não retornou conteúdo na mensagem"
+            erro = data.get("error")
+            if erro:
+                codigo = erro.get("code")
+                ultimo_erro = f"OpenRouter: {erro.get('message', 'erro')} (código {codigo})"
+                if int(codigo or 0) in (401, 403):
+                    raise RuntimeError(ultimo_erro)
+                if int(codigo or 0) == 404:
+                    break
+                continue
+
+            message = ((data.get("choices") or [{}])[0]).get("message") or {}
+            content = str(message.get("content") or "").strip()
+            if not content:
+                # Modelos com raciocínio podem devolver o texto em reasoning_content.
+                content = str(message.get("reasoning_content") or message.get("reasoning") or "").strip()
+            if content:
+                return content
+            ultimo_erro = "OpenRouter não retornou conteúdo na mensagem"
+            break
     raise RuntimeError(ultimo_erro)
 
 

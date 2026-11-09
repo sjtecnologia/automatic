@@ -83,6 +83,7 @@ function app() {
     processingMode: '',
     processingProgress: 0,
     processingProgressTimer: null,
+    processingStage: '',
     reviewActive: false,
     reviewSaving: false,
     reviewSuggesting: false,
@@ -858,21 +859,63 @@ function app() {
       this.processScreen = 'operacao';
       this.processing = true;
       this.startProcessingProgress('lote');
+      this.processingStage = 'Iniciando prévia do lote…';
       this.result = null;
       try {
         const payload = {
           mes_ano: mesAno,
           encoding: this.encoding,
         };
-        this.result = await this.requestApiWithFallback(
-          ['/api/processar/lote/previa'],
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          }
+        const init = {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        };
+        // Endpoint assíncrono (novo). Se o servidor ainda for antigo (404),
+        // cai automaticamente no endpoint síncrono de compatibilidade.
+        const start = await this.requestApiWithFallback(
+          ['/api/processar/lote/previa/iniciar', '/api/processar/lote/previa'],
+          init
         );
-        if (this.result.ok) {
+
+        let final = null;
+        if (start && start.ok && start.job_id) {
+          const limite = Date.now() + 30 * 60 * 1000;
+          while (Date.now() < limite) {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            const status = await this.requestApiWithFallback(
+              [`/api/processar/lote/previa/status/${start.job_id}`],
+              { method: 'GET' }
+            );
+            if (!status || !status.ok) {
+              final = status || { ok: false, message: 'Falha ao consultar o progresso da prévia.' };
+              break;
+            }
+            const job = status.job || {};
+            const pct = Number(job.percentual || 0);
+            if (pct > 0) {
+              this.processingProgress = Math.max(
+                Number(this.processingProgress || 0),
+                Math.min(95, pct)
+              );
+            }
+            this.processingStage = this.loteEtapaLabel(job);
+            if (job.status === 'done') {
+              final = job.ok && status.result
+                ? status.result
+                : { ok: false, message: job.message || job.erro || 'Não foi possível gerar a prévia do lote.' };
+              break;
+            }
+          }
+          if (!final) {
+            final = { ok: false, message: 'A prévia demorou mais que o esperado. Tente novamente.' };
+          }
+        } else {
+          final = start || { ok: false, message: 'Falha ao iniciar a prévia do lote.' };
+        }
+
+        this.result = final;
+        if (this.result && this.result.ok) {
           if (this.result.preparacao || Array.isArray(this.result.review_rows)) {
             this.prepareReviewRows();
           }
@@ -881,8 +924,30 @@ function app() {
         this.result = { ok: false, message: 'Erro de conexão: ' + e.message };
       } finally {
         this.processing = false;
+        this.processingStage = '';
         this.stopProcessingProgress();
       }
+    },
+
+    loteEtapaLabel(job) {
+      const etapa = String((job && job.etapa) || '');
+      const atual = Number((job && job.clientes_processados) || 0);
+      const total = Number((job && job.clientes_total) || 0);
+      if (etapa === 'varrendo_pastas') {
+        return total > 0
+          ? `Varrendo pastas dos clientes (${atual}/${total})…`
+          : 'Varrendo pastas dos clientes…';
+      }
+      if (etapa === 'arquivos_encontrados') return 'Arquivos encontrados. Preparando leitura…';
+      if (etapa === 'lendo_xmls') return 'Lendo XMLs de entrada e montando itens…';
+      if (etapa === 'processando_clientes') {
+        return total > 0
+          ? `Classificando itens por cliente (${atual}/${total})…`
+          : 'Classificando itens por cliente…';
+      }
+      if (etapa === 'montando_previa') return 'Montando prévia do lote…';
+      if (etapa === 'concluido') return 'Prévia concluída.';
+      return 'Processando lote…';
     },
 
     startProcessingProgress(mode) {
@@ -1290,8 +1355,9 @@ function app() {
         if (this.result.ok) {
           const recebidos = Number(this.result.ajustes_recebidos || 0);
           const porRegras = Number(this.result.ajustes_aplicados || 0);
+          const rotasTransferencia = Number(this.result.rotas_transferencia_aplicadas || 0);
           const forcados = Number(this.result.ajustes_forcados_itens || 0);
-          this.result.message = `Ajustes recebidos: ${recebidos} | Regras atualizadas: ${porRegras} | Itens forçados no TXT: ${forcados}.`;
+          this.result.message = `Ajustes recebidos: ${recebidos} | Regras atualizadas: ${porRegras} | Rotas de transferência registradas: ${rotasTransferencia} | Itens forçados no TXT: ${forcados}.`;
           this.reviewActive = false;
           this.processScreen = 'operacao';
           if (this.result.uid) {

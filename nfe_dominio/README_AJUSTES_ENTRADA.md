@@ -11,6 +11,9 @@ Esta versão trata exclusivamente NF-e modelo 55 de entrada do cliente seleciona
 - A geração direta foi desativada: é obrigatório gerar a prévia e confirmar a revisão.
 - Todo item regular precisa ter acumulador inteiro, maior que zero e existente na tabela configurada.
 - Regras aprendidas com ajustes ficam no escopo do cliente, evitando contaminação entre empresas.
+- Na revisão, `Acumulador Atual = 0` significa que não havia regra/rota validada para o item; um valor em `Acumulador Novo` é uma sugestão que só é aplicada após a confirmação.
+- Ajustes confirmados de transferência precisam usar acumulador do tipo transferência e passam a registrar uma rota exata (empresa, origem, destino e CFOP). O sistema não amplia essa decisão automaticamente para outras filiais ou rotas.
+- Quando Atual e Novo são zero, não há sugestão fiscal aprovada pelos dados disponíveis; o item continua bloqueado até existir uma regra, rota ou decisão revisada.
 
 ## CFOP
 
